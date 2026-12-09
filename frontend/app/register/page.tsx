@@ -37,7 +37,7 @@ export default function RegisterPage() {
             password: form.password, join_code: form.join_code,
           }),
         });
-        router.replace("/units");        // AC1.3: đăng ký xong vào thẳng lộ trình
+        router.replace("/placement");    // AC1.3: đăng ký xong vào bài kiểm tra đầu vào
       } else {
         await api<Me>("/api/auth/register-parent", {
           method: "POST",

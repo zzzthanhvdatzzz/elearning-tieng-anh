@@ -101,7 +101,10 @@ def placement_result(request: Request, user: User = Depends(role_required("stude
     if klass is not None:
         assignment = svc.ensure_placement_assignment(db, klass)
         if assignment is not None:
-            submission = svc.student_submission(db, assignment.id, user.id)
+            submission = (
+                svc.student_submission(db, assignment.id, user.id)
+                or svc.latest_submission(db, assignment.id, user.id)
+            )
     if submission is not None:
         questions = svc.placement_questions(db)
         detail = [{"question_id": a.question_id, "is_correct": a.is_correct} for a in submission.answers]

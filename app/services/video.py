@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.db import BASE_DIR
 from app.models import Class, Enrollment, Lesson, Unit, User
+from app.services.security import has_role
 
 VIDEO_DIR = Path(BASE_DIR) / "data" / "uploads" / "video"
 MAX_VIDEO_BYTES = 200 * 1024 * 1024          # 200 MB — đủ một tiết 20 phút nén tốt
@@ -99,15 +100,15 @@ def can_manage(db: OrmSession, teacher: User, lesson: Lesson) -> bool:
 
 def can_view(db: OrmSession, user: User, lesson: Lesson) -> bool:
     """Học sinh xem video của khối mình học; giáo viên dạy khối đó; quản trị xem được."""
-    if user.role == "admin":
+    if has_role(user, "admin"):
         return True
     grade = lesson_grade(db, lesson)
     if grade is None:
         return False
-    if user.role == "teacher":
-        return grade in grades_of_teacher(db, user)
-    if user.role == "student":
-        return grade in grades_of_student(db, user)
+    if has_role(user, "teacher") and grade in grades_of_teacher(db, user):
+        return True
+    if has_role(user, "student") and grade in grades_of_student(db, user):
+        return True
     return False
 
 

@@ -12,9 +12,11 @@ from app.db import get_db
 from app.models import Lesson, Submission, User
 from app.routers.api import api_user
 from app.services import admin as admin_svc
+from app.services import badges as badges_svc
 from app.services import parent as parent_svc
 from app.services import report as report_svc
 from app.services import speaking as speaking_svc
+from app.services.security import has_role, parse_extra_roles
 from app.services.storage import MAX_AUDIO_BYTES
 
 router = APIRouter(prefix="/api", tags=["api-misc"])
@@ -22,7 +24,7 @@ router = APIRouter(prefix="/api", tags=["api-misc"])
 
 def role_only(*roles: str):
     def _dep(user: User = Depends(api_user)) -> User:
-        if user.role not in roles:
+        if not has_role(user, *roles):
             raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập chức năng này")
         return user
 
@@ -43,7 +45,8 @@ def speaking_state(lesson_id: int, user: User = Depends(role_only("student")),
         "lesson": {"id": state["lesson"].id, "title": state["lesson"].title},
         "prompt": state["prompt"], "attempts_left": state["attempts_left"],
         "max_attempts": state["assignment"].max_attempts,
-        "last": ({"id": last.id, "status": last.status, "score": last.final_score}
+        "last": ({"id": last.id, "status": last.status, "score": last.final_score,
+                  "has_audio": bool(last.audio_path)}
                  if last else None),
     }
 
@@ -60,6 +63,19 @@ def speaking_upload(lesson_id: int, file: UploadFile | None = File(None),
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "submission_id": sub.id}
+
+
+@router.delete("/speaking/submissions/{submission_id}/audio")
+def speaking_delete_audio(submission_id: int, user: User = Depends(role_only("student")),
+                          db: OrmSession = Depends(get_db)):
+    ok, error = speaking_svc.delete_student_audio(db, user, submission_id)
+    if not ok:
+        if error and "Không tìm thấy" in error:
+            raise HTTPException(status_code=404, detail=error)
+        if error and "quyền" in error:
+            raise HTTPException(status_code=403, detail=error)
+        raise HTTPException(status_code=422, detail=error)
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ phụ huynh
@@ -118,13 +134,13 @@ def student_report(student_id: int, user: User = Depends(api_user),
                    db: OrmSession = Depends(get_db)):
     """Học sinh xem báo cáo của mình; giáo viên xem học sinh lớp mình; quản trị chỉ đọc."""
     allowed = user.id == student_id
-    if not allowed and user.role == "teacher":
+    if not allowed and has_role(user, "teacher"):
         from app.models import Class, Enrollment
 
         allowed = db.query(Enrollment).join(Class, Class.id == Enrollment.class_id).filter(
             Enrollment.student_id == student_id, Class.teacher_id == user.id
         ).first() is not None
-    if not allowed and user.role == "admin":
+    if not allowed and has_role(user, "admin"):
         allowed = True
     if not allowed:
         raise HTTPException(status_code=403, detail="Bạn chỉ được xem dữ liệu của mình")
@@ -139,6 +155,7 @@ def student_report(student_id: int, user: User = Depends(api_user),
         "minutes": r["minutes"], "skills": r["skills"], "weakest": r["weakest"],
         "videos": r.get("videos"),
         "weekly": r["weekly"],
+        "badges": badges_svc.badges_for_student(db, student.id),
         "recent": [{"title": x["assignment"].title, "score": x["submission"].final_score,
                     "status": x["submission"].status,
                     "at": x["submission"].submitted_at.strftime("%d/%m %H:%M")}
@@ -174,7 +191,9 @@ def admin_users(role: str = "", q: str = "", page: int = 1, size: int = 20,
     return {
         "items": [
             {"id": u.id, "email": u.email, "full_name": u.full_name, "role": u.role,
-             "active": u.is_active}
+             "extra_roles": parse_extra_roles(getattr(u, "extra_roles", "")),
+             "active": u.is_active,
+             "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None}
             for u in all_rows[start:start + size]
         ],
         "total": total, "page": page, "pages": pages, "size": size,
@@ -202,8 +221,38 @@ def admin_toggle(user_id: int, user: User = Depends(role_only("admin")),
         raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản")
     if target.id == user.id:
         raise HTTPException(status_code=422, detail="Không tự khoá tài khoản của mình")
-    admin_svc.set_active(db, user_id, not target.is_active)
-    return {"ok": True, "active": not target.is_active}
+    new_active = not target.is_active
+    admin_svc.set_active(db, user_id, new_active, actor=user)
+    return {"ok": True, "active": new_active}
+
+
+@router.post("/admin/users/{user_id}/reset-password")
+def admin_reset_password(user_id: int, payload: dict = Body(...),
+                         user: User = Depends(role_only("admin")),
+                         db: OrmSession = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản")
+    _, error = admin_svc.reset_password(db, user_id, str(payload.get("new_password", "")), actor=user)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    return {"ok": True}
+
+
+@router.post("/admin/users/{user_id}/roles")
+def admin_set_roles(user_id: int, payload: dict = Body(...),
+                    user: User = Depends(role_only("admin")),
+                    db: OrmSession = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản")
+    raw_roles = payload.get("extra_roles", [])
+    if not isinstance(raw_roles, list):
+        raise HTTPException(status_code=422, detail="extra_roles phải là danh sách")
+    updated, error = admin_svc.set_extra_roles(db, user_id, raw_roles, actor=user)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    return {"ok": True, "extra_roles": parse_extra_roles(updated.extra_roles)}
 
 
 @router.get("/admin/lessons")

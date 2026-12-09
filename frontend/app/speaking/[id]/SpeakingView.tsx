@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, API } from "@/lib/api";
@@ -8,7 +8,7 @@ import { api, ApiError, API } from "@/lib/api";
 type State = {
   lesson: { id: number; title: string }; prompt: string;
   attempts_left: number; max_attempts: number;
-  last: { id: number; status: string; score: number | null } | null;
+  last: { id: number; status: string; score: number | null; has_audio?: boolean } | null;
 };
 
 export default function SpeakingView({ lessonId }: { lessonId: string }) {
@@ -16,6 +16,7 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -23,15 +24,19 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<State>(`/api/speaking/${lessonId}`)
       .then(setState)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) router.replace("/login");
         else setError(err instanceof ApiError ? err.message : "Lỗi tải đề");
       });
-    setSecure(typeof navigator !== "undefined" && !!navigator.mediaDevices && !!window.MediaRecorder);
   }, [lessonId, router]);
+
+  useEffect(() => {
+    load();
+    setSecure(typeof navigator !== "undefined" && !!navigator.mediaDevices && !!window.MediaRecorder);
+  }, [load]);
 
   async function startRec() {
     try {
@@ -65,6 +70,7 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
     const fd = new FormData();
     fd.append("file", b, "bai-noi.webm");
     setStatus("Đang nộp…");
+    setBusy(true);
     try {
       // FormData: KHÔNG đặt Content-Type thủ công để trình duyệt tự thêm boundary.
       const res = await fetch(`${API}/api/speaking/${lessonId}/upload`, {
@@ -76,13 +82,33 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
         throw new Error(d.detail ?? `Lỗi ${res.status}`);
       }
       setStatus("Đã nộp. Đang chờ giáo viên chấm.");
-      setTimeout(() => router.refresh(), 800);
+      setBlob(null);
+      setPreviewUrl("");
+      load();
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Nộp thất bại");
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (error) return <div className="alert alert-error">{error}</div>;
+  async function deleteAudio() {
+    if (!state?.last) return;
+    if (!window.confirm("Bạn chắc chắn muốn xoá bản ghi âm này? Hành động này không thể hoàn tác.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/speaking/submissions/${state.last.id}/audio`, { method: "DELETE" });
+      setStatus("Đã xoá bản ghi âm theo yêu cầu (BR10).");
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Xoá bản ghi âm thất bại");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !state) return <div className="alert alert-error">{error}</div>;
   if (!state) return <p className="muted">Đang tải…</p>;
 
   return (
@@ -90,6 +116,7 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
       <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
       <h1>Luyện nói: {state.lesson.title}</h1>
       <p className="muted">Còn {state.attempts_left}/{state.max_attempts} lượt</p>
+      {error && <div className="alert alert-error">{error}</div>}
 
       <div className="card">
         <h2>Đề bài</h2>
@@ -104,27 +131,50 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
           </div>
         )}
         <p>
-          <button type="button" className="btn" onClick={startRec} disabled={!secure || recording}>
+          <button type="button" className="btn" onClick={startRec} disabled={!secure || recording || busy}>
             ● Bắt đầu ghi
           </button>{" "}
           <button type="button" className="btn" onClick={stopRec} disabled={!recording}>■ Dừng</button>
         </p>
         {previewUrl && <audio controls src={previewUrl} />}
-        {blob && <p><button type="button" className="btn" onClick={() => send(blob)}>Nộp bản ghi này</button></p>}
+        {blob && (
+          <p>
+            <button type="button" className="btn" onClick={() => send(blob)} disabled={busy}>
+              Nộp bản ghi này
+            </button>
+          </p>
+        )}
         <p className="muted">{status}</p>
       </div>
 
       <div className="card form">
         <h2>Cách 2 — Tải file ghi âm lên</h2>
         <p className="muted">Tối đa 10 MB (.webm, .ogg, .mp3, .m4a, .wav)</p>
-        <input type="file" accept="audio/*"
+        <input type="file" accept="audio/*" disabled={busy}
                onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); }} />
       </div>
 
       {state.last && (
         <div className="card">
           <h2>Bài đã nộp</h2>
-          <audio controls src={`${API}/audio/${state.last.id}`} />
+          {state.last.has_audio ? (
+            <>
+              <audio controls preload="none" src={`${API}/audio/${state.last.id}`} />
+              <p style={{ marginTop: ".6rem" }}>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ background: "var(--red-soft)", color: "var(--red)", border: "1px solid #f5c6c2" }}
+                  onClick={deleteAudio}
+                  disabled={busy}
+                >
+                  Xoá bản ghi âm của tôi
+                </button>
+              </p>
+            </>
+          ) : state.last.has_audio === false ? (
+            <p className="muted">Bản ghi âm đã được xoá theo chính sách lưu trữ (BR10).</p>
+          ) : null}
           <p className="muted">
             {state.last.status === "graded" ? `Điểm: ${state.last.score}/10` : "Đang chờ giáo viên nghe và chấm."}
           </p>

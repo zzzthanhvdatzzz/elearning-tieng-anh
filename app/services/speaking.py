@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as OrmSession
 from app.models import Assignment, Class, Submission, User
 from app.services.learning import lesson_detail
 from app.services.placement import active_class
-from app.services.storage import save_audio
+from app.services.storage import audio_response_path, save_audio
 
 DEFAULT_MAX_ATTEMPTS = 2
 
@@ -89,3 +89,26 @@ def submit_speaking(db: OrmSession, student: User, lesson_id: int, filename: str
     db.commit()
     db.refresh(submission)
     return submission, None
+
+
+def delete_student_audio(db: OrmSession, student: User, submission_id: int) -> tuple[bool, str | None]:
+    """BR10: học sinh tự xoá bản ghi âm của mình trước hạn lưu trữ."""
+    sub = db.get(Submission, submission_id)
+    if sub is None:
+        return False, "Không tìm thấy bài nộp."
+    if sub.student_id != student.id:
+        return False, "Bạn không có quyền xoá bản ghi âm này."
+    if not sub.audio_path:
+        return False, "Bài nộp không có file ghi âm."
+
+    path = audio_response_path(sub.audio_path)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    sub.audio_path = None
+    from app.services import audit
+
+    audit.log(db, student, "audio_delete", f"submission:{sub.id}", "student self-delete before expiry")
+    db.commit()
+    return True, None

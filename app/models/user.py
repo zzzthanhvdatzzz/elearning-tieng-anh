@@ -16,6 +16,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120), default="")
     # BR1: mỗi tài khoản MỘT vai trò chính; quyền bổ sung cấp riêng nếu cần.
     role: Mapped[str] = mapped_column(String(16), index=True)  # student|teacher|parent|admin
+    extra_roles: Mapped[str] = mapped_column(String(64), default="")
     cefr_level: Mapped[str | None] = mapped_column(String(4), default=None)  # A1..B2
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

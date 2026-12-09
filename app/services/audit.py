@@ -13,6 +13,7 @@ from app.models import AuditLog, User
 ACTIONS = {
     "grade": "Chấm bài",
     "reopen": "Mở lại bài để chấm lại",
+    "reopen_placement": "Mở lại kiểm tra đầu vào",
     "user_lock": "Khoá tài khoản",
     "user_unlock": "Mở khoá tài khoản",
     "parent_approve": "Duyệt liên kết phụ huynh",
@@ -20,6 +21,11 @@ ACTIONS = {
     "import_users": "Nhập tài khoản từ Excel",
     "password_change": "Tự đổi mật khẩu",
     "reset_password": "Đặt lại mật khẩu",
+    "role_update": "Cập nhật vai trò bổ sung",
+    "audio_delete": "Xoá file ghi âm bài nói",
+    "content_create": "Tạo học liệu",
+    "content_update": "Cập nhật học liệu",
+    "content_delete": "Xoá học liệu",
 }
 
 

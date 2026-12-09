@@ -132,6 +132,10 @@ def add_progress(
 
     db.commit()
     db.refresh(row)
+    if row.percent >= 100:
+        from app.services import badges
+
+        badges.evaluate_badges(db, student)
     return {"percent": row.percent, "seconds": row.seconds}
 
 

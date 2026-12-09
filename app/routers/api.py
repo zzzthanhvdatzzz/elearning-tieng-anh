@@ -24,7 +24,9 @@ from app.services.security import (
     SESSION_HOURS,
     create_session,
     get_session_user,
+    has_role,
     hash_password,
+    parse_extra_roles,
     revoke_session,
     verify_password,
 )
@@ -43,8 +45,11 @@ def api_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
 
 
 def _user_json(user: User) -> dict:
-    return {"id": user.id, "email": user.email, "full_name": user.full_name,
-            "role": user.role, "cefr": user.cefr_level, "home": ROLE_HOME.get(user.role, "/")}
+    return {
+        "id": user.id, "email": user.email, "full_name": user.full_name,
+        "role": user.role, "extra_roles": parse_extra_roles(getattr(user, "extra_roles", "")),
+        "cefr": user.cefr_level, "home": ROLE_HOME.get(user.role, "/"),
+    }
 
 
 def _set_session_cookie(response: JSONResponse, token: str) -> None:
@@ -146,7 +151,7 @@ def api_me(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
 
 @router.get("/units")
 def api_units(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     plan = learning_svc.units_for_student(db, user)
     nxt = learning_svc.next_lesson(db, user)
@@ -166,7 +171,7 @@ def api_units(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
 
 @router.get("/lessons/{lesson_id}")
 def api_lesson(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     data = learning_svc.lesson_detail(db, user, lesson_id)
     if data is None:
@@ -184,7 +189,7 @@ def api_lesson(lesson_id: int, user: User = Depends(api_user), db: OrmSession = 
 @router.post("/lessons/{lesson_id}/progress")
 def api_progress(lesson_id: int, payload: dict = Body(...),
                  user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     if learning_svc.lesson_detail(db, user, lesson_id) is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học")
@@ -198,7 +203,7 @@ def api_progress(lesson_id: int, payload: dict = Body(...),
 
 @router.get("/assignments")
 def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     return {"items": [
         {"id": t["assignment"].id, "title": t["assignment"].title,
@@ -216,7 +221,7 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
 
 @router.get("/practice/{lesson_id}")
 def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     state = practice_svc.practice_state(db, user, lesson_id)
     if state is None:
@@ -233,7 +238,7 @@ def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession 
 @router.post("/practice/{lesson_id}/submit")
 def api_practice_submit(lesson_id: int, payload: dict = Body(...),
                         user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     raw = payload.get("answers") or {}
     answers = {}

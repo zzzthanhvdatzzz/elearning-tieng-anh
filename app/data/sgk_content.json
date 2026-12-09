@@ -1,0 +1,3958 @@
+{
+  "placement": {
+    "audio_url": "/static/audio/placement-listening.mp3",
+    "transcript": "Mai: How's life in the city, Tom?\nTom: It's quite convenient. There are many places for entertainment, like cinemas, theatres, and amusement parks. There are also good schools and universities.\nMai: Sounds great! I guess it is very convenient to get around in big cities.\nTom: Right. There are various means of public transport like buses, trams, and undergrounds.\nMai: So I don't think you would like living here in the countryside.\nTom: Why not? It's peaceful and spacious. I love nature, green fields and orchards. I also like riding a bike to school like the children here do.\nMai: Yes, things here are simple and lovely. The people in my village are kind and hospitable.\nTom: Yes, I have noticed that, Mai.",
+    "listening_questions": [
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Nghe đoạn hội thoại giữa Tom và Mai: hai bạn đang trò chuyện về chủ đề gì?",
+        "options": [
+          "Kỳ thi cuối học kỳ ở trường",
+          "Chuyến du lịch nước ngoài",
+          "Cuộc sống ở thành phố và ở nông thôn",
+          "Thói quen mua sắm trực tuyến"
+        ],
+        "explanation": "Tom và Mai so sánh cuộc sống tiện nghi ở thành phố với cuộc sống yên bình ở nông thôn.",
+        "correct_key": "C"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Theo Tom, những địa điểm giải trí nào có ở thành phố?",
+        "options": [
+          "Bảo tàng, thư viện và sân vận động",
+          "Chợ đêm, bến cảng và hồ bơi",
+          "Vườn bách thảo và sở thú",
+          "Rạp chiếu phim, nhà hát và công viên giải trí"
+        ],
+        "explanation": "Tom nói: 'like cinemas, theatres, and amusement parks'.",
+        "correct_key": "D"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Tom nhắc đến những phương tiện giao thông công cộng nào ở thành phố lớn?",
+        "options": [
+          "Xe buýt, xe điện mặt đất và tàu điện ngầm",
+          "Xe đạp, xích lô và phà",
+          "Tàu hoả, máy bay và xe khách",
+          "Xe máy, taxi và thuyền"
+        ],
+        "explanation": "Tom nêu: 'buses, trams, and undergrounds'.",
+        "correct_key": "A"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Thái độ của Tom đối với việc sống ở nông thôn như thế nào?",
+        "options": [
+          "Cậu ấy không bao giờ muốn sống ở nông thôn",
+          "Cậu ấy sẵn sàng và thích sống ở nông thôn",
+          "Cậu ấy thấy nông thôn quá chật chội",
+          "Cậu ấy chưa từng đến vùng quê nào"
+        ],
+        "explanation": "Khi Mai nghĩ Tom không thích sống ở nông thôn, Tom đáp: 'Why not? It's peaceful and spacious.'",
+        "correct_key": "B"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Tom thích những cảnh vật thiên nhiên nào ở vùng nông thôn?",
+        "options": [
+          "Những bãi biển cát trắng và rặng san hô",
+          "Những dãy núi tuyết và rừng thông",
+          "Thiên nhiên, những cánh đồng xanh và vườn cây ăn quả",
+          "Những con thác lớn và hang động"
+        ],
+        "explanation": "Tom nói: 'I love nature, green fields and orchards.'",
+        "correct_key": "C"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Nếu sống ở quê, Tom thích đi học bằng phương tiện gì?",
+        "options": [
+          "Đi xe buýt công cộng",
+          "Đi tàu điện ngầm",
+          "Đi bộ một mình",
+          "Đi xe đạp"
+        ],
+        "explanation": "Tom nói: 'I also like riding a bike to school like the children here do.'",
+        "correct_key": "D"
+      },
+      {
+        "skill": "listening",
+        "prompt": "[Audio] Mai mô tả người dân trong làng của mình như thế nào?",
+        "options": [
+          "Tốt bụng và hiếu khách",
+          "Nghiêm khắc và ít nói",
+          "Bận rộn và vội vã",
+          "Rụt rè và khép kín"
+        ],
+        "explanation": "Mai nói: 'The people in my village are kind and hospitable.'",
+        "correct_key": "A"
+      }
+    ]
+  },
+  "units": [
+    {
+      "code": "U1",
+      "grade": 8,
+      "order_no": 1,
+      "title": "Leisure Time",
+      "lessons": [
+        {
+          "code": "U1-L1",
+          "title": "Getting Started — Leisure Activities",
+          "skill": "vocab",
+          "order_no": 1,
+          "audio_url": "/static/audio/g8-u1-track01.mp3",
+          "transcript": "Tom: Hi, Trang. Surprised to see you. What brings you here?\nTrang: Oh, hello Tom. I'm looking for a knitting kit.\nTom: A knitting kit? I didn't know you like knitting.\nTrang: Actually, I'm keen on many DIY activities. In my leisure time, I love knitting, building dollhouses, and making paper flowers.\nTom: I see. So, you like spending time on your own.\nTrang: Yeah. What do you do in your free time?\nTom: I'm a bit different. I usually hang out with my friends. We go to the cinema, go cycling, or play sport in the park.\nTrang: You love spending free time with other people, don't you?\nTom: That's right. By the way, would you like to go to the cinema with me and Mark this Sunday? There's a new comedy at New World Cinema.\nTrang: Yes, I'd love to. Can I ask Mai to join us?\nTom: Sure. Let's meet outside the cinema at 9 a.m.",
+          "content": {
+            "objectives": [
+              "Nghe và đọc hiểu đoạn hội thoại giữa Tom và Trang về hoạt động giải trí",
+              "Nhận biết các cụm từ về sở thích: doing DIY, doing puzzles, surfing the net, messaging friends"
+            ],
+            "vocab": [
+              {
+                "word": "knitting kit",
+                "vi": "bộ dụng cụ đan len"
+              },
+              {
+                "word": "doing DIY",
+                "vi": "tự làm đồ thủ công (do-it-yourself)"
+              },
+              {
+                "word": "dollhouse",
+                "vi": "nhà búp bê"
+              },
+              {
+                "word": "hang out",
+                "vi": "đi chơi cùng bạn bè"
+              },
+              {
+                "word": "doing puzzles",
+                "vi": "giải câu đố"
+              },
+              {
+                "word": "messaging friends",
+                "vi": "nhắn tin cho bạn bè"
+              }
+            ],
+            "grammar": "Cụm từ chỉ sự yêu thích trong giao tiếp: be keen on + V-ing; Would you like to + V?",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong đoạn hội thoại Getting Started, Trang đang tìm mua món đồ gì?",
+              "options": [
+                "a knitting kit",
+                "a puzzle book",
+                "a paper flower",
+                "a bicycle helmet"
+              ],
+              "explanation": "Trang nói: 'I'm looking for a knitting kit.' (bộ dụng cụ đan len).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Ngoài đan len, Trang thích những hoạt động DIY nào trong thời gian rảnh?",
+              "options": [
+                "cooking and gardening",
+                "building dollhouses and making paper flowers",
+                "playing sport and cycling",
+                "surfing the net and painting"
+              ],
+              "explanation": "Trang nói: 'I love knitting, building dollhouses, and making paper flowers.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Tom thường dành thời gian rảnh của mình với ai?",
+              "options": [
+                "on his own",
+                "with his cousins",
+                "with his friends",
+                "with his grandparents"
+              ],
+              "explanation": "Tom nói: 'I usually hang out with my friends.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Cuối tuần này Tom rủ Trang, Mark và Mai cùng đi đâu?",
+              "options": [
+                "to the park to go cycling",
+                "to a DIY workshop",
+                "to a cooking club",
+                "to New World Cinema to see a new comedy"
+              ],
+              "explanation": "Tom mời: 'would you like to go to the cinema with me and Mark this Sunday? There's a new comedy at New World Cinema.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Các bạn hẹn gặp nhau ở đâu và lúc mấy giờ vào Chủ nhật?",
+              "options": [
+                "outside the cinema at 9 a.m.",
+                "inside the bookshop at 8 a.m.",
+                "at the school gate at 9:30 a.m.",
+                "at the park at 3 p.m."
+              ],
+              "explanation": "Tom nói ở cuối hội thoại: 'Let's meet outside the cinema at 9 a.m.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Doing jigsaw or Sudoku games helps improve memory because it is a good mental exercise. Which activity is it?",
+              "options": [
+                "messaging friends",
+                "doing puzzles",
+                "cooking",
+                "playing sport"
+              ],
+              "explanation": "SGK trang 9: 'improve memory, a mental exercise' tương ứng với hoạt động 'doing puzzles'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "You can save money and increase your creativity by making things yourself. This activity is called ______.",
+              "options": [
+                "surfing the net",
+                "hanging out",
+                "doing DIY",
+                "watching films"
+              ],
+              "explanation": "DIY là viết tắt của 'do-it-yourself' — tự làm đồ giúp tiết kiệm tiền và tăng khả năng sáng tạo.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Teenagers often keep in touch and relax by ______ on their smartphones.",
+              "options": [
+                "building dollhouses",
+                "knitting",
+                "going cycling",
+                "messaging friends"
+              ],
+              "explanation": "SGK trang 9: 'keep in touch, be relaxed' gắn với hoạt động 'messaging friends'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Playing basketball or football with classmates helps you ______ and make friends.",
+              "options": [
+                "improve physical health",
+                "learn computer skills",
+                "save money",
+                "make paper flowers"
+              ],
+              "explanation": "SGK trang 9: hoạt động 'playing sport' giúp 'improve physical health, make friends'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Spending time online searching for information helps you learn something about IT and ______.",
+              "options": [
+                "knitting",
+                "computer skills",
+                "board games",
+                "dollhouses"
+              ],
+              "explanation": "SGK trang 9: 'surfing the net' giúp rèn luyện 'IT, computer skills'.",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U1-L2",
+          "title": "A Closer Look 1 — Vocabulary & Pronunciation (/ʊ/ and /uː/)",
+          "skill": "vocab",
+          "order_no": 2,
+          "audio_url": "/static/audio/g8-u1-track02.mp3",
+          "transcript": "cook · group · push · June · school · would · woman · move",
+          "content": {
+            "objectives": [
+              "Dùng đúng các cấu trúc diễn đạt sở thích và không thích (be fond of, be keen on, be interested in, be crazy about, be into)",
+              "Phân biệt hai nguyên âm /ʊ/ và /uː/ trong từ vựng chủ đề Leisure Time"
+            ],
+            "vocab": [
+              {
+                "word": "be fond of",
+                "vi": "thích, mến"
+              },
+              {
+                "word": "be keen on",
+                "vi": "say mê, ham thích"
+              },
+              {
+                "word": "be interested in",
+                "vi": "quan tâm, hứng thú"
+              },
+              {
+                "word": "be crazy about",
+                "vi": "rất thích, phát cuồng về"
+              },
+              {
+                "word": "be into",
+                "vi": "thích thú với"
+              }
+            ],
+            "grammar": "Giới từ đi kèm cấu trúc yêu thích: fond OF, keen ON, interested IN, crazy ABOUT, into.\nĐể chuyển sang nghĩa không thích, thêm 'not' sau động từ 'be' (ví dụ: She is not keen on cooking).\nPhát âm: /ʊ/ (cook, push, would, woman, book, football, pudding, sugar, wolf) vs /uː/ (group, June, school, move, pool, cool, soup, cartoon).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "I'm ______ of taking photos. In my free time, I usually go out and take photos of people and things.",
+              "options": [
+                "keen",
+                "interested",
+                "fond",
+                "crazy"
+              ],
+              "explanation": "Cấu trúc SGK trang 10: 'be fond of + V-ing' (thích làm gì).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Mai is ______ in history. She often goes to museums to see new exhibits and learn about the past.",
+              "options": [
+                "fond",
+                "crazy",
+                "into",
+                "interested"
+              ],
+              "explanation": "Cấu trúc: 'be interested in + N/V-ing' (quan tâm đến lĩnh vực gì).",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "My sister is ______ on cooking. She wants to become a chef in the future.",
+              "options": [
+                "keen",
+                "fond",
+                "about",
+                "into"
+              ],
+              "explanation": "Cấu trúc: 'be keen on + V-ing' (ham thích làm gì).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "My brother spends lots of time surfing the net, but I'm not ______ it.",
+              "options": [
+                "keen",
+                "into",
+                "fond",
+                "crazy"
+              ],
+              "explanation": "Cấu trúc: 'be not into + N/V-ing' (không hứng thú với điều gì).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "I'm not crazy ______ doing DIY. I'm never able to finish any DIY projects I start.",
+              "options": [
+                "of",
+                "on",
+                "about",
+                "in"
+              ],
+              "explanation": "Cấu trúc: 'be crazy about + N/V-ing'; dạng phủ định thêm 'not' sau 'be'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe các từ trong Track 2: nhóm từ nào đều chứa âm ngắn /ʊ/?",
+              "options": [
+                "group, June, school, move",
+                "cook, June, school, push",
+                "group, would, move, woman",
+                "cook, push, would, woman"
+              ],
+              "explanation": "Theo bảng phát âm SGK trang 10: /ʊ/ gồm cook, push, would, woman; /uː/ gồm group, June, school, move.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn từ có phần gạch chân phát âm là /uː/: A. book  B. pool  C. push  D. sugar",
+              "options": [
+                "pool",
+                "book",
+                "push",
+                "sugar"
+              ],
+              "explanation": "'pool' /puːl/ chứa âm /uː/, còn 'book', 'push', 'sugar' chứa âm /ʊ/.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn từ có phần gạch chân phát âm là /ʊ/: A. soup  B. cartoon  C. wolf  D. group",
+              "options": [
+                "soup",
+                "wolf",
+                "cartoon",
+                "group"
+              ],
+              "explanation": "'wolf' /wʊlf/ chứa âm /ʊ/, còn 'soup', 'cartoon', 'group' chứa âm /uː/.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu 'My mum loves pumpkin soup and coffee with a little sugar', từ 'soup' và 'sugar' lần lượt chứa âm nào?",
+              "options": [
+                "soup /ʊ/ — sugar /uː/",
+                "cả hai đều là /ʊ/",
+                "soup /uː/ — sugar /ʊ/",
+                "cả hai đều là /uː/"
+              ],
+              "explanation": "SGK trang 10 câu 4 phần 5: 'soup' phát âm /suːp/ (/uː/), 'sugar' phát âm /ˈʃʊɡə(r)/ (/ʊ/).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu 'She drew and made puddings in her free time', từ 'puddings' chứa nguyên âm nào?",
+              "options": [
+                "/uː/",
+                "/ʌ/",
+                "/ɒ/",
+                "/ʊ/"
+              ],
+              "explanation": "SGK trang 10 câu 3 phần 5: 'pudding' /ˈpʊdɪŋ/ chứa âm /ʊ/, còn 'drew' /druː/ chứa âm /uː/.",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "U1-L3",
+          "title": "A Closer Look 2 — Grammar: Verbs of Liking & Disliking",
+          "skill": "grammar",
+          "order_no": 3,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Phân biệt động từ chỉ đi với V-ing (enjoy, detest, fancy, dislike) và động từ đi với cả V-ing lẫn to-V (love, like, hate, prefer)",
+              "Vận dụng chia đúng dạng động từ khi nói về sở thích"
+            ],
+            "vocab": [
+              {
+                "word": "fancy",
+                "vi": "thích, muốn"
+              },
+              {
+                "word": "detest",
+                "vi": "căm ghét, rất ghét"
+              },
+              {
+                "word": "prefer",
+                "vi": "thích hơn"
+              },
+              {
+                "word": "enjoy",
+                "vi": "thích thú, tận hưởng"
+              }
+            ],
+            "grammar": "1. Động từ chỉ theo sau bởi danh động từ (gerund / V-ing): enjoy, dislike, detest, fancy.\n   Ví dụ: They dislike surfing the net. / Do you fancy going to the cinema?\n2. Động từ theo sau bởi cả V-ing và to-infinitive: love, like, hate, prefer.\n   Ví dụ: I love going / to go to the cinema.",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "grammar",
+              "prompt": "I love ______, so in my leisure time, I go to some villages near Ha Noi to relax and enjoy the outdoors.",
+              "options": [
+                "travelling",
+                "travelled",
+                "a travel",
+                "travel"
+              ],
+              "explanation": "SGK trang 11 câu 1: Sau 'love' dùng V-ing ('travelling') hoặc 'to travel'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Tom enjoys ______ puzzles, especially Sudoku.",
+              "options": [
+                "do",
+                "doing",
+                "to do",
+                "did"
+              ],
+              "explanation": "Động từ 'enjoy' chỉ đi với danh động từ (V-ing): 'enjoys doing'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "When do you like ______ TV?",
+              "options": [
+                "watched",
+                "watch",
+                "to watch",
+                "watches"
+              ],
+              "explanation": "SGK trang 11 câu 3: Sau 'like' có thể dùng 'to watch' hoặc 'watching'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Do you fancy ______ to the cinema this weekend?",
+              "options": [
+                "go",
+                "to go",
+                "went",
+                "going"
+              ],
+              "explanation": "Động từ 'fancy' chỉ đi với V-ing: 'fancy going'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "I detest ______. I think it's cruel to harm animals.",
+              "options": [
+                "hunting",
+                "to hunt",
+                "hunt",
+                "hunted"
+              ],
+              "explanation": "Động từ 'detest' (căm ghét) chỉ đi với V-ing: 'detest hunting'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Does Tom enjoy ______ in the park with his friends?",
+              "options": [
+                "to cycle",
+                "cycling",
+                "cycle",
+                "cycled"
+              ],
+              "explanation": "Looking Back trang 16: 'enjoy' luôn theo sau bởi V-ing ('cycling').",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Mai detests ______ sport because it's tiring.",
+              "options": [
+                "to play",
+                "play",
+                "playing",
+                "played"
+              ],
+              "explanation": "Looking Back trang 16: 'detest' chỉ đi với V-ing ('playing').",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Nhóm động từ nào trong SGK Unit 1 CHỈ đi với V-ing (không dùng to-V)?",
+              "options": [
+                "love, like, hate, prefer",
+                "enjoy, love, prefer, fancy",
+                "like, hate, dislike, detest",
+                "enjoy, dislike, detest, fancy"
+              ],
+              "explanation": "SGK trang 11 bảng Remember: 'enjoy, dislike, detest, fancy' chỉ đi với gerunds; 'love, like, hate, prefer' đi với cả hai.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "What do Nam and Mark prefer ______ at the weekend?",
+              "options": [
+                "doing / to do",
+                "do",
+                "did",
+                "done"
+              ],
+              "explanation": "Động từ 'prefer' có thể theo sau bởi cả V-ing ('doing') và to-infinitive ('to do').",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "My brother dislikes ______ early on Sundays, so he usually stays in bed until 9 a.m.",
+              "options": [
+                "to get up",
+                "getting up",
+                "get up",
+                "got up"
+              ],
+              "explanation": "'dislike' thuộc nhóm động từ chỉ đi với V-ing ('dislikes getting up').",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U1-L4",
+          "title": "Communication — Inviting and Accepting Invitations",
+          "skill": "speaking",
+          "order_no": 4,
+          "audio_url": "/static/audio/g8-u1-track04.mp3",
+          "transcript": "1. Trang: Would you like to go to the cooking club with me this Sunday?\n   Ann: I'd love to. Thanks.\n2. Tom: Do you fancy going for a walk?\n   Mark: That's great. Thanks.",
+          "content": {
+            "objectives": [
+              "Thực hành mời và nhận lời mời lịch sự (Would you like to...? / Do you fancy + V-ing?)",
+              "Đọc hiểu đoạn chia sẻ của 3 bạn trẻ Sakura, Eric và Lan về hoạt động giải trí"
+            ],
+            "vocab": [
+              {
+                "word": "Would you like to ...?",
+                "vi": "Bạn có muốn ... không?"
+              },
+              {
+                "word": "Do you fancy + V-ing?",
+                "vi": "Bạn có thích ... không?"
+              },
+              {
+                "word": "origami",
+                "vi": "nghệ thuật gấp giấy Nhật Bản"
+              },
+              {
+                "word": "snowboarding",
+                "vi": "trượt tuyết bằng ván"
+              },
+              {
+                "word": "muscle strength",
+                "vi": "sức mạnh cơ bắp"
+              }
+            ],
+            "grammar": "Mời: 'Would you like + to V?' / 'Do you fancy + V-ing?'. Đáp lại: 'I'd love to. Thanks.' / 'That's great. Thanks.'",
+            "reading": "Sakura (Kyoto, Japan): Origami is the art of paper folding. I love doing it on my own in my free time. With just some sheets of paper, I can create almost anything: flowers, birds, or fans. Doing origami helps me to relax.\n\nEric (St. Gallen, Switzerland): My home town has some famous ski resorts. I'm into snowboarding and usually go to a nearby ski resort with my parents at weekends. Snowboarding improves my overall health and balance.\n\nLan (Quang Binh, Viet Nam): I'm keen on playing sport, especially badminton. My best friend lives next door, so we play badminton almost every afternoon. It's an easy sport, and it also improves my muscle strength and helps reduce stress.",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong hội thoại 1 (Track 4), Trang mời Ann làm gì vào Chủ nhật?",
+              "options": [
+                "go for a walk",
+                "play badminton",
+                "go to the cooking club",
+                "make paper flowers"
+              ],
+              "explanation": "Trang hỏi: 'Would you like to go to the cooking club with me this Sunday?'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong hội thoại 2 (Track 4), Mark đáp lại lời rủ 'Do you fancy going for a walk?' như thế nào?",
+              "options": [
+                "I'd love to, but I'm busy.",
+                "No, I hate walking.",
+                "Maybe next month.",
+                "That's great. Thanks."
+              ],
+              "explanation": "Mark trả lời nhiệt tình: 'That's great. Thanks.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Câu mời nào sau đây đúng ngữ pháp?",
+              "options": [
+                "Do you fancy playing badminton after school?",
+                "Do you fancy to play badminton after school?",
+                "Would you like playing badminton after school?",
+                "Do you fancy play badminton after school?"
+              ],
+              "explanation": "'Do you fancy + V-ing?' còn 'Would you like + to V?'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Khi bạn bè mời 'Would you like to try my home-made pizza?', câu nhận lời lịch sự nhất là:",
+              "options": [
+                "Yes, I fancy to try.",
+                "I'd love to. Thanks!",
+                "That's boring, thanks.",
+                "I detest eating pizza."
+              ],
+              "explanation": "'I'd love to. Thanks!' là mẫu câu nhận lời mời chuẩn trong SGK trang 12.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc, Sakura đến từ đâu và thích hoạt động nào?",
+              "options": [
+                "Tokyo, Japan — making dollhouses",
+                "St. Gallen, Switzerland — origami",
+                "Kyoto, Japan — doing origami",
+                "Quang Binh, Viet Nam — paper folding"
+              ],
+              "explanation": "Sakura ở Kyoto, Japan và thích nghệ thuật gấp giấy origami.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Sakura làm origami cùng với ai?",
+              "options": [
+                "With her parents",
+                "With her best friend",
+                "With her classmates",
+                "On her own (một mình)"
+              ],
+              "explanation": "Sakura viết: 'I love doing it on my own in my free time.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Eric thường đi trượt ván tuyết (snowboarding) cùng ai và vào lúc nào?",
+              "options": [
+                "With his parents at weekends",
+                "Alone every afternoon",
+                "With his neighbours on Fridays",
+                "With his brother in summer"
+              ],
+              "explanation": "Eric viết: 'usually go to a nearby ski resort with my parents at weekends.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo Eric, môn snowboarding mang lại lợi ích gì?",
+              "options": [
+                "Helps him make paper flowers",
+                "Improves his overall health and balance",
+                "Increases his muscle strength and makes friends",
+                "Helps him save money"
+              ],
+              "explanation": "Eric viết: 'Snowboarding improves my overall health and balance.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Lan chơi cầu lông gần như mỗi buổi chiều cùng với ai?",
+              "options": [
+                "Her parents",
+                "Her cousin",
+                "Her best friend who lives next door",
+                "Her teacher"
+              ],
+              "explanation": "Lan viết: 'My best friend lives next door, so we play badminton almost every afternoon.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Ngoài việc là môn thể thao dễ chơi, cầu lông giúp Lan điều gì?",
+              "options": [
+                "Improves memory and IT skills",
+                "Improves balance on snow",
+                "Helps her learn Japanese",
+                "Improves muscle strength and helps reduce stress"
+              ],
+              "explanation": "Lan viết: 'improves my muscle strength and helps reduce stress.'",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "U1-L5",
+          "title": "Skills 1 & 2 — Reading & Listening: Family & Friends Leisure",
+          "skill": "reading",
+          "order_no": 5,
+          "audio_url": "/static/audio/g8-u1-track05.mp3",
+          "transcript": "Interviewer: When do you usually have free time?\nMark: I usually have free time at the weekend.\nInterviewer: So how do you spend it?\nMark: I spend time to connect with my family on Saturdays. We do puzzles, play board games, or go camping.\nInterviewer: What about Sundays?\nMark: I usually spend Sundays with my friends. I have a group of friends, and we do lots of things together. Sometimes, I invite them to my house. We cook our favourite food and watch a video. It's fun and better than going to the cinema.\nInterviewer: Do you do outdoor activities together?\nMark: Yes, we love spending time outdoors. We go to the park to play volleyball or skateboard. It helps us stay in shape. Sometimes we go for a bike ride around our city. This gives us a chance to see different places in our city.",
+          "content": {
+            "objectives": [
+              "Đọc hiểu bài viết về hoạt động giải trí của Trang cùng gia đình (Skills 1)",
+              "Nghe hiểu bài phỏng vấn Mark về thời gian rảnh cuối tuần cùng gia đình và bạn bè (Skills 2)"
+            ],
+            "vocab": [
+              {
+                "word": "connect with",
+                "vi": "kết nối với"
+              },
+              {
+                "word": "ingredient",
+                "vi": "nguyên liệu"
+              },
+              {
+                "word": "costume contest",
+                "vi": "cuộc thi trang phục"
+              },
+              {
+                "word": "stay in shape",
+                "vi": "giữ dáng, giữ sức khoẻ"
+              },
+              {
+                "word": "skateboard",
+                "vi": "trượt ván"
+              }
+            ],
+            "grammar": "Từ nối tương phản 'nevertheless' (tuy nhiên) và cụm chỉ mục đích 'to + V' (to enjoy the fresh air, to stay in shape).",
+            "reading": "Some teenagers enjoy spending free time with their friends. Others prefer doing leisure activities with their family members. I love spending time with my family because it's a great way to connect with them.\n\nAt the weekend, we usually go for a bike ride. We cycle to some nearby villages to enjoy the fresh air. We take photos and look at them later. My big brother and I are also into cooking. My brother looks for easy recipes. After that, we prepare the ingredients and cook. Sometimes the food is good, but sometimes it isn't; nevertheless, we love whatever we cook. The leisure activity I like the most is doing DIY projects with my mum. She teaches me to make my own dresses and doll clothes. On special occasions, we make special dresses together. Once I won the first prize in a costume contest at my school.",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc Skills 1, đoạn văn viết về hoạt động giải trí của Trang ______.",
+              "options": [
+                "with her family",
+                "with her friends",
+                "in the past",
+                "at school only"
+              ],
+              "explanation": "SGK trang 14: Trang viết 'I love spending time with my family because it's a great way to connect with them.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Từ 'connect' trong đoạn đầu bài đọc gần nghĩa nhất với cụm từ nào?",
+              "options": [
+                "better understand someone",
+                "join with something",
+                "speak to someone by phone",
+                "travel far away"
+              ],
+              "explanation": "SGK trang 14 câu 2: 'connect' gần nghĩa nhất với 'join with something' (gắn kết).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Khi Trang và anh trai nấu ăn, ai là người tìm công thức dễ làm?",
+              "options": [
+                "Her mother",
+                "Trang herself",
+                "Her big brother",
+                "Her father"
+              ],
+              "explanation": "Trong bài đọc: 'My brother looks for easy recipes.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Hoạt động giải trí mà Trang thích nhất là gì?",
+              "options": [
+                "Cycling to nearby villages",
+                "Taking photos of nature",
+                "Looking for recipes online",
+                "Doing DIY projects with her mum"
+              ],
+              "explanation": "Trong bài đọc: 'The leisure activity I like the most is doing DIY projects with my mum.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Trang từng đạt giải nhất trong cuộc thi nào ở trường?",
+              "options": [
+                "A costume contest",
+                "A cooking competition",
+                "A cycling race",
+                "A photography contest"
+              ],
+              "explanation": "Câu cuối bài đọc: 'Once I won the first prize in a costume contest at my school.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Khi nào Mark thường có thời gian rảnh?",
+              "options": [
+                "Only on Saturdays",
+                "At weekends",
+                "Only on Sundays",
+                "Every weekday evening"
+              ],
+              "explanation": "Track 5: Mark trả lời 'I usually have free time at the weekend' (Thứ Bảy cho gia đình, Chủ nhật cho bạn bè).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mark dành thời gian rảnh cuối tuần cùng với những ai?",
+              "options": [
+                "His neighbours and friends",
+                "His family and relatives",
+                "His family and friends",
+                "His classmates and teachers"
+              ],
+              "explanation": "Track 5: Thứ Bảy Mark ở bên gia đình, Chủ nhật đi chơi với bạn bè.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Khi mời bạn về nhà vào Chủ nhật, Mark và các bạn nấu ăn và xem gì?",
+              "options": [
+                "Watch a football match",
+                "Watch a play",
+                "Watch the news",
+                "Watch a video"
+              ],
+              "explanation": "Track 5: 'We cook our favourite food and watch a video. It's fun and better than going to the cinema.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mark và các bạn ra công viên chơi bóng chuyền hoặc trượt ván để làm gì?",
+              "options": [
+                "To stay in shape",
+                "To win a prize",
+                "To meet tourists",
+                "To save money"
+              ],
+              "explanation": "Track 5: 'We go to the park to play volleyball or skateboard. It helps us stay in shape.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Việc đạp xe quanh thành phố mang lại cho nhóm của Mark cơ hội gì?",
+              "options": [
+                "To visit nearby villages",
+                "To see different places in their city",
+                "To buy new bikes",
+                "To take part in a race"
+              ],
+              "explanation": "Track 5: 'This gives us a chance to see different places in our city.'",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U1-L6",
+          "title": "Skills 2 — Writing an Email about Leisure Activities",
+          "skill": "writing",
+          "order_no": 6,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Viết email (80–100 từ) kể cho bạn qua thư về hoạt động giải trí cùng bạn bè",
+              "Dựng câu hoàn chỉnh từ gợi ý dùng đúng thì và cấu trúc sở thích"
+            ],
+            "vocab": [
+              {
+                "word": "penfriend",
+                "vi": "bạn qua thư"
+              },
+              {
+                "word": "board game",
+                "vi": "trò chơi trên bàn cờ"
+              },
+              {
+                "word": "patient",
+                "vi": "kiên nhẫn"
+              },
+              {
+                "word": "make models",
+                "vi": "làm mô hình"
+              }
+            ],
+            "grammar": "Bố cục email (SGK tr. 15):\n• Subject: My free time\n• Mở đầu: Hi ..., It's nice to hear from you again. Let me tell you about ...\n• Thân bài: Trả lời 3 ý (khi nào rảnh, làm gì với bạn, vì sao thích).\n• Kết thư: Bye for now, / Best wishes,",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "grammar",
+              "prompt": "Dựng câu đúng từ gợi ý (Looking Back tr. 16): 'my cousin / crazy about / play / computer / games.'",
+              "options": [
+                "My cousin crazy about plays computer games.",
+                "My cousin is crazy about to play computer games.",
+                "My cousin is crazy about playing computer games.",
+                "My cousin are crazy about playing computer games."
+              ],
+              "explanation": "Chủ ngữ số ít 'My cousin' đi với 'is', theo sau 'crazy about' là V-ing ('playing').",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Dựng câu hỏi đúng từ gợi ý: 'they / interested / play / badminton / after school?'",
+              "options": [
+                "Do they interested in play badminton after school?",
+                "Are they interested on playing badminton after school?",
+                "Are they interested in play badminton after school?",
+                "Are they interested in playing badminton after school?"
+              ],
+              "explanation": "Cấu trúc nghi vấn: 'Are + S + interested in + V-ing?'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Dựng câu đúng từ gợi ý: 'I / not fond / make models / because / I / not patient.'",
+              "options": [
+                "I'm not fond of making models because I'm not patient.",
+                "I not fond of making models because I not patient.",
+                "I'm not fond on making models because I'm not patient.",
+                "I'm not fond of make models because I'm not patient."
+              ],
+              "explanation": "Dùng 'be not fond of + V-ing' và 'be not + adj' ('I'm not patient').",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành đoạn hội thoại từ gợi ý: 'Why ______ not into cooking? — Because I often burn myself.'",
+              "options": [
+                "do you",
+                "are you",
+                "you are",
+                "did you"
+              ],
+              "explanation": "Cụm tính từ/giới từ 'into' cần động từ 'be': 'Why are you not into cooking?'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Dựng câu đúng từ gợi ý: 'my friends / keen / do judo / and / they / go / judo club / every Sunday.'",
+              "options": [
+                "My friends are keen in doing judo, and they go to judo club every Sunday.",
+                "My friends keen on do judo, and they goes to the judo club every Sunday.",
+                "My friends are keen on doing judo, and they go to the judo club every Sunday.",
+                "My friends are keen on to do judo, and they go to the judo club every Sunday."
+              ],
+              "explanation": "'My friends' (số nhiều) → 'are keen on doing'; thói quen 'every Sunday' dùng hiện tại đơn 'go'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành đoạn văn (Looking Back tr. 16): 'Sometimes, she likes (read) ______ or (message) ______ her friends.'",
+              "options": [
+                "read / message",
+                "reads / messages",
+                "to read / message",
+                "reading / messaging"
+              ],
+              "explanation": "Hai động từ nối bằng 'or' cần song song về dạng: sau 'likes' dùng 'reading / messaging' (hoặc 'to read / to message').",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu: 'She dislikes (play) ______ badminton.'",
+              "options": [
+                "playing",
+                "to play",
+                "play",
+                "played"
+              ],
+              "explanation": "'dislike' luôn theo sau bởi V-ing ('playing').",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong email (SGK tr. 15), lời chào mở đầu tự nhiên nhất sau 'Hi Mai,' là câu nào?",
+              "options": [
+                "I'm writing to complain about...",
+                "It's nice to hear from you again.",
+                "See you yesterday!",
+                "Goodbye for now."
+              ],
+              "explanation": "SGK trang 15 mẫu email gợi ý: 'It's nice to hear from you again. Let me tell you about ...'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Ý nào sau đây KHÔNG thuộc 3 câu hỏi dàn ý viết email về thời gian rảnh (SGK tr. 15)?",
+              "options": [
+                "When do you usually have free time?",
+                "What do you usually do with your friends in your free time?",
+                "How much money do you spend on clothes?",
+                "Why do you do these activities?"
+              ],
+              "explanation": "3 câu hỏi gợi ý bài 4 trang 15 là: When / What with friends / Why.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn cách kết thúc phù hợp cho một email thân mật gửi bạn qua thư:",
+              "options": [
+                "Yours faithfully,",
+                "Dear Sir or Madam,",
+                "To whom it may concern,",
+                "Bye for now,"
+              ],
+              "explanation": "Email gửi bạn dùng cách kết thân mật như 'Bye for now,' hoặc 'Best,' (SGK trang 15).",
+              "correct_key": "D"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "U2",
+      "grade": 8,
+      "order_no": 2,
+      "title": "Life in the Countryside",
+      "lessons": [
+        {
+          "code": "U2-L1",
+          "title": "Getting Started — Last Summer Holiday",
+          "skill": "vocab",
+          "order_no": 1,
+          "audio_url": "/static/audio/g8-u2-track07.mp3",
+          "transcript": "Nick: You look great with a tan, Mai!\nMai: Thank you. I've just come back from a very enjoyable summer holiday.\nNick: Really? Where did you stay?\nMai: I stayed at my uncle's house in a small village in Bac Giang Province.\nNick: What did you do there?\nMai: A lot of things. It was harvest time. The villagers were harvesting rice with a combine harvester. I helped them load the rice onto a truck. Then we unloaded the rice and dried it.\nNick: Sounds great!\nMai: And sometimes I went with the village children to herd the buffaloes and cows. I made friends with them on my first day.\nNick: Were they friendly?\nMai: Yes, they were. They took me to the paddy fields to fly kites. And in the evening, we played traditional games like bamboo dancing and dragon-snake.\nNick: Oh, I envy you!\nMai: Things move more slowly there than in our city, but people seem to have a healthier life.",
+          "content": {
+            "objectives": [
+              "Nghe và đọc hiểu đoạn hội thoại giữa Nick và Mai về kỳ nghỉ hè ở nông thôn",
+              "Ghi nhớ từ vựng về mùa gặt và hoạt động làng quê (harvest time, combine harvester, paddy field, herd, load/unload)"
+            ],
+            "vocab": [
+              {
+                "word": "harvest time",
+                "vi": "mùa thu hoạch, mùa gặt"
+              },
+              {
+                "word": "combine harvester",
+                "vi": "máy gặt đập liên hợp"
+              },
+              {
+                "word": "paddy field",
+                "vi": "cánh đồng lúa"
+              },
+              {
+                "word": "herd (buffaloes/cows)",
+                "vi": "chăn dắt (trâu/bò)"
+              },
+              {
+                "word": "load / unload",
+                "vi": "chất lên / dỡ xuống"
+              },
+              {
+                "word": "plough a field",
+                "vi": "cày ruộng"
+              }
+            ],
+            "grammar": "Thì quá khứ đơn kể trải nghiệm kỳ nghỉ (stayed, helped, went) và nhận xét so sánh hơn với trạng từ ('move more slowly').",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong kỳ nghỉ hè vừa qua, Mai đã ở đâu?",
+              "options": [
+                "At her uncle's house in Bac Giang Province",
+                "At her grandparents' house in Ha Noi",
+                "At her friend's house by the sea",
+                "At a summer camp in the mountains"
+              ],
+              "explanation": "Track 7: Mai nói 'I stayed at my uncle's house in a small village in Bac Giang Province.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mai cảm thấy thế nào về kỳ nghỉ hè của mình?",
+              "options": [
+                "She thought it was boring",
+                "She found it very enjoyable",
+                "She didn't like the food",
+                "She felt tired all the time"
+              ],
+              "explanation": "Mai nói: 'I've just come back from a very enjoyable summer holiday.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Vào mùa gặt, người dân trong làng dùng thiết bị gì để thu hoạch lúa?",
+              "options": [
+                "Only hand sickles",
+                "A wooden plough",
+                "A combine harvester",
+                "A fishing boat"
+              ],
+              "explanation": "Mai kể: 'The villagers were harvesting rice with a combine harvester.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Buổi tối ở làng, Mai và các bạn nhỏ đã chơi những trò chơi dân gian nào?",
+              "options": [
+                "Hide-and-seek and chess",
+                "Football and badminton",
+                "Puzzles and board games",
+                "Bamboo dancing and dragon-snake"
+              ],
+              "explanation": "Track 7: 'we played traditional games like bamboo dancing and dragon-snake.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mai nhận xét nhịp sống và sức khoẻ của người dân nông thôn so với thành phố ra sao?",
+              "options": [
+                "Things move more slowly, and people seem to have a healthier life",
+                "Things move faster, and people are busier",
+                "Life is noisier and less healthy",
+                "People have fewer friends"
+              ],
+              "explanation": "Cuối hội thoại: 'Things move more slowly there than in our city, but people seem to have a healthier life.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "It took them an hour to ______ all the heavy rice bags onto the truck.",
+              "options": [
+                "herd",
+                "load",
+                "dry",
+                "plough"
+              ],
+              "explanation": "SGK trang 19 bài 3: 'load ... onto the truck' = chất hàng lên xe tải.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "A busy time when people cut and gather their crops is called ______.",
+              "options": [
+                "paddy field",
+                "bamboo dancing",
+                "harvest time",
+                "milking cows"
+              ],
+              "explanation": "Định nghĩa SGK trang 19 câu 5: 'harvest time' = mùa thu hoạch.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "A place in which people grow rice is called a ______.",
+              "options": [
+                "combine harvester",
+                "orchard",
+                "canal",
+                "paddy field"
+              ],
+              "explanation": "Định nghĩa SGK trang 19 câu 4: 'paddy field' = ruộng lúa.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Today it is my turn to ______ the cows in the meadow.",
+              "options": [
+                "herd",
+                "unload",
+                "dry",
+                "catch"
+              ],
+              "explanation": "SGK trang 19 bài 3: 'herd the cows/buffaloes' = chăn bò/trâu.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Farmers spread the rice in the sun on the yard after harvesting. What activity is this?",
+              "options": [
+                "catching fish",
+                "drying rice",
+                "feeding pigs",
+                "milking cows"
+              ],
+              "explanation": "Phơi thóc dưới nắng là 'drying rice' (SGK trang 19 & 26).",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U2-L2",
+          "title": "A Closer Look 1 — Vocabulary & Pronunciation (/ə/ and /ɪ/)",
+          "skill": "vocab",
+          "order_no": 2,
+          "audio_url": "/static/audio/g8-u2-track08.mp3",
+          "transcript": "activity · hospitable · garden · picturesque · collect · pick · village · harvest · busy · cottage",
+          "content": {
+            "objectives": [
+              "Sử dụng chính xác các tính từ miêu tả làng quê (vast, hospitable, well-trained, surrounded, picturesque)",
+              "Phân biệt hai nguyên âm ngắn /ə/ và /ɪ/"
+            ],
+            "vocab": [
+              {
+                "word": "vast",
+                "vi": "rộng lớn, mênh mông"
+              },
+              {
+                "word": "hospitable",
+                "vi": "mến khách, hiếu khách"
+              },
+              {
+                "word": "well-trained",
+                "vi": "được đào tạo bài bản"
+              },
+              {
+                "word": "surrounded (by)",
+                "vi": "được bao quanh (bởi)"
+              },
+              {
+                "word": "picturesque",
+                "vi": "đẹp như tranh vẽ"
+              }
+            ],
+            "grammar": "Phân biệt /ə/ (activity, hospitable, garden, picturesque, collect) và /ɪ/ (pick, village, harvest, busy, cottage).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "People in my village are very kind and ______; they always welcome visitors warmly.",
+              "options": [
+                "well-trained",
+                "vast",
+                "hospitable",
+                "noisy"
+              ],
+              "explanation": "SGK trang 20: 'hospitable' = pleased to welcome guests; generous and friendly to visitors.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "While travelling up the mountain, people always stop and take photos of the ______ scenery.",
+              "options": [
+                "well-trained",
+                "crowded",
+                "dull",
+                "picturesque"
+              ],
+              "explanation": "SGK trang 20 bài 3: 'picturesque' = đẹp như tranh (pretty, especially in a way that looks old-fashioned).",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "The Sahara is a ______ desert that covers parts of eleven countries in northern Africa.",
+              "options": [
+                "vast",
+                "surrounded",
+                "hospitable",
+                "busy"
+              ],
+              "explanation": "SGK trang 20: 'vast' = extremely large in area, size, or amount.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "The peaceful lake is ______ by a lot of green trees.",
+              "options": [
+                "cultivated",
+                "surrounded",
+                "collected",
+                "harvested"
+              ],
+              "explanation": "SGK trang 20: 'surrounded by' = được bao quanh bởi.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "The workers in our factory are very ______ because they took a lot of good training courses.",
+              "options": [
+                "hospitable",
+                "picturesque",
+                "well-trained",
+                "stretching"
+              ],
+              "explanation": "Looking Back trang 26 câu 4: 'well-trained' = được đào tạo tốt.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "At harvest time, farmers are busy cutting and collecting ______ in the fields.",
+              "options": [
+                "cattle",
+                "orchards",
+                "canals",
+                "crops"
+              ],
+              "explanation": "SGK trang 20 bài 1: 'cutting and collecting crops' (thu hoạch mùa màng).",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 8: nhóm từ nào đều chứa nguyên âm ngắn /ə/?",
+              "options": [
+                "activity, garden, collect",
+                "pick, village, busy",
+                "harvest, cottage, pick",
+                "village, garden, busy"
+              ],
+              "explanation": "Bảng phát âm SGK trang 20: /ə/ gồm activity, hospitable, garden, picturesque, collect.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 8: từ nào sau đây có nguyên âm /ɪ/ trong âm tiết thứ hai?",
+              "options": [
+                "garden",
+                "village",
+                "collect",
+                "pasta"
+              ],
+              "explanation": "SGK trang 20: 'village' /ˈvɪlɪdʒ/ chứa âm /ɪ/.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu 'They are picking fruits in the orchard', từ 'picking' chứa nguyên âm nào ở âm tiết nhấn?",
+              "options": [
+                "/ə/",
+                "/uː/",
+                "/ɪ/",
+                "/aɪ/"
+              ],
+              "explanation": "SGK trang 20 bài 5: 'picking' /ˈpɪkɪŋ/ chứa âm /ɪ/.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu 'Please buy some milk and pasta at the supermarket', từ 'milk' và 'pasta' lần lượt chứa âm nào?",
+              "options": [
+                "milk /ə/ — pasta /ɪ/",
+                "cả hai đều là /ɪ/",
+                "cả hai đều là /ə/",
+                "milk /ɪ/ — pasta (âm cuối) /ə/"
+              ],
+              "explanation": "SGK trang 20 câu 5 phần 5: 'milk' /mɪlk/ chứa /ɪ/, 'pasta' /ˈpæstə/ kết thúc bằng /ə/.",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "U2-L3",
+          "title": "A Closer Look 2 — Grammar: Comparative Forms of Adverbs",
+          "skill": "grammar",
+          "order_no": 3,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Nắm vững quy tắc so sánh hơn của trạng từ (more + adv, adv + -er, trạng từ bất quy tắc)",
+              "Nhận biết và sửa các lỗi sai thường gặp khi viết câu so sánh hơn của trạng từ"
+            ],
+            "vocab": [
+              {
+                "word": "soundly",
+                "vi": "ngon giấc (ngủ say)"
+              },
+              {
+                "word": "fluently",
+                "vi": "trôi chảy"
+              },
+              {
+                "word": "heavily",
+                "vi": "nặng hạt (mưa to)"
+              },
+              {
+                "word": "frequently",
+                "vi": "thường xuyên"
+              }
+            ],
+            "grammar": "• Trạng từ 2 âm tiết trở lên (đuôi -ly): thêm 'more' → more slowly, more carefully, more fluently.\n• Trạng từ cùng dạng tính từ ngắn (fast, hard, soon, early, high, long, late): thêm '-er' → faster, harder, earlier.\n• Bất quy tắc: well → better, badly → worse, much → more, little → less.\n• Dùng 'than' (KHÔNG dùng 'as' hay 'more + -er' hay 'the + -er').",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "grammar",
+              "prompt": "Mai dances ______ than Hoa does.",
+              "options": [
+                "more beautifully",
+                "beautifully",
+                "more beautiful",
+                "beautifuller"
+              ],
+              "explanation": "SGK trang 21: 'beautifully' là trạng từ nhiều âm tiết → dùng 'more beautifully'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Life in the city seems to move ______ than that in the countryside.",
+              "options": [
+                "more fast",
+                "faster",
+                "fastly",
+                "more fastly"
+              ],
+              "explanation": "'fast' là trạng từ ngắn đồng dạng tính từ → thêm '-er' thành 'faster' (không có 'fastly').",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "If you want to get better marks, you must work much ______.",
+              "options": [
+                "more hardly",
+                "hardlier",
+                "harder",
+                "more hard"
+              ],
+              "explanation": "'hard' → 'harder' (lưu ý 'hardly' nghĩa là 'hầu như không', không phải trạng từ của 'hard'!).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Today it's raining ______ than it was yesterday.",
+              "options": [
+                "heavilier",
+                "more heavy",
+                "heavy",
+                "more heavily"
+              ],
+              "explanation": "'heavily' (3 âm tiết) → 'more heavily'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "After working hard all day on the farm, we slept ______ than ever before.",
+              "options": [
+                "more soundly",
+                "soundlier",
+                "more sound",
+                "soundly"
+              ],
+              "explanation": "SGK trang 21 bài 3: 'soundly' → 'more soundly' (ngủ ngon giấc hơn).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Mai got 90% on the exam while Hoa got 80%. Mai did ______ than Hoa.",
+              "options": [
+                "weller",
+                "better",
+                "more well",
+                "gooder"
+              ],
+              "explanation": "Trạng từ bất quy tắc: 'well' → 'better' (SGK trang 22 câu 3).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "My dad expected the workers at 7 a.m., but they arrived at 6:30 a.m. They arrived ______ than expected.",
+              "options": [
+                "more early",
+                "earlyer",
+                "earlier",
+                "the earlier"
+              ],
+              "explanation": "SGK trang 22: 'early' đổi 'y' thành 'i' + '-er' → 'earlier'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Buses run every 15 minutes, while trains run every 30 minutes. Buses run ______ than trains.",
+              "options": [
+                "frequentlier",
+                "more frequent",
+                "frequently",
+                "more frequently"
+              ],
+              "explanation": "SGK trang 22: 'frequently' → 'more frequently'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Tìm và sửa lỗi sai trong câu: 'I run faster as my brother does.'",
+              "options": [
+                "as → than",
+                "faster → more fast",
+                "does → is",
+                "run → runs"
+              ],
+              "explanation": "Looking Back trang 26 bài 4 câu 1: So sánh hơn dùng 'than', không dùng 'as'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Tìm và sửa lỗi sai trong câu: 'People in the city seem to react quicklier to changes than those in the country.'",
+              "options": [
+                "seem → seems",
+                "quicklier → more quickly",
+                "than → as",
+                "to → for"
+              ],
+              "explanation": "Looking Back trang 26 bài 4 câu 2: 'quickly' phải dùng 'more quickly', không thêm '-er'.",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U2-L4",
+          "title": "Communication — Giving & Responding to Compliments",
+          "skill": "speaking",
+          "order_no": 4,
+          "audio_url": "/static/audio/g8-u2-track10.mp3",
+          "transcript": "1. Tom: What a beautiful kite you have, Mai!\n   Mai: Thank you, Tom. My dad made it for me last weekend.\n2. Nick: You really have a nice dress, Hoa.\n   Hoa: I'm glad you like it, Nick. I think its colour really suits me.",
+          "content": {
+            "objectives": [
+              "Biết cách khen ngợi và đáp lại lời khen lịch sự (What a ...!, You really have ...)",
+              "Đọc hiểu tờ rơi giới thiệu hai ngôi làng cổ: Duong Lam (Việt Nam) và Hollum (Hà Lan)"
+            ],
+            "vocab": [
+              {
+                "word": "compliment",
+                "vi": "lời khen"
+              },
+              {
+                "word": "ancient pagoda",
+                "vi": "chùa cổ"
+              },
+              {
+                "word": "lighthouse",
+                "vi": "ngọn hải đăng"
+              },
+              {
+                "word": "ferry",
+                "vi": "phà"
+              },
+              {
+                "word": "specialities",
+                "vi": "đặc sản"
+              }
+            ],
+            "grammar": "Khen ngợi: 'What a/an + adj + N you have!' / 'You really have + adj + N.' Đáp lại: 'Thank you.' / 'I'm glad you like it.'",
+            "reading": "Duong Lam Village: Duong Lam, one of the most ancient villages in Ha Noi, is situated in Son Tay. Visitors can get there from the centre of Ha Noi by car, bus or even by bicycle. It is famous for its ancient pagoda, traditional houses, and temples. Besides these, visitors can observe the locals making specialities, such as keo doi, che lam, etc. and then try them.\n\nHollum Village: Hollum is one of the ancient villages on the island of Ameland, the Netherlands. Many visitors come to the village because of its historical and cultural values. It is full of fascinating sights, such as traditional houses, a museum, a church, a lighthouse, etc. Besides sightseeing, visitors can also take part in sports like kite-flying, surfing, etc. Visitors can reach the village by air or ferry.",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 10 hội thoại 1, Tom khen món đồ nào của Mai?",
+              "options": [
+                "Her new bicycle",
+                "Her blue school bag",
+                "Her beautiful kite",
+                "Her nice dress"
+              ],
+              "explanation": "Tom nói: 'What a beautiful kite you have, Mai!'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Ai đã làm chiếc diều cho Mai vào cuối tuần trước?",
+              "options": [
+                "Her uncle",
+                "Tom",
+                "Her older brother",
+                "Her dad"
+              ],
+              "explanation": "Mai đáp: 'Thank you, Tom. My dad made it for me last weekend.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 10 hội thoại 2, Hoa đáp lại lời khen của Nick về chiếc váy như thế nào?",
+              "options": [
+                "I'm glad you like it, Nick.",
+                "No, it's too old.",
+                "You're welcome.",
+                "I don't think so."
+              ],
+              "explanation": "Hoa trả lời: 'I'm glad you like it, Nick. I think its colour really suits me.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn lời khen đúng ngữ pháp khi thấy bạn mặc chiếc áo mới:",
+              "options": [
+                "How a nice shirt you have!",
+                "What a nice shirt you have!",
+                "What nice shirt you have!",
+                "You really have nice shirt!"
+              ],
+              "explanation": "Cấu trúc câu cảm thán với danh từ đếm được số ít: 'What a/an + adj + N!'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Điểm chung của cả làng Đường Lâm (Việt Nam) và làng Hollum (Hà Lan) là gì?",
+              "options": [
+                "Both have a famous lighthouse",
+                "Visitors reach both by ferry",
+                "Both are ancient villages with traditional houses",
+                "Both are in northern Viet Nam"
+              ],
+              "explanation": "SGK trang 23: Cả hai đều là 'ancient village' và đều có 'traditional houses'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Khách du lịch có thể đến làng Đường Lâm từ trung tâm Hà Nội bằng phương tiện nào?",
+              "options": [
+                "By plane or ferry",
+                "By underground or tram",
+                "Only on foot",
+                "By car, bus, or bicycle"
+              ],
+              "explanation": "Đoạn văn Duong Lam: 'Visitors can get there from the centre of Ha Noi by car, bus or even by bicycle.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Đến thăm làng Đường Lâm, du khách có thể xem người dân làm những đặc sản nào?",
+              "options": [
+                "Keo doi and che lam",
+                "Cheese and bread",
+                "Soy sauce and noodles",
+                "Rice cakes and spring rolls"
+              ],
+              "explanation": "Đoạn văn ghi rõ: 'making specialities, such as keo doi, che lam, etc.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Làng Hollum nằm ở đâu?",
+              "options": [
+                "In Son Tay, Ha Noi",
+                "On the island of Ameland, the Netherlands",
+                "In Bac Giang Province",
+                "In Kyoto, Japan"
+              ],
+              "explanation": "Đoạn văn Hollum: 'on the island of Ameland, the Netherlands'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Công trình nào chỉ có ở làng Hollum mà không được nhắc tới ở Đường Lâm?",
+              "options": [
+                "An ancient pagoda",
+                "Temples",
+                "A lighthouse",
+                "Traditional houses"
+              ],
+              "explanation": "Bảng SGK trang 23 câu 5: 'It has a lighthouse' chỉ đúng với Hollum.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Ngoài tham quan, du khách tới Hollum có thể tham gia hoạt động thể thao nào?",
+              "options": [
+                "Bamboo dancing and dragon-snake",
+                "Snowboarding and skating",
+                "Badminton and judo",
+                "Kite-flying and surfing"
+              ],
+              "explanation": "Đoạn văn Hollum: 'take part in sports like kite-flying, surfing, etc.'",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "U2-L5",
+          "title": "Skills 1 & 2 — Reading & Listening: Life in a Vietnamese Village",
+          "skill": "listening",
+          "order_no": 5,
+          "audio_url": "/static/audio/g8-u2-track11.mp3",
+          "transcript": "Speaker 1: I choose to live in a village because the relationships between people here are very good. There is a great sense of community here. The people welcome neighbours to their homes. They are always willing to help each other. They share almost everything with one another.\n\nSpeaker 2: There are many things I don't like about life in the countryside. There aren't many good schools or colleges. It's boring here because there aren't many places for entertainment like theatres, cinemas, etc. Transportation is another big problem. There are few means of public transport. And in general, there are many things that we should do to improve the life of villagers.\n\nSpeaker 3: I love to live in the countryside. It is spacious. We can do many, many things that are hard to do in the city. We can go swimming, play football, fly kites, and do other interesting things. Life is also peaceful and simple here.",
+          "content": {
+            "objectives": [
+              "Đọc hiểu bài viết về cuộc sống ở một ngôi làng miền Nam Việt Nam (Skills 1)",
+              "Nghe hiểu ý kiến của 3 người nói về ưu điểm và hạn chế của cuộc sống nông thôn (Skills 2)"
+            ],
+            "vocab": [
+              {
+                "word": "stretching",
+                "vi": "trải dài"
+              },
+              {
+                "word": "canal",
+                "vi": "kênh rạch"
+              },
+              {
+                "word": "cultivate",
+                "vi": "trồng trọt, canh tác"
+              },
+              {
+                "word": "orchard",
+                "vi": "vườn cây ăn quả"
+              },
+              {
+                "word": "sense of community",
+                "vi": "tinh thần cộng đồng"
+              },
+              {
+                "word": "supportive",
+                "vi": "hay giúp đỡ, tương trợ"
+              }
+            ],
+            "grammar": "Liên từ và trạng từ chỉ tần suất khi mô tả sinh hoạt làng quê (sometimes, often, in the evening).",
+            "reading": "I feel fortunate that I am living in a peaceful village in southern Viet Nam. The scenery here is beautiful and picturesque with vast fields stretching long distances. The houses are surrounded by green trees. There are lakes, ponds, and canals here and there. The air is fresh and cool.\n\nLife here seems to move more slowly than in cities. The people work very hard. They grow vegetables, cultivate rice, and raise cattle. At harvest time, they use combine harvesters to harvest their crops. Many families live by growing fruit trees in the orchards. Others live by fishing in lakes, ponds, and canals.\n\nLife in the village is very comfortable for children. They play traditional games. Sometimes they help their parents pick fruit and herd cattle.\n\nPeople in my village know each other well. They are friendly and hospitable. They often meet each other in the evening, eating fruit, playing chess, singing folk songs, and chatting about everyday activities.",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "reading",
+              "prompt": "Trong bài đọc Skills 1 (tr. 24), từ 'canals' chỉ sự vật nào?",
+              "options": [
+                "Small passages used for carrying water to fields, crops, etc.",
+                "Places where people grow fruit trees",
+                "Covering a large area of land",
+                "Traditional houses in a village"
+              ],
+              "explanation": "SGK trang 24 bài 2: 'canals' = small passages used for carrying water to fields, crops, etc. (kênh mương).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Từ 'orchards' trong bài đọc chỉ địa điểm nào?",
+              "options": [
+                "To grow plants or crops",
+                "Places where people grow fruit trees",
+                "Small passages carrying water",
+                "Combine harvesters"
+              ],
+              "explanation": "SGK trang 24 bài 2: 'orchards' = places where people grow fruit trees (vườn cây ăn quả).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc, nhận định 'Villagers live only by catching fish in lakes, ponds, and canals' đúng hay sai?",
+              "options": [
+                "True — đánh cá là nghề duy nhất",
+                "True — không ai trồng lúa ở làng",
+                "False — họ còn trồng rau, trồng lúa, nuôi gia súc và trồng cây ăn quả",
+                "False — họ chỉ làm việc ở thành phố"
+              ],
+              "explanation": "Đoạn 2 nêu người dân còn 'grow vegetables, cultivate rice, raise cattle' và 'growing fruit trees'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Nhận định 'The children are always busy helping their parents' đúng hay sai theo bài đọc?",
+              "options": [
+                "True — trẻ em không có thời gian chơi",
+                "True — trẻ em phải làm việc cả ngày",
+                "False — trẻ em không bao giờ giúp cha mẹ",
+                "False — trẻ em chơi trò chơi dân gian và thỉnh thoảng mới phụ cha mẹ"
+              ],
+              "explanation": "Đoạn 3 viết: 'They play traditional games. Sometimes they help their parents pick fruit and herd cattle.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Buổi tối, người dân trong làng thường làm gì cùng nhau?",
+              "options": [
+                "Eat fruit, play chess, sing folk songs, and chat",
+                "Go to cinemas and theatres",
+                "Harvest rice with combine harvesters",
+                "Surf the net at home alone"
+              ],
+              "explanation": "Đoạn cuối: 'eating fruit, playing chess, singing folk songs, and chatting about everyday activities.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Theo Track 11, Speaker 1 thích sống ở làng vì điều gì?",
+              "options": [
+                "Many theatres and cinemas",
+                "Great sense of community and supportive neighbours",
+                "Fast public transport",
+                "Good colleges and universities"
+              ],
+              "explanation": "Speaker 1 nói: 'There is a great sense of community here. They are always willing to help each other.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 11, Speaker 2 cho rằng vấn đề lớn nào tồn tại ở nông thôn?",
+              "options": [
+                "Too much noise and traffic jams",
+                "Lack of fresh air and open space",
+                "Transportation and lack of good schools or entertainment",
+                "Unfriendly neighbours"
+              ],
+              "explanation": "Speaker 2 nêu: không có nhiều trường tốt, thiếu nơi giải trí, và 'Transportation is another big problem.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Speaker 2 kết luận mọi người nên làm gì ở nông thôn?",
+              "options": [
+                "Move to the city immediately",
+                "Stop growing fruit trees",
+                "Close all small schools",
+                "Improve the life of villagers"
+              ],
+              "explanation": "Speaker 2 nói: 'there are many things that we should do to improve the life of villagers.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Vì sao Speaker 3 thích sống ở vùng nông thôn?",
+              "options": [
+                "It is spacious and people can do many things hard to do in the city",
+                "There are many amusement parks",
+                "There are many modern undergrounds",
+                "It is crowded and exciting"
+              ],
+              "explanation": "Speaker 3: 'It is spacious. We can do many, many things that are hard to do in the city.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Theo Speaker 3, cuộc sống ở nông thôn thanh bình và ______.",
+              "options": [
+                "complicated",
+                "simple",
+                "stressful",
+                "expensive"
+              ],
+              "explanation": "Câu cuối của Speaker 3: 'Life is also peaceful and simple here.'",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "U2-L6",
+          "title": "Skills 2 — Writing a Paragraph about Life in the Countryside",
+          "skill": "writing",
+          "order_no": 6,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Viết đoạn văn 80–100 từ nêu điều thích hoặc không thích về cuộc sống ở nông thôn",
+              "Sắp xếp luận điểm rõ ràng kèm ví dụ minh hoạ cụ thể"
+            ],
+            "vocab": [
+              {
+                "word": "low cost of living",
+                "vi": "chi phí sinh hoạt thấp"
+              },
+              {
+                "word": "means of transport",
+                "vi": "phương tiện giao thông"
+              },
+              {
+                "word": "entertainment places",
+                "vi": "địa điểm giải trí"
+              },
+              {
+                "word": "fresh air",
+                "vi": "không khí trong lành"
+              }
+            ],
+            "grammar": "Khung đoạn văn SGK tr. 25:\n• Câu chủ đề: 'There are some things I like / dislike about life in the countryside.'\n• Luận điểm 1 (First, ...) + ví dụ/giải thích.\n• Luận điểm 2 (Second, / Moreover, ...) + ví dụ/giải thích.\n• Câu kết (In short, / Overall, ...).",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "Trong bảng gợi ý viết về điều KHÔNG thích ở nông thôn (SGK tr. 25), ý nào phù hợp?",
+              "options": [
+                "Low cost of living",
+                "Many cheap fresh vegetables",
+                "Poor means of transport and few entertainment places",
+                "Friendly and hospitable neighbours"
+              ],
+              "explanation": "SGK trang 25 cột DISLIKE: 'not many entertainment places, such as theatres, cinemas, etc.' và 'poor means of transport'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong bảng gợi ý viết về điều THÍCH ở nông thôn (SGK tr. 25), cụm 'low cost of living' diễn đạt điều gì?",
+              "options": [
+                "Mức sống đắt đỏ",
+                "Thiếu trường học tốt",
+                "Ít phương tiện công cộng",
+                "Chi phí sinh hoạt thấp"
+              ],
+              "explanation": "'low cost of living' = chi phí sinh hoạt thấp.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn câu chủ đề chuẩn nhất cho đoạn văn nêu những điều bạn thích về vùng quê:",
+              "options": [
+                "There are several things I like about life in the countryside.",
+                "Countryside has many paddy fields and rivers yesterday.",
+                "I went to Bac Giang last summer by bus.",
+                "My uncle is a farmer who works hard."
+              ],
+              "explanation": "Câu chủ đề cần khái quát nội dung cả đoạn: 'There are several things I like about life in the countryside.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn từ nối thích hợp điền vào chỗ trống: 'First, the air is clean and fresh. ______, the local people are very hospitable.'",
+              "options": [
+                "However",
+                "Moreover",
+                "Although",
+                "Because"
+              ],
+              "explanation": "Hai ý cùng chiều bổ sung cho luận điểm tích cực → dùng 'Moreover' / 'Second'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu: 'People in the countryside live ______ (healthy) than those in big cities because there is less pollution.'",
+              "options": [
+                "healthier",
+                "more healthy",
+                "more healthily",
+                "healthily"
+              ],
+              "explanation": "Động từ 'live' cần trạng từ: 'healthily' → dạng so sánh hơn là 'more healthily'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn câu viết lại đúng nghĩa với 'There aren't many cinemas in my village':",
+              "options": [
+                "My village is full of modern cinemas.",
+                "Villagers go to the cinema every night.",
+                "Cinemas are cheaper in the village than in the city.",
+                "My village doesn't have many places for entertainment like cinemas."
+              ],
+              "explanation": "Câu này diễn đạt đúng ý thiếu địa điểm giải trí ở nông thôn.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn câu dùng ĐÚNG cấu trúc so sánh hơn của trạng từ trong bài viết:",
+              "options": [
+                "Villagers often wake up earlier than city dwellers.",
+                "Villagers often wake up more early than city dwellers.",
+                "Villagers often wake up earlier as city dwellers.",
+                "Villagers often wake up the earlier than city dwellers."
+              ],
+              "explanation": "'early' → 'earlier than'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Để minh hoạ cho ý 'not many entertainment places', cụm ví dụ nào trong SGK tr. 25 phù hợp nhất?",
+              "options": [
+                "such as paddy fields and orchards",
+                "such as theatres and cinemas",
+                "such as buffaloes and cows",
+                "such as combine harvesters"
+              ],
+              "explanation": "SGK trang 25: 'not many entertainment places, such as theatres, cinemas, etc.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn câu kết phù hợp cho đoạn văn viết về những điều yêu thích ở nông thôn:",
+              "options": [
+                "First, we can grow vegetables in the garden.",
+                "By the way, what is your favourite sport?",
+                "In short, rural life is peaceful and healthy, so I really enjoy living there.",
+                "For example, my neighbour helped me yesterday."
+              ],
+              "explanation": "Câu kết bắt đầu bằng 'In short,' / 'In conclusion,' để tóm tắt quan điểm toàn đoạn.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Tìm lỗi sai trong câu: 'We need to work more hardly to improve the life of villagers.'",
+              "options": [
+                "need to → needing",
+                "improve → improving",
+                "villagers → villager",
+                "more hardly → harder"
+              ],
+              "explanation": "Looking Back trang 26 câu 3: trạng từ của 'hard' là 'hard', so sánh hơn là 'harder' (không dùng 'more hardly').",
+              "correct_key": "D"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "10-U1",
+      "grade": 10,
+      "order_no": 1,
+      "title": "Family Life",
+      "lessons": [
+        {
+          "code": "10-U1-L1",
+          "title": "Getting Started — Household Chores",
+          "skill": "vocab",
+          "order_no": 1,
+          "audio_url": "/static/audio/g10-u1-track02.mp3",
+          "transcript": "Nam: Hello, Minh.\nMinh: Hi, Nam. How are you? I'm going to play football at our school sports field with a few friends this evening. Are you free to join us?\nNam: I'd love to, but I'm afraid I can't. I'm preparing dinner.\nMinh: Really? Doesn't your mum cook?\nNam: Oh, yes. My mum usually does the cooking, but she's working late today.\nMinh: How about your sister, Lan? Does she help with the housework?\nNam: Yes. She often helps with the cooking. But she can't help today. She's studying for her exams.\nMinh: I see. I never do the cooking. It's my mother's job.\nNam: Really? So how do you divide the household chores in your family?\nMinh: Mum is the homemaker, so she does the chores. My dad is the breadwinner; he earns money. And we, the kids, study.\nNam: Well, in my family, we divide the housework equally — Mum usually cooks and shops for groceries; Dad cleans the house and does the heavy lifting.\nMinh: What about you and your sister?\nNam: My sister does the laundry. I do the washing-up and put out the rubbish. We also help with the cooking when our mum is busy.\nMinh: That sounds fair! Anyway, I have to go now. See you later.\nNam: Bye. Have fun.",
+          "content": {
+            "objectives": [
+              "Nghe và đọc hiểu hội thoại giữa Nam và Minh về cách phân chia việc nhà",
+              "Ghi nhớ các cụm động từ – danh từ về việc nhà: put out the rubbish, do the laundry, shop for groceries, do the heavy lifting, do the washing-up"
+            ],
+            "vocab": [
+              {
+                "word": "put out the rubbish",
+                "vi": "đổ rác"
+              },
+              {
+                "word": "do the laundry",
+                "vi": "giặt quần áo"
+              },
+              {
+                "word": "shop for groceries",
+                "vi": "mua thực phẩm / đồ tạp hoá"
+              },
+              {
+                "word": "do the heavy lifting",
+                "vi": "làm việc nặng nhọc"
+              },
+              {
+                "word": "do the washing-up",
+                "vi": "rửa bát đĩa"
+              },
+              {
+                "word": "divide ... equally",
+                "vi": "chia đều"
+              }
+            ],
+            "grammar": "Phân biệt hành động thường xuyên (Mum usually does the cooking) và hành động đang diễn ra hôm nay (she's working late today).",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Tại sao Nam không thể đi đá bóng cùng Minh vào tối nay?",
+              "options": [
+                "He is preparing dinner because his mum is working late",
+                "He is studying for his exams",
+                "He is playing football at another field",
+                "He is visiting his grandparents"
+              ],
+              "explanation": "Track 2: Nam nói 'I'm preparing dinner' vì mẹ cậu làm muộn hôm nay và chị Lan đang ôn thi.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong gia đình Minh, công việc nhà được phân chia như thế nào?",
+              "options": [
+                "Everyone divides the housework equally",
+                "His mum does all the chores, his dad earns money, and the kids study",
+                "Minh cooks dinner every evening",
+                "His dad does the laundry and washing-up"
+              ],
+              "explanation": "Minh nói: 'Mum is the homemaker, so she does the chores. My dad is the breadwinner; he earns money. And we, the kids, study.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Bố của Nam thường làm những việc nhà nào?",
+              "options": [
+                "Cooks dinner and shops for groceries",
+                "Does the laundry and irons clothes",
+                "Cleans the house and does the heavy lifting",
+                "Studies for exams"
+              ],
+              "explanation": "Nam kể: 'Dad cleans the house and does the heavy lifting.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Nhận định 'Nam's mother is cooking now' (SGK tr. 9) đúng hay sai?",
+              "options": [
+                "True — cô ấy luôn nấu ăn vào giờ này",
+                "True — cô ấy nấu cùng Lan",
+                "False — cô ấy đang đi mua thực phẩm",
+                "False — cô ấy đang làm việc muộn hôm nay"
+              ],
+              "explanation": "SGK trang 9 bài 2 câu 1: False vì Nam nói 'she's working late today' và Nam đang chuẩn bị bữa tối.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Chị Lan nhà Nam thường làm việc nhà gì?",
+              "options": [
+                "Helps with the cooking and does the laundry",
+                "Puts out the rubbish and cleans the car",
+                "Shops for groceries and does the heavy lifting",
+                "Earns money as the breadwinner"
+              ],
+              "explanation": "Nam nói: 'She often helps with the cooking' và 'My sister does the laundry.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn động từ đi với danh từ đúng theo hội thoại (SGK tr. 9 bài 3): ______ the rubbish.",
+              "options": [
+                "do",
+                "put out",
+                "shop for",
+                "make"
+              ],
+              "explanation": "Cụm cố định trong SGK: 'put out the rubbish' (mang rác ra ngoài đổ).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn động từ đúng: ______ the laundry.",
+              "options": [
+                "put out",
+                "shop for",
+                "do",
+                "take"
+              ],
+              "explanation": "Cụm cố định: 'do the laundry' (giặt giũ).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn cụm động từ đúng: ______ groceries.",
+              "options": [
+                "put out",
+                "do",
+                "lift",
+                "shop for"
+              ],
+              "explanation": "Cụm cố định: 'shop for groceries' (mua thực phẩm/tạp hoá).",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn động từ đúng: ______ the heavy lifting.",
+              "options": [
+                "do",
+                "put out",
+                "shop for",
+                "make"
+              ],
+              "explanation": "Cụm cố định: 'do the heavy lifting' (làm việc khuân vác nặng).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn động từ đúng: ______ the washing-up.",
+              "options": [
+                "put out",
+                "do",
+                "shop for",
+                "bring"
+              ],
+              "explanation": "Cụm cố định: 'do the washing-up' (rửa bát đĩa).",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U1-L2",
+          "title": "Language — Vocabulary & Pronunciation (/br/, /kr/, /tr/)",
+          "skill": "vocab",
+          "order_no": 2,
+          "audio_url": "/static/audio/g10-u1-track03.mp3",
+          "transcript": "/br/: breadwinner, breakfast, brown · /kr/: crash, crane, cream · /tr/: track, tree, train",
+          "content": {
+            "objectives": [
+              "Nắm nghĩa tiếng Anh và cách dùng trong câu của 5 từ/cụm từ chủ đề Family Life (SGK tr. 10)",
+              "Nhận biết và phát âm chuẩn 3 tổ hợp phụ âm đầu /br/, /kr/, /tr/"
+            ],
+            "vocab": [
+              {
+                "word": "breadwinner",
+                "vi": "người trụ cột kiếm tiền nuôi gia đình"
+              },
+              {
+                "word": "homemaker",
+                "vi": "người nội trợ"
+              },
+              {
+                "word": "housework",
+                "vi": "việc nhà"
+              },
+              {
+                "word": "groceries",
+                "vi": "thực phẩm và hàng hoá thiết yếu"
+              },
+              {
+                "word": "heavy lifting",
+                "vi": "việc khuân vác nặng"
+              }
+            ],
+            "grammar": "Phụ âm kép đầu âm tiết: /br/ (breadwinner, breakfast, brown, brain), /kr/ (crash, crane, cream, create), /tr/ (track, tree, train, trash).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "Someone who earns money to support their family is a ______.",
+              "options": [
+                "homemaker",
+                "grocer",
+                "breadwinner",
+                "teenager"
+              ],
+              "explanation": "SGK trang 10 bài 1: 'breadwinner' = someone who earns money to support their family.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "My mother is a ______. She doesn't go to work, but stays at home to look after the family.",
+              "options": [
+                "breadwinner",
+                "heavy lifter",
+                "worker",
+                "homemaker"
+              ],
+              "explanation": "SGK trang 10 bài 2 câu 1: 'homemaker' = người quản lý việc nhà và chăm sóc gia đình.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "When I lived in this city, I used to shop for ______ at this supermarket.",
+              "options": [
+                "groceries",
+                "housework",
+                "heavy lifting",
+                "chores"
+              ],
+              "explanation": "SGK trang 10 bài 2 câu 2: 'groceries' = food and other goods sold at a shop or supermarket.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "My eldest son is strong enough to do the ______ for the family.",
+              "options": [
+                "homemaker",
+                "heavy lifting",
+                "breadwinner",
+                "groceries"
+              ],
+              "explanation": "SGK trang 10 bài 2 câu 3: 'heavy lifting' = picking up and carrying heavy objects.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Hanna hates doing ______ except cooking.",
+              "options": [
+                "groceries",
+                "breadwinner",
+                "housework",
+                "homemaker"
+              ],
+              "explanation": "SGK trang 10 bài 2 câu 4: 'housework' = work around the house such as cooking, cleaning, or washing clothes.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 3: tổ hợp từ nào đều bắt đầu bằng phụ âm kép /br/?",
+              "options": [
+                "crash, crane, cream",
+                "track, tree, train",
+                "breadwinner, crane, train",
+                "breadwinner, breakfast, brown"
+              ],
+              "explanation": "Track 3: /br/ gồm breadwinner, breakfast, brown.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 3: nhóm từ nào chứa phụ âm kép /kr/?",
+              "options": [
+                "crash, crane, cream",
+                "track, tree, train",
+                "bread, brain, brown",
+                "trash, tread, tree"
+              ],
+              "explanation": "Track 3: /kr/ gồm crash, crane, cream (chú ý 'c' đọc là /k/).",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 3: nhóm từ nào chứa phụ âm kép /tr/?",
+              "options": [
+                "crash, cream, create",
+                "track, tree, train",
+                "breakfast, brown, brush",
+                "crane, brown, tree"
+              ],
+              "explanation": "Track 3: /tr/ gồm track, tree, train.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn từ có phụ âm đầu khác với các từ còn lại (SGK tr. 9): A. brush  B. brain  C. bread  D. crash",
+              "options": [
+                "brush",
+                "brain",
+                "crash",
+                "bread"
+              ],
+              "explanation": "'crash' bắt đầu bằng /kr/, còn 'brush', 'brain', 'bread' bắt đầu bằng /br/.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn từ có phụ âm đầu /tr/ trong các từ sau (SGK tr. 9): A. create  B. crane  C. tread  D. cream",
+              "options": [
+                "create",
+                "crane",
+                "cream",
+                "tread"
+              ],
+              "explanation": "'tread' /tred/ bắt đầu bằng /tr/, còn 'create', 'crane', 'cream' bắt đầu bằng /kr/.",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "10-U1-L3",
+          "title": "Language — Grammar: Present Simple vs. Present Continuous",
+          "skill": "grammar",
+          "order_no": 3,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Phân biệt cách dùng thì Hiện tại đơn (thói quen, việc lặp lại) và Hiện tại tiếp diễn (đang diễn ra tại thời điểm nói)",
+              "Ghi nhớ quy tắc không dùng thì tiếp diễn với động từ chỉ trạng thái (stative verbs)"
+            ],
+            "vocab": [
+              {
+                "word": "stative verb",
+                "vi": "động từ chỉ trạng thái (like, love, know, need, want, agree)"
+              },
+              {
+                "word": "habit / routine",
+                "vi": "thói quen / nếp sinh hoạt"
+              },
+              {
+                "word": "at the moment",
+                "vi": "ngay lúc này"
+              },
+              {
+                "word": "twice a week",
+                "vi": "hai lần một tuần"
+              }
+            ],
+            "grammar": "• Present simple (Hiện tại đơn): nói về thói quen, việc làm thường xuyên (usually, every day, twice a week).\n  Ví dụ: My mother cooks every day.\n• Present continuous (Hiện tại tiếp diễn): nói về việc đang diễn ra ngay lúc nói hoặc tạm thời hôm nay (now, today, at the moment).\n  Ví dụ: My mother isn't cooking now. She's working in her office.\n• Lưu ý: Thường KHÔNG dùng thì hiện tại tiếp diễn với stative verbs (like, love, need, want, know, agree, etc.).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "grammar",
+              "prompt": "Mrs Lan usually ______ the cooking in her family.",
+              "options": [
+                "does",
+                "is doing",
+                "do",
+                "doing"
+              ],
+              "explanation": "SGK trang 10 bài 1 câu 1: Trạng từ 'usually' chỉ thói quen → dùng hiện tại đơn 'does'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "I'm afraid he can't answer the phone now. He ______ out the rubbish.",
+              "options": [
+                "puts",
+                "is putting",
+                "put",
+                "putting"
+              ],
+              "explanation": "SGK trang 10 câu 2: Có 'now' chỉ hành động đang diễn ra lúc nói → hiện tại tiếp diễn 'is putting'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "He ______ the house every day.",
+              "options": [
+                "is cleaning",
+                "clean",
+                "cleans",
+                "cleaning"
+              ],
+              "explanation": "SGK trang 10 câu 3: 'every day' là thói quen hằng ngày → hiện tại đơn 'cleans'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "My sister can't do any housework today. She ______ for her exams.",
+              "options": [
+                "studies",
+                "study",
+                "studied",
+                "is studying"
+              ],
+              "explanation": "SGK trang 10 câu 4: 'today' chỉ việc đang diễn ra tạm thời hôm nay → 'is studying'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "My mother ______ the laundry twice a week.",
+              "options": [
+                "does",
+                "is doing",
+                "do",
+                "did"
+              ],
+              "explanation": "SGK trang 10 câu 5: 'twice a week' là tần suất lặp lại → hiện tại đơn 'does'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "I'd love to, but I'm afraid I can't. I ______ dinner. (SGK tr. 9)",
+              "options": [
+                "prepare",
+                "am preparing",
+                "prepares",
+                "prepared"
+              ],
+              "explanation": "SGK trang 9 bài 4: Từ chối lời mời ngay lúc hiện tại vì đang nấu ăn → 'am preparing'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "My mum usually ______ the cooking, but she ______ late today.",
+              "options": [
+                "is doing / works",
+                "does / works",
+                "does / is working",
+                "is doing / is working"
+              ],
+              "explanation": "SGK trang 9 bài 4 câu 2: Thói quen ('usually') dùng 'does', việc tạm thời hôm nay ('today') dùng 'is working'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Mrs Lam is a housewife. Every day, she (do) ______ most of the housework. But today is Mother's Day, so she (not do) ______ any housework.",
+              "options": [
+                "is doing / doesn't do",
+                "does / doesn't do",
+                "is doing / isn't doing",
+                "does / isn't doing"
+              ],
+              "explanation": "SGK trang 10 bài 2: 'Every day' → hiện tại đơn 'does'; 'today is Mother's Day' → hiện tại tiếp diễn 'isn't doing'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "At the moment, Mrs Lam (watch) ______ her favourite TV programme while her children (do) ______ the cooking.",
+              "options": [
+                "is watching / are doing",
+                "watches / do",
+                "is watching / do",
+                "watches / are doing"
+              ],
+              "explanation": "SGK trang 10 bài 2: 'At the moment' → cả hai hành động đang diễn ra dùng hiện tại tiếp diễn.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Câu nào sau đây ĐÚNG ngữ pháp với động từ trạng thái (stative verb)?",
+              "options": [
+                "I am knowing how to divide household chores fairly.",
+                "I know how to divide household chores fairly.",
+                "She is wanting to help her mother right now.",
+                "They are agreeing with my opinion at the moment."
+              ],
+              "explanation": "Ghi chú SGK trang 10: Không dùng thì hiện tại tiếp diễn với stative verbs (know, want, agree, like, love, need).",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U1-L4",
+          "title": "Communication — Expressing Opinions",
+          "skill": "speaking",
+          "order_no": 4,
+          "audio_url": "/static/audio/g10-u1-track09.mp3",
+          "transcript": "Anna: Do you guys think that teenagers should do housework?\nMinh: Yes, I strongly believe that teenagers as well as other members of the family should share the housework.\nAnna: Do you mean everybody in the family has to help with the housework?\nMinh: That's right. I have no doubt that doing household chores together helps build family bonds.\nTu: Well, I'm not sure about that. Teenagers should spend all their time studying instead of doing housework. They'll need good grades to get into top universities.",
+          "content": {
+            "objectives": [
+              "Nghe và sử dụng mẫu câu bày tỏ quan điểm mạnh mẽ (strong opinion) và trung lập/nghi ngờ (neutral opinion)",
+              "Trình bày lý do vì sao trẻ em nên hoặc không nên làm việc nhà (SGK tr. 12)"
+            ],
+            "vocab": [
+              {
+                "word": "I strongly believe that ...",
+                "vi": "Tôi tin chắc rằng ..."
+              },
+              {
+                "word": "I have no doubt that ...",
+                "vi": "Tôi không nghi ngờ gì rằng ..."
+              },
+              {
+                "word": "I'm not sure about that.",
+                "vi": "Tôi không chắc về điều đó."
+              },
+              {
+                "word": "life skills",
+                "vi": "kỹ năng sống"
+              },
+              {
+                "word": "playtime",
+                "vi": "thời gian vui chơi"
+              }
+            ],
+            "grammar": "Bày tỏ quan điểm mạnh mẽ: 'I strongly believe that...', 'I'm sure that...', 'I have no doubt that...'. Trung lập: 'In my opinion,...', 'To my mind...', 'I suppose that...'.",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 9, Minh mở đầu câu trả lời bằng cụm từ nào để bày tỏ quan điểm ủng hộ?",
+              "options": [
+                "I'm not sure about that",
+                "I suppose that",
+                "I strongly believe that",
+                "To my mind"
+              ],
+              "explanation": "Track 9: Minh nói 'Yes, I strongly believe that teenagers as well as other members of the family should share the housework.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Theo Minh, việc cùng nhau làm việc nhà mang lại ích lợi gì?",
+              "options": [
+                "Helps students get into top universities",
+                "Gives teenagers more playtime",
+                "Saves money on groceries",
+                "Helps build family bonds"
+              ],
+              "explanation": "Minh nói: 'I have no doubt that doing household chores together helps build family bonds.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Vì sao Tú không đồng ý với ý kiến thanh thiếu niên phải làm việc nhà?",
+              "options": [
+                "Tu thinks teenagers should spend all their time studying to get good grades",
+                "Tu thinks housework is too dangerous",
+                "Tu thinks parents should never work",
+                "Tu believes teenagers need more sleep"
+              ],
+              "explanation": "Track 9: Tú nói 'Teenagers should spend all their time studying instead of doing housework. They'll need good grades to get into top universities.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Cụm từ nào sau đây thể hiện quan điểm MẠNH MẼ (Strong opinion) theo bảng SGK tr. 15?",
+              "options": [
+                "In my opinion, ...",
+                "I have no doubt that ...",
+                "To my mind, ...",
+                "I suppose that ..."
+              ],
+              "explanation": "Bảng Useful expressions trang 15: Strong opinion gồm 'I strongly believe that...', 'I'm sure that...', 'I have no doubt that...'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Cụm từ nào thể hiện quan điểm TRUNG LẬP (Neutral opinion) theo bảng SGK tr. 15?",
+              "options": [
+                "I strongly believe that ...",
+                "I have no doubt that ...",
+                "To my mind, ...",
+                "I'm sure that ..."
+              ],
+              "explanation": "Bảng trang 15: Neutral opinion gồm 'In my opinion,...', 'To my mind,...', 'I suppose that...'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo mục Speaking (SGK tr. 12), đâu là lý do trẻ em NÊN làm việc nhà?",
+              "options": [
+                "Kids should be given plenty of playtime when they are young.",
+                "They may break or damage things when doing housework.",
+                "They need more time to study and do homework.",
+                "Doing housework helps them develop life skills and teaches them to take responsibility."
+              ],
+              "explanation": "SGK trang 12 bài 1: các ý 1, 2, 5 là lý do Should; các ý 3, 4, 6 là lý do Shouldn't.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo mục Speaking (SGK tr. 12), đâu là một lý do thường được nêu ra để phản đối trẻ em làm việc nhà?",
+              "options": [
+                "They may break or damage things when doing housework.",
+                "Doing housework helps strengthen family bonds.",
+                "Doing housework teaches them to take responsibility.",
+                "Doing housework helps develop life skills."
+              ],
+              "explanation": "SGK trang 12 ý 4 cột Shouldn't: 'They may break or damage things when doing housework.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "speaking",
+              "prompt": "Trong hội thoại trang 12 (Anna, Nam, Minh), Minh giải thích vì sao trẻ em không nên làm việc nhà: 'I think kids are kids. ______.'",
+              "options": [
+                "They should learn cooking and cleaning now.",
+                "They should be given plenty of playtime when they are young.",
+                "They should earn money as breadwinners.",
+                "They must do the heavy lifting every day."
+              ],
+              "explanation": "SGK trang 12: Nam đáp lại 'I'm afraid too much playtime isn't good for children', khớp với ý về playtime.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "speaking",
+              "prompt": "Trong đoạn hội thoại trang 12, Nam nêu những kỹ năng sống thiết yếu nào khi trẻ lớn lên?",
+              "options": [
+                "Driving, swimming, and snowboarding",
+                "Gardening and fishing",
+                "Cooking, cleaning, or taking care of others",
+                "Playing video games"
+              ],
+              "explanation": "Anna nhắc lại ý của Nam ở trang 12: 'Life skills such as cooking, cleaning or taking care of others are really necessary for kids when they grow up.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong phần Culture (SGK tr. 16 & SGV tr. 23), giá trị truyền thống nào của gia đình Anh liên quan trực tiếp đến Unit 1?",
+              "options": [
+                "Watching TV all weekend",
+                "Buying fast food every day",
+                "Living separately at age 10",
+                "Helping with family chores"
+              ],
+              "explanation": "SGV trang 23: 5 giá trị gia đình Anh truyền thống gồm being truthful/honest, respecting older people, good table manners, saying please/thank you, và helping with family chores.",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "10-U1-L5",
+          "title": "Skills — Reading & Listening: Benefits of Housework & Family Support",
+          "skill": "reading",
+          "order_no": 5,
+          "audio_url": "/static/audio/g10-u1-track08.mp3",
+          "transcript": "Hieu: Good evening. Well, I live with my parents and my brother. And I must say that all my achievements are the result of their support.\nHost: Do your parents help you with your studies?\nHieu: My parents are farmers. They know little about physics. But they believe in me. They always listen to me and cheer me up whenever I have difficulties.\nHost: So they encourage you to try harder?\nHieu: That's right. Their love and trust give me strength to carry on.\nHost: How about your brother?\nHieu: My brother is my best friend. He shares his happy and sad moments with me, and is always there for me when I need help.\nHost: You're so lucky to have a supportive family. Do you spend a lot of time together?\nHieu: Yes. My parents have created some family routines so that every week we can spend some time together although we're all very busy.\nHost: Family routines? Can you tell us more about that?\nHieu: Well, family routines are...",
+          "content": {
+            "objectives": [
+              "Đọc hiểu bài 'Benefits of doing housework' và nắm 5 từ vựng trọng tâm (responsibility, gratitude, strengthen, bonds, character)",
+              "Nghe hiểu chương trình talk show Family Life về sự ủng hộ của gia đình dành cho Hiếu (Track 8)"
+            ],
+            "vocab": [
+              {
+                "word": "responsibility",
+                "vi": "trách nhiệm (duty)"
+              },
+              {
+                "word": "gratitude",
+                "vi": "lòng biết ơn (the feeling of being grateful)"
+              },
+              {
+                "word": "strengthen",
+                "vi": "củng cố, làm mạnh thêm"
+              },
+              {
+                "word": "bond",
+                "vi": "sự gắn kết (close connection)"
+              },
+              {
+                "word": "character",
+                "vi": "nhân cách, tính cách"
+              },
+              {
+                "word": "cheer (someone) up",
+                "vi": "động viên, làm ai vui lên"
+              }
+            ],
+            "grammar": "Mệnh đề nhượng bộ với 'even though' và mục đích với 'so that' ('so that every week we can spend some time together').",
+            "reading": "Most people think that housework is boring and is the responsibility of wives and mothers only. Many parents don't ask their children to do housework so that they have more time to play or study. However, studies show doing chores is good for children.\n\nKids who do housework develop important life skills that they will need for the rest of their lives. Doing the laundry, cleaning the house, and taking care of others are among the important skills that children will need when they start their own families. These are the things that schools cannot fully teach, so it's important for children to learn them at home. Sharing housework also helps young people learn to take responsibility. They know that they have to try to finish their tasks even though they do not enjoy doing them.\n\nDoing chores also helps develop children's gratitude to their parents. When doing housework, they learn to appreciate all the hard work their parents do around the house for them. In addition, doing chores together helps strengthen family bonds, creating special moments between children and parents. It makes children feel they are members of a team.\n\nAll in all, doing housework can bring a lot of benefits to children. It teaches them life skills and helps build their character. Therefore, parents should encourage their kids to share the housework for their own good as well as the good of the whole family.",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc (SGK tr. 11), nhiều phụ huynh KHÔNG bắt con làm việc nhà để làm gì?",
+              "options": [
+                "So that children have more time to play or study",
+                "Because housework is dangerous for kids",
+                "Because schools already teach all life skills",
+                "Because children hate their parents"
+              ],
+              "explanation": "Đoạn 1: 'Many parents don't ask their children to do housework so that they have more time to play or study.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Từ 'gratitude' trong đoạn 3 gần nghĩa nhất với cụm nào (SGK tr. 11 bài 2)?",
+              "options": [
+                "the feeling of being great",
+                "the feeling of being grateful",
+                "duty",
+                "close connections"
+              ],
+              "explanation": "SGK trang 11 bài 2 câu 2: 'gratitude' = the feeling of being grateful (lòng biết ơn).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Từ 'character' trong đoạn cuối bài đọc tương ứng với cách giải thích nào (SGK tr. 11)?",
+              "options": [
+                "qualities that make a person the same as others",
+                "household chores at home",
+                "qualities that make a person different from others",
+                "special moments with friends"
+              ],
+              "explanation": "SGK trang 11 bài 2 câu 5: 'character' = qualities that make a person different from others (nhân cách).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo đoạn 2, trẻ em học được điều gì khi cố hoàn thành việc nhà ngay cả khi không thích làm?",
+              "options": [
+                "To earn money quickly",
+                "To avoid going to school",
+                "To become a homemaker only",
+                "To take responsibility"
+              ],
+              "explanation": "Đoạn 2: 'Sharing housework also helps young people learn to take responsibility.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Việc cùng nhau làm việc nhà giúp củng cố sự gắn kết gia đình như thế nào?",
+              "options": [
+                "It creates special moments and makes children feel they are members of a team.",
+                "It gives parents more free time to travel alone.",
+                "It replaces all school subjects.",
+                "It helps children avoid homework."
+              ],
+              "explanation": "Đoạn 3: 'creating special moments between children and parents. It makes children feel they are members of a team.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 8 (Talk show Family Life), nhận định 'There are three people in Hieu's family' đúng hay sai?",
+              "options": [
+                "True — chỉ có bố, mẹ và Hiếu",
+                "False — có 4 người: bố, mẹ, Hiếu và anh/em trai",
+                "True — Hiếu là con một",
+                "False — có 5 người trong gia đình"
+              ],
+              "explanation": "SGV trang 19: Key 1. F. Hiếu nói 'I live with my parents and my brother' (4 người).",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Bố mẹ Hiếu làm nghề gì và có dạy cậu ấy môn Vật lý không?",
+              "options": [
+                "Họ là giáo viên Vật lý ở trường",
+                "Họ dạy Hiếu Vật lý mỗi tối",
+                "Họ là nông dân và biết rất ít về Vật lý nên không dạy môn này",
+                "Họ là kỹ sư làm việc ở thành phố"
+              ],
+              "explanation": "Track 8: 'My parents are farmers. They know little about physics.' (câu 2 SGK tr. 13 là False).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Điền 1 từ từ Track 8: 'Hieu's parents always listen to him and cheer him up whenever he has ______.'",
+              "options": [
+                "achievements",
+                "physics",
+                "routines",
+                "difficulties"
+              ],
+              "explanation": "SGK trang 13 bài 4 câu 1 (Key: difficulties).",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Điền 1 từ từ Track 8: 'His parents' ______ and trust give him strength to carry on.'",
+              "options": [
+                "love",
+                "support",
+                "money",
+                "time"
+              ],
+              "explanation": "Track 8 & SGV tr. 19 câu 2: 'Their love and trust give me strength to carry on.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Điền 1 từ từ Track 8: 'He shares his happy and ______ moments with me.'",
+              "options": [
+                "busy",
+                "sad",
+                "hard",
+                "lonely"
+              ],
+              "explanation": "Track 8 & SGV tr. 19 câu 3: 'He shares his happy and sad moments with me.'",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U1-L6",
+          "title": "Writing — Writing an Email about Family Routines",
+          "skill": "writing",
+          "order_no": 6,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Đọc hiểu email của Joey và hoàn thành email về nếp sinh hoạt gia đình của Đông (SGK tr. 14–15)",
+              "Sử dụng từ nối trình tự (First, Second, Third) và giới từ chỉ thời gian chính xác"
+            ],
+            "vocab": [
+              {
+                "word": "family routine",
+                "vi": "nếp sinh hoạt gia đình"
+              },
+              {
+                "word": "spotlessly clean",
+                "vi": "sạch không tì vết"
+              },
+              {
+                "word": "exchange opinions",
+                "vi": "trao đổi ý kiến"
+              },
+              {
+                "word": "personal choice",
+                "vi": "lựa chọn cá nhân"
+              }
+            ],
+            "grammar": "Từ nối trình tự: First, ... Second, ... Third, ...\nGiới từ thời gian: every day, every Friday evening, on Saturday, on the second Sunday of the month.",
+            "reading": "Hi Dong,\nHow are you getting on? In your last email you asked me about my family routines. Well, we have quite a few routines to help us learn life skills and build family bonds, but I'll tell you about three main ones.\n\nFirst, my family always have dinner together. Dinners are important for us since we share our daily experiences and talk about the latest news. Second, we watch our favourite game show on TV together every Friday evening. We discuss the questions and guess the answers. It's great fun every time we get a correct answer. Third, every two weeks, on Saturday we clean the house together. We make a list of all the chores. Each of us then chooses one or two household tasks according to personal choice. We all feel happy and proud when we see our home spotlessly clean at the end of the day.\n\nDo you have similar family routines? I'd be interested to know about your family.\nPlease write back soon.\nBest,\nJoey",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "reading",
+              "prompt": "Theo email của Joey (SGK tr. 14), vì sao bữa tối cùng nhau lại quan trọng với gia đình cậu ấy?",
+              "options": [
+                "Because they watch a game show during dinner",
+                "Because they make a list of chores at dinner",
+                "Because they share their daily experiences and talk about the latest news",
+                "Because only Joey cooks dinner"
+              ],
+              "explanation": "Email đoạn 2: 'Dinners are important for us since we share our daily experiences and talk about the latest news.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Gia đình Joey cùng xem chương trình trò chơi truyền hình yêu thích vào lúc nào?",
+              "options": [
+                "Every day",
+                "Every two weeks on Saturday",
+                "On the second Sunday of the month",
+                "Every Friday evening"
+              ],
+              "explanation": "Email: 'we watch our favourite game show on TV together every Friday evening.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Gia đình Joey dọn dẹp nhà cửa cùng nhau với tần suất thế nào?",
+              "options": [
+                "Every two weeks, on Saturday",
+                "Every Sunday morning",
+                "Twice a week",
+                "Once a month"
+              ],
+              "explanation": "Email: 'every two weeks, on Saturday we clean the house together.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Cụm 'spotlessly clean' trong email của Joey diễn tả trạng thái nào?",
+              "options": [
+                "Khá bừa bộn",
+                "Cực kỳ sạch sẽ, không một vết bẩn",
+                "Đang chờ dọn dẹp",
+                "Sạch một phần nhỏ"
+              ],
+              "explanation": "'spotlessly clean' = sạch tinh tươm, không tì vết.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Theo bảng thông tin của Đông (SGK tr. 15), gia đình Đông đi thăm ông bà vào lúc nào?",
+              "options": [
+                "every Friday evening",
+                "every Saturday morning",
+                "on the second Sunday of the month",
+                "every two weeks on Monday"
+              ],
+              "explanation": "Bảng SGK trang 15 dòng 3: 'visit grandparents — on the second Sunday of the month'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Điền giới từ đúng cho email của Đông: '______, we spend Saturday evenings as a family watching a film.'",
+              "options": [
+                "In conclusion",
+                "However",
+                "Although",
+                "Second"
+              ],
+              "explanation": "Theo mẫu SGV trang 22: 'First, ... Second, ... Third, ...' để liệt kê 3 thói quen gia đình.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu từ bảng thông tin của Đông: 'We visit our grandparents early in the morning to help them ______ some housework.'",
+              "options": [
+                "do",
+                "make",
+                "putting",
+                "did"
+              ],
+              "explanation": "'help someone (to) do something' + 'do housework'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chọn câu dùng ĐÚNG giới từ thời gian:",
+              "options": [
+                "In the second Sunday of the month, we have a big lunch.",
+                "On the second Sunday of the month, we have a big lunch with our grandparents.",
+                "At Saturday evening, we watch a film together.",
+                "On every day, we have breakfast together."
+              ],
+              "explanation": "Ngày cụ thể dùng 'on' (on the second Sunday), không dùng 'in'/'at'; 'every day' không cần 'on'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong bảng của Đông (tr. 15), gia đình làm gì sau khi xem phim tối thứ Bảy?",
+              "options": [
+                "Make a list of all the chores",
+                "Go out for groceries",
+                "Exchange opinions after the film",
+                "Clean the grandparents' house"
+              ],
+              "explanation": "Bảng SGK trang 15 dòng 2: 'watch a film and share snacks; exchange opinions after the film'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Theo Note trong SGV tr. 20, lợi ích chính của 'family routines' là gì?",
+              "options": [
+                "Help children avoid doing any chores",
+                "Make family members spend less time together",
+                "Replace school exams",
+                "Help family members know who should do what, when, and how often, and strengthen family bonds"
+              ],
+              "explanation": "SGV trang 20: 'Routines help family members know who should do what, when, and how often. They help strengthen family bonds.'",
+              "correct_key": "D"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "10-U2",
+      "grade": 10,
+      "order_no": 2,
+      "title": "Humans and the Environment",
+      "lessons": [
+        {
+          "code": "10-U2-L1",
+          "title": "Getting Started — Go Green Club",
+          "skill": "vocab",
+          "order_no": 1,
+          "audio_url": "/static/audio/g10-u2-track11.mp3",
+          "transcript": "Mike: What are you going to do this weekend, Nam?\nNam: I'm going to attend the first meeting of my school's Go Green Club.\nMike: Really? Can you tell me about the club, please?\nNam: Well, it was set up by the Youth Union in my school. Its aim is to improve our environment and encourage people to adopt a greener lifestyle.\nMike: Sounds interesting. What's the first thing you are going to do?\nNam: We're going to clean up the school right after the ceremony.\nMike: Do you have any other planned events?\nNam: Not yet, but I think we'll organise more activities to raise local people's awareness of environmental issues.\nMike: I'm keen to reduce my carbon footprint, but I don't know what to do. Can I join the club?\nNam: Sure. The club welcomes all students in the area. I hope we'll be able to do a lot to protect our environment.\nMike: Great. Can you please give me the time and place of the club meeting?\nNam: OK. I'll text you. See you then.",
+          "content": {
+            "objectives": [
+              "Nghe và đọc hiểu đoạn hội thoại giữa Mike và Nam về câu lạc bộ Go Green",
+              "Ghi nhớ 5 cụm động từ – danh từ chủ đề môi trường (raise awareness, reduce carbon footprint, clean up, adopt a greener lifestyle, set up)"
+            ],
+            "vocab": [
+              {
+                "word": "set up",
+                "vi": "thành lập, thiết lập"
+              },
+              {
+                "word": "adopt a greener lifestyle",
+                "vi": "áp dụng lối sống xanh hơn"
+              },
+              {
+                "word": "clean up",
+                "vi": "dọn dẹp sạch sẽ"
+              },
+              {
+                "word": "raise awareness",
+                "vi": "nâng cao nhận thức"
+              },
+              {
+                "word": "reduce carbon footprint",
+                "vi": "giảm dấu chân carbon"
+              }
+            ],
+            "grammar": "Giới thiệu 'be going to' cho dự định đã lên kế hoạch, 'will' cho lời hứa/dự đoán, và bị động 'was set up by...'.",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Cuối tuần này Nam dự định làm gì?",
+              "options": [
+                "Attend the first meeting of his school's Go Green Club",
+                "Go on a picnic with his family",
+                "Visit an ancient village",
+                "Study for his physics exam"
+              ],
+              "explanation": "Track 11: Nam nói 'I'm going to attend the first meeting of my school's Go Green Club.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Ai đã thành lập câu lạc bộ Go Green tại trường của Nam?",
+              "options": [
+                "Mike and his classmates",
+                "The Youth Union in Nam's school",
+                "The city council",
+                "A local supermarket"
+              ],
+              "explanation": "Nam nói: 'it was set up by the Youth Union in my school.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mục tiêu của câu lạc bộ Go Green là gì?",
+              "options": [
+                "To build new school buildings",
+                "To organise football matches every Sunday",
+                "To improve the environment and encourage people to adopt a greener lifestyle",
+                "To sell organic food at school"
+              ],
+              "explanation": "Nam giải thích: 'Its aim is to improve our environment and encourage people to adopt a greener lifestyle.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Hoạt động đầu tiên mà các thành viên câu lạc bộ dự định làm ngay sau lễ ra mắt là gì?",
+              "options": [
+                "Plant trees in the central park",
+                "Collect used clothes",
+                "Write a report on climate change",
+                "Clean up the school"
+              ],
+              "explanation": "Nam nói: 'We're going to clean up the school right after the ceremony.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Vì sao Mike muốn tham gia câu lạc bộ Go Green?",
+              "options": [
+                "He is keen to reduce his carbon footprint",
+                "He needs to earn money",
+                "He wants to play volleyball",
+                "He wants to learn origami"
+              ],
+              "explanation": "Mike nói: 'I'm keen to reduce my carbon footprint, but I don't know what to do. Can I join the club?'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn danh từ đi với động từ 'raise' (SGK tr. 19 bài 3): raise ______.",
+              "options": [
+                "a club",
+                "awareness",
+                "your carbon footprint",
+                "the school"
+              ],
+              "explanation": "Cụm cố định trong SGK: 'raise awareness (of environmental issues)' = nâng cao nhận thức.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Chọn cụm danh từ đi với 'adopt': adopt ______.",
+              "options": [
+                "awareness",
+                "a club",
+                "a greener lifestyle",
+                "the school"
+              ],
+              "explanation": "Cụm cố định: 'adopt a greener lifestyle' = theo đuổi lối sống xanh hơn.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Hoàn thành câu dựa vào hội thoại (SGK tr. 19 bài 4): 'The club ______ by the Youth Union in Nam's school.'",
+              "options": [
+                "set up",
+                "is setting up",
+                "will set up",
+                "was set up"
+              ],
+              "explanation": "Chủ ngữ là 'The club' (vật chịu tác động trong quá khứ) → bị động quá khứ đơn 'was set up'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Hoàn thành câu (SGK tr. 19 bài 4): 'The club members ______ clean up the school right after the ceremony.'",
+              "options": [
+                "are going to",
+                "were",
+                "was set up",
+                "did"
+              ],
+              "explanation": "Kế hoạch đã có từ trước → 'are going to'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Hoàn thành câu (SGK tr. 19 bài 4): 'Nam thinks they ______ organise more activities to raise local people's awareness.'",
+              "options": [
+                "are going to",
+                "will",
+                "were",
+                "did"
+              ],
+              "explanation": "Sau 'Nam thinks' (dự đoán dựa vào suy nghĩ cá nhân) → dùng 'will'.",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U2-L2",
+          "title": "Language — Vocabulary & Pronunciation (/kl/, /pl/, /gr/, /pr/)",
+          "skill": "vocab",
+          "order_no": 2,
+          "audio_url": "/static/audio/g10-u2-track12.mp3",
+          "transcript": "/kl/: club, clean, class · /pl/: please, place, play · /gr/: green, group, ground · /pr/: practice, present, protect",
+          "content": {
+            "objectives": [
+              "Hiểu và vận dụng 5 từ vựng chủ đề môi trường (household appliances, energy, carbon footprint, litter, eco-friendly)",
+              "Nhận biết và phát âm chuẩn 4 tổ hợp phụ âm kép /kl/, /pl/, /gr/, /pr/"
+            ],
+            "vocab": [
+              {
+                "word": "household appliances",
+                "vi": "thiết bị gia dụng (tủ lạnh, TV...)"
+              },
+              {
+                "word": "energy",
+                "vi": "năng lượng"
+              },
+              {
+                "word": "carbon footprint",
+                "vi": "lượng khí CO₂ thải ra từ hoạt động của con người"
+              },
+              {
+                "word": "litter",
+                "vi": "rác xả bừa bãi nơi công cộng"
+              },
+              {
+                "word": "eco-friendly",
+                "vi": "thân thiện với môi trường"
+              }
+            ],
+            "grammar": "Phụ âm kép đầu từ: /kl/ (club, clean, class, click), /pl/ (please, place, play, plastic, plane), /gr/ (green, group, ground, grass), /pr/ (practice, present, protect, professor, proud, project).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "Devices, such as fridges or TVs, used in people's homes are called ______.",
+              "options": [
+                "carbon footprints",
+                "natural resources",
+                "household appliances",
+                "plastic bags"
+              ],
+              "explanation": "SGK trang 20 bài 1: 'household appliances' = devices, such as fridges or TVs, used in people's homes.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "______ car models always attract great attention at exhibitions because they cause no harm to the environment.",
+              "options": [
+                "Litter",
+                "Carbon",
+                "Harmful",
+                "Eco-friendly"
+              ],
+              "explanation": "SGK trang 20 bài 2 câu 1: 'eco-friendly' = causing no harm to the environment.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Small changes in your daily habits can help reduce the ______ you produce.",
+              "options": [
+                "carbon footprint",
+                "household appliances",
+                "litter",
+                "electricity"
+              ],
+              "explanation": "SGK trang 20 bài 2 câu 3: 'carbon footprint' = lượng khí CO₂ sinh ra từ hoạt động của một người/tổ chức.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "One of the most important sources of ______ is the sun.",
+              "options": [
+                "litter",
+                "energy",
+                "rubbish",
+                "appliances"
+              ],
+              "explanation": "SGK trang 20 bài 2 câu 4: 'sources of energy' = các nguồn năng lượng.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Students are reminded to pick up ______ that they see on the ground.",
+              "options": [
+                "energy",
+                "footprint",
+                "litter",
+                "appliances"
+              ],
+              "explanation": "SGK trang 20 bài 2 câu 5: 'litter' = rubbish lying in an open or public place.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 12: nhóm từ nào đều bắt đầu bằng phụ âm kép /kl/?",
+              "options": [
+                "please, place, play",
+                "green, group, ground",
+                "practice, present, protect",
+                "club, clean, class"
+              ],
+              "explanation": "Track 12: /kl/ gồm club, clean, class.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "[Audio] Nghe Track 12: nhóm từ nào bắt đầu bằng phụ âm kép /pr/?",
+              "options": [
+                "practice, present, protect",
+                "please, place, play",
+                "green, group, ground",
+                "club, clean, class"
+              ],
+              "explanation": "Track 12: /pr/ gồm practice, present, protect.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu (SGK tr. 26): 'The professor is proud of the results of our project', ba từ in đậm chứa tổ hợp phụ âm nào?",
+              "options": [
+                "/pl/",
+                "/pr/",
+                "/kl/",
+                "/gr/"
+              ],
+              "explanation": "Cả 'professor', 'proud', 'project' đều bắt đầu bằng âm /pr/.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu (SGK tr. 19): 'We are pleased that we created an interesting plot for the school play', ba từ chứa /pl/ là:",
+              "options": [
+                "created, plot, school",
+                "pleased, interesting, play",
+                "pleased, plot, play",
+                "we, plot, school"
+              ],
+              "explanation": "'pleased', 'plot', 'play' đều bắt đầu bằng /pl/.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Trong câu (SGK tr. 26): 'Those toy planes are made of plastic', hai từ 'planes' và 'plastic' chứa tổ hợp âm nào?",
+              "options": [
+                "/pr/",
+                "/kl/",
+                "/gr/",
+                "/pl/"
+              ],
+              "explanation": "Cả 'planes' và 'plastic' đều bắt đầu bằng /pl/.",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "10-U2-L3",
+          "title": "Language — Grammar: Will, Be Going To & Passive Voice",
+          "skill": "grammar",
+          "order_no": 3,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Phân biệt thì tương lai với 'will' và 'be going to' theo đúng 2 tình huống của SGK",
+              "Chuyển đổi thành thạo câu chủ động sang câu bị động (Passive voice) ở các thì"
+            ],
+            "vocab": [
+              {
+                "word": "reservation",
+                "vi": "sự đặt chỗ trước"
+              },
+              {
+                "word": "thunder",
+                "vi": "tiếng sấm"
+              },
+              {
+                "word": "passive voice",
+                "vi": "câu bị động (be + V3/ed)"
+              },
+              {
+                "word": "issue",
+                "vi": "vấn đề"
+              }
+            ],
+            "grammar": "1. Will vs. Be going to (SGK tr. 20):\n• 'will': quyết định ngay tại thời điểm nói; dự đoán dựa vào suy nghĩ/niềm tin (I think, I'm sure).\n• 'be going to': kế hoạch đã định từ trước; dự đoán dựa vào dấu hiệu nhìn/nghe thấy (Look at the dark clouds! / Do you hear the thunder?).\n2. Passive voice (SGK tr. 21): S + be (chia theo thì) + V3/ed (+ by O).",
+            "minutes": 12
+          },
+          "questions": [
+            {
+              "skill": "grammar",
+              "prompt": "I don't think she ______ come tonight. She has to revise for her exam tomorrow. (SGK tr. 20)",
+              "options": [
+                "will",
+                "is going to",
+                "is",
+                "was"
+              ],
+              "explanation": "SGK trang 20 câu 1: Sau 'I don't think' (dự đoán theo suy nghĩ cá nhân) → dùng 'will'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "We have already made the decision. We ______ buy a new house next month.",
+              "options": [
+                "will",
+                "are going to",
+                "would",
+                "did"
+              ],
+              "explanation": "SGK trang 20 câu 2: 'already made the decision' (kế hoạch đã định trước) → 'are going to'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Look at the sun. It ______ be a beautiful day.",
+              "options": [
+                "will",
+                "was",
+                "is going to",
+                "shall"
+              ],
+              "explanation": "SGK trang 20 câu 4: Có dấu hiệu thực tế trước mắt ('Look at the sun') → 'is going to'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "I forgot to phone Dad. I ______ do it right after lunch.",
+              "options": [
+                "am going to",
+                "did",
+                "was",
+                "will"
+              ],
+              "explanation": "SGK trang 20 câu 5: Quyết định vừa nảy ra ngay lúc nói ('I forgot...') → 'will'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Do you hear the thunder? It ______ rain heavily. (Looking Back tr. 26)",
+              "options": [
+                "is going to",
+                "will",
+                "rains",
+                "rained"
+              ],
+              "explanation": "Looking Back trang 26 câu 6: Có dấu hiệu nghe thấy tiếng sấm → dự đoán có căn cứ dùng 'is going to'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chuyển sang câu bị động (SGK tr. 21 câu 1): 'More and more people adopt a green lifestyle.' → A green lifestyle ______.",
+              "options": [
+                "adopted by more and more people",
+                "is adopted by more and more people",
+                "is adopting by more and more people",
+                "was adopted by more and more people"
+              ],
+              "explanation": "Thì hiện tại đơn chủ động → bị động hiện tại đơn: 'is adopted by more and more people'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chuyển sang câu bị động (SGK tr. 21 câu 2): 'The students didn't put the rubbish in the bins after the party yesterday.' → The rubbish ______.",
+              "options": [
+                "isn't put in the bins after the party yesterday",
+                "didn't put in the bins yesterday",
+                "wasn't put in the bins after the party yesterday (by the students)",
+                "weren't put in the bins yesterday"
+              ],
+              "explanation": "'the rubbish' là danh từ không đếm được (số ít) ở quá khứ đơn phủ định → 'wasn't put'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chuyển sang câu bị động (SGK tr. 21 câu 3): 'We will plant more trees in the neighbourhood.' → More trees ______.",
+              "options": [
+                "will plant in the neighbourhood",
+                "are planted in the neighbourhood",
+                "will being planted in the neighbourhood",
+                "will be planted in the neighbourhood"
+              ],
+              "explanation": "Bị động tương lai đơn: 'will be + V3/ed' → 'will be planted'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Chuyển sang câu bị động (SGK tr. 21 câu 4): 'Our club is going to organise a lot of clean-up activities this weekend.' → A lot of clean-up activities ______.",
+              "options": [
+                "are going to be organised this weekend (by our club)",
+                "is going to be organised this weekend",
+                "are going to organise this weekend",
+                "will going to be organised this weekend"
+              ],
+              "explanation": "'A lot of clean-up activities' (số nhiều) + 'be going to be + V3/ed' → 'are going to be organised'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Wind energy ______ to produce electricity. (Looking Back tr. 26)",
+              "options": [
+                "uses",
+                "is used",
+                "use",
+                "is using"
+              ],
+              "explanation": "Looking Back trang 26 câu 1: Chủ ngữ 'Wind energy' không tự thực hiện hành động → bị động 'is used'.",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U2-L4",
+          "title": "Communication — Giving Advice & Carbon Footprint (CLIL)",
+          "skill": "speaking",
+          "order_no": 4,
+          "audio_url": "/static/audio/g10-u2-track16.mp3",
+          "transcript": "Lan: I was asked to give a presentation on climate change next week. What should I do, Mai?\nMai: You should search for information about the topic on the Internet.\nLan: Should I also read books in the library?\nMai: That's a good idea. I advise you to collect information from different sources. Then, you can decide what to include in the presentation.",
+          "content": {
+            "objectives": [
+              "Nghe và thực hành mẫu câu hỏi xin lời khuyên và đưa ra lời khuyên (What should I do?, You should..., I advise you to...)",
+              "Đọc hiểu bài CLIL về Carbon Footprint (định nghĩa, tác hại, cách giảm thiểu)"
+            ],
+            "vocab": [
+              {
+                "word": "greenhouse gases",
+                "vi": "khí nhà kính"
+              },
+              {
+                "word": "estimate",
+                "vi": "ước tính"
+              },
+              {
+                "word": "global temperatures",
+                "vi": "nhiệt độ toàn cầu"
+              },
+              {
+                "word": "public transport",
+                "vi": "giao thông công cộng"
+              }
+            ],
+            "grammar": "Xin lời khuyên: 'What should I do?', 'What do you advise me to do?', 'If I were you, I would...'. Đưa lời khuyên: 'You should...', 'I advise you to...'.",
+            "reading": "A carbon footprint is the total amount of CO₂ produced by human activities. It also includes the emissions of other greenhouse gases. Although calculating your carbon footprint can be difficult, you can still estimate it based on how big your family is, how much electricity your appliances use, how much you drive or fly, or how much you recycle.\n\nGlobally, the average carbon footprint per person is more than 4 tons per year. Too much CO₂ in the Earth's atmosphere can cause serious problems. It can lead to increasing global temperatures and air pollution, and destroy the natural world.\n\nIt's not difficult to reduce your carbon footprint. You can do it by making your daily activities eco-friendly. For example, you can take shorter showers. The less hot water you use, the less energy is needed to heat the water. Instead of using your personal car or motorbike, you should use public transport, walk or cycle as much as possible.",
+            "minutes": 10
+          },
+          "questions": [
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 16, Lan sắp phải làm gì vào tuần tới?",
+              "options": [
+                "Organise a Go Green Weekend event",
+                "Clean the school library",
+                "Give a presentation on climate change",
+                "Write an essay on family routines"
+              ],
+              "explanation": "Lan nói: 'I was asked to give a presentation on climate change next week.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Mai đưa ra lời khuyên đầu tiên nào cho Lan?",
+              "options": [
+                "Ask the teacher to cancel the talk",
+                "Only read newspapers",
+                "Copy a friend's presentation",
+                "Search for information about the topic on the Internet"
+              ],
+              "explanation": "Mai khuyên: 'You should search for information about the topic on the Internet.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Sau khi Lan hỏi 'Should I also read books in the library?', Mai khuyên thêm điều gì?",
+              "options": [
+                "I advise you to collect information from different sources.",
+                "You shouldn't go to the library.",
+                "You should only use one website.",
+                "I advise you to buy a new computer."
+              ],
+              "explanation": "Mai nói: 'I advise you to collect information from different sources.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu đưa lời khuyên theo bảng SGK tr. 25: 'If I were you, I ______.'",
+              "options": [
+                "will cycle to school",
+                "would cycle to school",
+                "cycled to school",
+                "cycling to school"
+              ],
+              "explanation": "Cấu trúc lời khuyên giả định loại 2: 'If I were you, I would + V'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Mẫu câu nào dùng để XIN lời khuyên (Asking for advice)?",
+              "options": [
+                "My advice would be to...",
+                "I think you should...",
+                "What do you advise me to do?",
+                "I advise you to..."
+              ],
+              "explanation": "Bảng Useful expressions trang 25: 'What do you advise me to do?' nằm ở cột Asking for advice.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc CLIL (SGK tr. 26), 'carbon footprint' là tổng lượng khí nào do hoạt động con người tạo ra?",
+              "options": [
+                "Oxygen and nitrogen",
+                "Water vapour only",
+                "Hydrogen gas",
+                "CO₂ (and other greenhouse gases)"
+              ],
+              "explanation": "Đoạn 1: 'the total amount of CO₂ produced by human activities. It also includes the emissions of other greenhouse gases.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Trung bình toàn cầu, dấu chân carbon của mỗi người là bao nhiêu mỗi năm?",
+              "options": [
+                "More than 4 tons per year",
+                "Less than 1 ton per year",
+                "About 50 kilograms per year",
+                "Exactly 10 tons per month"
+              ],
+              "explanation": "Đoạn 2: 'Globally, the average carbon footprint per person is more than 4 tons per year.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Quá nhiều CO₂ trong khí quyển gây ra những hậu quả nghiêm trọng nào?",
+              "options": [
+                "Lower sea levels and colder summers",
+                "Increasing global temperatures, air pollution, and destroying the natural world",
+                "More fresh water and cleaner air",
+                "Faster plant growth everywhere"
+              ],
+              "explanation": "Đoạn 2 & bảng trang 26: 'increasing global temperatures and air pollution, and destroy the natural world.'",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Vì sao tắm vòi sen ngắn hơn lại giúp giảm carbon footprint?",
+              "options": [
+                "It produces more CO₂ in the bathroom.",
+                "It uses more electricity for lighting.",
+                "Less hot water means less energy is needed to heat the water.",
+                "It increases plastic waste."
+              ],
+              "explanation": "Đoạn 3: 'The less hot water you use, the less energy is needed to heat the water.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Thay vì đi ô tô hoặc xe máy cá nhân, bài đọc khuyên chúng ta nên làm gì?",
+              "options": [
+                "Fly by plane more often",
+                "Buy larger household appliances",
+                "Leave lights on all night",
+                "Use public transport, walk, or cycle as much as possible"
+              ],
+              "explanation": "Đoạn 3: 'Instead of using your personal car or motorbike, you should use public transport, walk or cycle as much as possible.'",
+              "correct_key": "D"
+            }
+          ]
+        },
+        {
+          "code": "10-U2-L5",
+          "title": "Skills — Reading & Listening: Green Living & Go Green Weekend",
+          "skill": "listening",
+          "order_no": 5,
+          "audio_url": "/static/audio/g10-u2-track14.mp3",
+          "transcript": "Welcome to our club meeting. As you know, we are organising a Go Green Weekend event next Sunday. Before presenting the event schedule, let me briefly tell you about the teams and activities.\n\nThere will be three teams. Each team will take care of one specific task.\nThe Clean-up Team will be responsible for cleaning the central park in our town. They will pick up rubbish, bottles, plastic bags, anything that's lying around. They will also water small trees and flowers in the park.\n\nThe Donation Team will collect used items from local people, who will also take part in the event. Then they will have to sort and put them into the correct bags. This will make delivery much easier and will also help to reach the people who need these items.\n\nThe Media Team will be responsible for reporting on the event. They will take photos of the activities during the event and post them on the club's website. They will also write a report which will summarise the results of the event and make suggestions for other club activities in the future.",
+          "content": {
+            "objectives": [
+              "Đọc hiểu bài 'Green Living' (SGK tr. 22) và nắm nghĩa của sustainable, organic, cutting down on, natural resources",
+              "Nghe hiểu thông báo sự kiện Go Green Weekend với nhiệm vụ của 3 nhóm: Clean-up, Donation, Media (Track 14)"
+            ],
+            "vocab": [
+              {
+                "word": "sustainable",
+                "vi": "bền vững (causing little or no damage to the environment)"
+              },
+              {
+                "word": "organic",
+                "vi": "hữu cơ (without the use of chemicals)"
+              },
+              {
+                "word": "cut down on",
+                "vi": "cắt giảm (reducing)"
+              },
+              {
+                "word": "natural resources",
+                "vi": "tài nguyên thiên nhiên"
+              },
+              {
+                "word": "refillable bottle",
+                "vi": "chai có thể đổ đầy dùng lại"
+              }
+            ],
+            "grammar": "Cấu trúc 'It takes + time + for sth + to V' và động từ nguyên mẫu sau 'instead of + V-ing'.",
+            "reading": "More and more people adopt a green lifestyle. It is a choice we make to change to a greener and more sustainable lifestyle. There are many things you can do to become an eco-friendly person. Here are some of them.\n\nTurning off your appliances when they are not in use: This is one of the easiest ways to save energy and reduce your carbon footprint. It also helps reduce energy bills and prevent any dangerous situations such as a fire or an explosion.\n\nBuying products that are grown using more natural and organic methods: This helps reduce the use of harmful chemicals in food. Organic food is better for us because it is safer and healthier. It also tastes better.\n\nCutting down on plastic use: This really helps the environment because it takes many years for plastic waste to break down into small pieces. Bring a reusable bag when you go shopping, and your own refillable bottle instead of buying bottled water.\n\nRecycling as much as possible: This prevents pollution because it reduces the need to collect new raw materials and protects natural resources such as water and trees. So don't throw away your used household items, but sort and recycle them.",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "reading",
+              "prompt": "Nhan đề phù hợp nhất cho bài đọc SGK trang 22 là gì?",
+              "options": [
+                "Green living",
+                "Green issues",
+                "Green products",
+                "Green schools"
+              ],
+              "explanation": "SGK trang 22 bài 2: Toàn bài nói về các cách sống xanh ('More and more people adopt a green lifestyle') → 'Green living'.",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc (SGK tr. 22 bài 3), từ 'sustainable' được giải thích là:",
+              "options": [
+                "bringing no benefits to the environment",
+                "causing little or no damage to the environment",
+                "without the use of animal organs",
+                "materials harmful to life"
+              ],
+              "explanation": "SGK trang 22 bài 3 câu 1: 'sustainable' = causing little or no damage to the environment.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Cụm 'cutting down on' trong bài đọc đồng nghĩa với từ nào?",
+              "options": [
+                "reusing",
+                "recycling",
+                "reducing",
+                "collecting"
+              ],
+              "explanation": "SGK trang 22 bài 3 câu 3: 'cutting down on' = reducing (cắt giảm).",
+              "correct_key": "C"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo bài đọc, nhận định 'Green living is now compulsory for many people' đúng hay sai?",
+              "options": [
+                "True — chính phủ bắt buộc mọi người",
+                "True — trường học bắt buộc",
+                "False — không ai sống xanh",
+                "False — đó là một sự lựa chọn ('a choice we make'), không phải bắt buộc"
+              ],
+              "explanation": "SGK trang 22 bài 4 câu 1: False vì đoạn đầu ghi 'It is a choice we make'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Vì sao bài đọc khuyên mang theo túi tái sử dụng và bình nước dùng lại?",
+              "options": [
+                "Because plastic waste takes many years to break down into small pieces",
+                "Because bottled water is always free",
+                "Because glass breaks easily",
+                "Because reusable bags are illegal"
+              ],
+              "explanation": "Đoạn 4 & bài 4 câu 3 (True): 'it takes many years for plastic waste to break down into small pieces.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Trong Track 14, nhận định 'The Clean-up Team will pick up rubbish in the central market' đúng hay sai?",
+              "options": [
+                "True — họ dọn ở chợ trung tâm",
+                "False — nhóm dọn dẹp làm việc ở công viên trung tâm (central park)",
+                "True — họ chỉ tưới cây ở chợ",
+                "False — họ dọn ở bờ biển"
+              ],
+              "explanation": "SGV trang 38 Key 2: False vì Track 14 nói 'cleaning the central park in our town'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Ai sẽ tham gia vào sự kiện Go Green Weekend?",
+              "options": [
+                "Only students in the club",
+                "Only teachers and parents",
+                "Both students (club members) and local people",
+                "Only tourists"
+              ],
+              "explanation": "SGV trang 38 Key 3: True. Track 14 nêu người dân địa phương quyên góp đồ cũ và 'will also take part in the event'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Nhóm Clean-up Team sẽ nhặt rác, chai lọ, ______ bags và tưới cây nhỏ, hoa trong công viên.",
+              "options": [
+                "paper",
+                "cloth",
+                "wooden",
+                "plastic"
+              ],
+              "explanation": "SGV trang 39 bài 3: 'pick up rubbish, bottles, and plastic bags'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Nhóm Donation Team phải làm gì với các món đồ cũ thu gom được trước khi giao?",
+              "options": [
+                "Sort the items and put them into the correct bags",
+                "Throw them into the rubbish bin",
+                "Sell them at the central market",
+                "Post photos of them on TV"
+              ],
+              "explanation": "Track 14 & SGV tr. 39: 'Then they will have to sort and put them into the correct bags.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "listening",
+              "prompt": "[Audio] Nhóm Media Team sẽ đăng ảnh lên website câu lạc bộ và viết báo cáo để đưa ra ______ cho hoạt động tương lai.",
+              "options": [
+                "donations",
+                "suggestions",
+                "appliances",
+                "bottles"
+              ],
+              "explanation": "Track 14 & SGV tr. 39 Key 5: 'write a report which will summarise the results of the event and make suggestions for other club activities in the future.'",
+              "correct_key": "B"
+            }
+          ]
+        },
+        {
+          "code": "10-U2-L6",
+          "title": "Writing — Writing Suggestions for Improving the Environment",
+          "skill": "writing",
+          "order_no": 6,
+          "audio_url": null,
+          "transcript": null,
+          "content": {
+            "objectives": [
+              "Nối được các đề xuất cải thiện môi trường với kết quả dự kiến (SGK tr. 25)",
+              "Viết đoạn văn hoàn chỉnh sử dụng từ nối: First, For example, In conclusion"
+            ],
+            "vocab": [
+              {
+                "word": "expected result",
+                "vi": "kết quả mong đợi"
+              },
+              {
+                "word": "waste collection",
+                "vi": "việc thu gom rác"
+              },
+              {
+                "word": "rubbish bin",
+                "vi": "thùng rác"
+              },
+              {
+                "word": "clean-up activity",
+                "vi": "hoạt động dọn dẹp vệ sinh"
+              }
+            ],
+            "grammar": "Cấu trúc đoạn văn đề xuất giải pháp (SGK tr. 25):\n• Mở đoạn: There are three things we can do to improve the environment in our school.\n• Đưa ý & ví dụ: First, ... / Second, ... / Finally, ...; For example, ...\n• Kết đoạn: In conclusion, we can improve the environment in many ways...",
+            "minutes": 15
+          },
+          "questions": [
+            {
+              "skill": "vocab",
+              "prompt": "Theo bài nối (SGK tr. 25 bài 1), kết quả dự kiến của 'Planting more trees' là gì?",
+              "options": [
+                "This makes the waste collection easier.",
+                "This increases plastic waste.",
+                "This reduces CO₂ and makes the air clean.",
+                "This wastes electricity."
+              ],
+              "explanation": "SGK trang 25 bài 1: Planting more trees → 'This reduces CO₂ and makes the air clean.'",
+              "correct_key": "C"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Kết quả dự kiến của 'Setting up more rubbish bins in public places' là gì?",
+              "options": [
+                "This reduces CO₂ directly.",
+                "This produces more litter.",
+                "This uses more hot water.",
+                "This makes the waste collection easier."
+              ],
+              "explanation": "SGK trang 25 bài 1: Setting up more rubbish bins → 'This makes the waste collection easier.'",
+              "correct_key": "D"
+            },
+            {
+              "skill": "vocab",
+              "prompt": "Kết quả dự kiến của 'Cleaning up regularly (e.g. organising clean-up activities at weekends)' là gì?",
+              "options": [
+                "This keeps the environment clean and makes it safe for everyone.",
+                "This makes the street dirty and polluted.",
+                "This increases energy bills.",
+                "This takes years to break down."
+              ],
+              "explanation": "SGK trang 25 bài 1: Cleaning up regularly → 'This keeps the environment clean and makes it safe for everyone.'",
+              "correct_key": "A"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Điền từ thích hợp (SGK tr. 25 bài 2): 'There are three things we can do to improve the environment in our school. (1) ______, we should clean up all areas regularly.'",
+              "options": [
+                "In conclusion",
+                "First",
+                "For example",
+                "However"
+              ],
+              "explanation": "Mở đầu giải pháp thứ nhất trong 3 giải pháp → dùng 'First'.",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Điền cụm từ thích hợp (SGK tr. 25 bài 2): '(2) ______, we can organise clean-up activities at weekends.'",
+              "options": [
+                "In conclusion",
+                "First",
+                "For example",
+                "Although"
+              ],
+              "explanation": "Câu này nêu ví dụ cụ thể cho việc 'clean up all areas regularly' → dùng 'For example'.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Điền cụm từ thích hợp (SGK tr. 25 bài 2): '(3) ______, we can improve the environment in our school in many ways and even small actions can make a big difference.'",
+              "options": [
+                "First",
+                "For example",
+                "Second",
+                "In conclusion"
+              ],
+              "explanation": "Câu kết tóm tắt lại toàn đoạn → dùng 'In conclusion'.",
+              "correct_key": "D"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Theo phần Speaking (SGK tr. 23 & SGV tr. 37), vì sao thanh thiếu niên KHÔNG NÊN 'Leaving your appliances on when not in use'?",
+              "options": [
+                "This wastes electricity and creates dangerous situations.",
+                "It takes years for the material to break down.",
+                "This protects natural resources.",
+                "They provide shade and fresh air."
+              ],
+              "explanation": "SGV trang 37: 1 → b ('This wastes electricity and creates dangerous situations').",
+              "correct_key": "A"
+            },
+            {
+              "skill": "reading",
+              "prompt": "Vì sao nên 'Buying organic food' (SGK tr. 23)?",
+              "options": [
+                "This makes the street dirty and polluted.",
+                "This reduces the use of harmful chemicals in food.",
+                "It takes years to break down.",
+                "This wastes electricity."
+              ],
+              "explanation": "SGV trang 37: 4 → d ('This reduces the use of harmful chemicals in food').",
+              "correct_key": "B"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu đề xuất: 'We shouldn't drop litter in the street ______ this will make the street dirty and pollute the environment.'",
+              "options": [
+                "although",
+                "so that",
+                "because",
+                "unless"
+              ],
+              "explanation": "SGK trang 23 Example: dùng 'because' để nêu nguyên nhân.",
+              "correct_key": "C"
+            },
+            {
+              "skill": "grammar",
+              "prompt": "Hoàn thành câu mục đích: 'We should recycle our used items ______ we can protect natural resources.'",
+              "options": [
+                "because of",
+                "however",
+                "despite",
+                "so that"
+              ],
+              "explanation": "SGK trang 23 Example: 'so that + mệnh đề' diễn đạt mục đích ('để mà').",
+              "correct_key": "D"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

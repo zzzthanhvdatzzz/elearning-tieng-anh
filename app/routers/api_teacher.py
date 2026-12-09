@@ -16,14 +16,14 @@ from app.services import classes as cls_svc
 from app.services import grading as grading_svc
 from app.services import speaking_queue as speaking_q
 from app.services import writing as writing_svc
-from app.services.security import get_session_user
+from app.services.security import get_session_user, has_role
 from app.services.storage import audio_response_path
 
 router = APIRouter(prefix="/api", tags=["api-teacher"])
 
 
 def teacher_only(user: User = Depends(api_user)) -> User:
-    if user.role != "teacher":
+    if not has_role(user, "teacher"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho giáo viên")
     return user
 
@@ -369,12 +369,20 @@ def submission_audio(submission_id: int, request: Request, db: OrmSession = Depe
         raise HTTPException(status_code=401, detail="Chưa đăng nhập")
 
     sub = db.get(Submission, submission_id)
-    if sub is None or not sub.audio_path:
+    if sub is None:
         raise HTTPException(status_code=404, detail="Không có file ghi âm")
 
-    allowed = sub.student_id == user.id or grading_svc.can_grade(db, user, sub)
+    is_class_teacher = has_role(user, "teacher") and (
+        db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
+            Assignment.id == sub.assignment_id, Class.teacher_id == user.id
+        ).first() is not None
+    )
+    allowed = sub.student_id == user.id or is_class_teacher
     if not allowed:
         raise HTTPException(status_code=403, detail="Bạn không có quyền nghe bài này")
+
+    if not sub.audio_path:
+        raise HTTPException(status_code=404, detail="Không có file ghi âm")
 
     path = audio_response_path(sub.audio_path)
     if not path.exists():
@@ -387,7 +395,7 @@ def submission_audio(submission_id: int, request: Request, db: OrmSession = Depe
 
 @router.get("/writing/{lesson_id}")
 def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     state = writing_svc.writing_state(db, user, lesson_id)
     if state is None:
@@ -405,7 +413,7 @@ def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession
 @router.post("/writing/{lesson_id}/submit")
 def writing_submit(lesson_id: int, payload: dict = Body(...),
                    user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     sub, error = writing_svc.submit_writing(db, user, lesson_id, str(payload.get("text", "")))
     if error:
@@ -415,7 +423,7 @@ def writing_submit(lesson_id: int, payload: dict = Body(...),
 
 @router.get("/writing/{lesson_id}/result")
 def writing_result(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     state = writing_svc.writing_state(db, user, lesson_id)
     if state is None:

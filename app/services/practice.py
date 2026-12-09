@@ -167,6 +167,9 @@ def submit_practice(
                           choice=d["choice"], is_correct=d["is_correct"]))
     db.commit()
     db.refresh(submission)
+    from app.services import badges
+
+    badges.evaluate_badges(db, student)
     return submission, None
 
 

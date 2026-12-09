@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, ApiError, LessonDetail } from "@/lib/api";
+import { api, ApiError, LessonDetail, mediaUrl } from "@/lib/api";
 
 export default function LessonView({ lessonId }: { lessonId: string }) {
   const router = useRouter();
@@ -73,7 +73,7 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
         <div className="card">
           <h2>Phần nghe</h2>
           {lesson.audio_url
-            ? <audio controls preload="none" src={lesson.audio_url} />
+            ? <audio controls preload="none" src={mediaUrl(lesson.audio_url)} />
             : <p className="muted">Audio của bài này sẽ được nhóm Nội dung bổ sung.</p>}
           {lesson.transcript && (
             <details>

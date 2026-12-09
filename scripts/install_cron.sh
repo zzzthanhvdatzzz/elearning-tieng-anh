@@ -20,6 +20,8 @@ mkdir -p "$LOG_DIR"
 TAG="# elearning-nhom05"
 CRON_LINES="$TAG weekly-email
 0 7 * * 1 cd $ROOT && $PY -m app.jobs.weekly_email >> $LOG_DIR/weekly-email.log 2>&1
+$TAG deadline-reminders
+0 * * * * cd $ROOT && $PY -m app.jobs.weekly_email --reminders >> $LOG_DIR/reminders.log 2>&1
 $TAG backup-db
 30 2 * * * cd $ROOT && $PY scripts/backup_db.py --keep 14 >> $LOG_DIR/backup.log 2>&1"
 
@@ -33,8 +35,9 @@ fi
 EXISTING="$(crontab -l 2>/dev/null | grep -v "elearning-nhom05" || true)"
 printf '%s\n%s\n' "$EXISTING" "$CRON_LINES" | sed '/^$/d' | crontab -
 
-echo "Đã cài 2 lịch:"
-echo "  • Thứ 2 hằng tuần 07:00 — gửi báo cáo tuần cho phụ huynh"
+echo "Đã cài 3 lịch:"
+echo "  • Thứ 2 hằng tuần 07:00 — gửi báo cáo tuần cho phụ huynh & dọn audio cũ (BR10)"
+echo "  • Hằng giờ (phút 00) — nhắc hạn nộp bài trước 24 giờ"
 echo "  • Hằng ngày 02:30 — sao lưu CSDL, giữ 14 bản gần nhất"
 echo "Log: $LOG_DIR/"
 echo

@@ -10,10 +10,8 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.orm import Session as OrmSession
 
 from app.csrf import CsrfCookieMiddleware, verify_csrf
-from app.db import get_db
 from app.deps import current_user, optional_user
 from app.models import User
 from app.routers import (admin, api, auth, learning, parent, placement, practice, report,
@@ -57,6 +55,12 @@ app.include_router(api_account.router)
 from app.routers import api_video  # noqa: E402
 
 app.include_router(api_video.router)
+from app.routers import api_placement  # noqa: E402
+
+app.include_router(api_placement.router)
+from app.routers import api_admin_content  # noqa: E402
+
+app.include_router(api_admin_content.router)
 
 # Frontend Next.js chạy cổng 3000 → cần CORS kèm credentials (cookie phiên).
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
@@ -103,9 +107,3 @@ def me(request: Request, user: User = Depends(current_user)):
     """Trang tạm: chứng minh phiên đăng nhập hoạt động và phân quyền đúng vai trò."""
     return templates.TemplateResponse(request, "me.html", {"user": user, "title": "Tài khoản"})
 
-
-@app.get("/placement", response_class=HTMLResponse)
-def placement_placeholder(request: Request, user: User = Depends(current_user),
-                          db: OrmSession = Depends(get_db)):
-    """S3 — sẽ thay bằng bài kiểm tra thật ở Sprint 1 (D1)."""
-    return templates.TemplateResponse(request, "placement_soon.html", {"user": user, "title": "Kiểm tra đầu vào"})

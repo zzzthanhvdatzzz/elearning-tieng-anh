@@ -22,7 +22,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       "X-Requested-With": "fetch",
       ...(init.headers ?? {}),
     },
@@ -47,7 +47,31 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export type Me = { id: number; email: string; full_name: string; role: string; cefr: string | null; home: string; unread?: number };
+export type Me = {
+  id: number;
+  email: string;
+  full_name: string;
+  role: string;
+  extra_roles?: string[];
+  cefr: string | null;
+  home: string;
+  unread?: number;
+};
+
+export function hasRole(
+  me: Pick<Me, "role" | "extra_roles"> | null | undefined,
+  ...roles: string[]
+): boolean {
+  if (!me) return false;
+  const assigned = new Set([me.role, ...(me.extra_roles ?? [])]);
+  return roles.some((r) => assigned.has(r));
+}
+
+export function mediaUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 export type UnitItem = {
   id: number; code: string; title: string; percent: number;

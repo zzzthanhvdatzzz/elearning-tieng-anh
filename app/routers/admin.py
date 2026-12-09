@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
@@ -13,6 +13,7 @@ from app.db import get_db
 from app.deps import role_required
 from app.models import Lesson, User
 from app.services import admin as svc
+from app.services import admin_content
 from app.templating import templates
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -52,14 +53,14 @@ def lock_user(user_id: int, user: User = Depends(role_required("admin")),
               db: OrmSession = Depends(get_db)):
     if user_id == user.id:
         raise HTTPException(status_code=422, detail="Không tự khoá tài khoản của mình")
-    svc.set_active(db, user_id, False)
+    svc.set_active(db, user_id, False, actor=user)
     return RedirectResponse("/admin/users", status_code=303)
 
 
 @router.post("/users/{user_id}/unlock")
 def unlock_user(user_id: int, user: User = Depends(role_required("admin")),
                 db: OrmSession = Depends(get_db)):
-    svc.set_active(db, user_id, True)
+    svc.set_active(db, user_id, True, actor=user)
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -67,7 +68,7 @@ def unlock_user(user_id: int, user: User = Depends(role_required("admin")),
 def reset_password(user_id: int, new_password: str = Form(...),
                    user: User = Depends(role_required("admin")),
                    db: OrmSession = Depends(get_db)):
-    _, error = svc.reset_password(db, user_id, new_password)
+    _, error = svc.reset_password(db, user_id, new_password, actor=user)
     if error:
         return _redirect_error("/admin/users", error)
     return RedirectResponse("/admin/users", status_code=303)
@@ -112,3 +113,14 @@ def import_questions(request: Request, lesson_id: int = Form(...),
         {"user": user, "title": "Import câu hỏi", "lessons": lessons,
          "columns": svc.IMPORT_COLUMNS, "result": result, "lesson": lesson},
     )
+
+
+@router.put("/lessons/{lesson_id}")
+def update_lesson_admin(lesson_id: int, payload: dict = Body(...),
+                        user: User = Depends(role_required("admin")),
+                        db: OrmSession = Depends(get_db)):
+    """F15: cập nhật thông tin bài học theo hợp đồng Bảng 3.9."""
+    _, code, err = admin_content.update_lesson(db, lesson_id, payload, actor=user)
+    if err:
+        raise HTTPException(status_code=code, detail=err)
+    return {"ok": True, "lesson": admin_content.get_lesson(db, lesson_id)}

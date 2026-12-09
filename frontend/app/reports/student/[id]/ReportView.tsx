@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import WeeklyChart from "@/components/WeeklyChart";
 
+type BadgeItem = { code: string; title: string; awarded_at?: string | null; earned?: boolean };
 type Report = {
   student: { id: number; name: string; cefr: string | null };
   minutes: number;
@@ -13,6 +14,7 @@ type Report = {
   weakest: { label: string; avg: number } | null;
   weekly: { label: string; minutes: number }[];
   recent: { title: string; score: number | null; status: string; at: string }[];
+  badges?: BadgeItem[] | { earned?: BadgeItem[]; catalog?: BadgeItem[] };
 };
 
 export default function ReportView({ studentId }: { studentId: string }) {
@@ -32,6 +34,10 @@ export default function ReportView({ studentId }: { studentId: string }) {
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!report) return <p className="muted">Đang tải báo cáo…</p>;
 
+  const earnedBadges: BadgeItem[] = Array.isArray(report.badges)
+    ? report.badges
+    : (report.badges?.earned ?? []);
+
   return (
     <>
       <p className="muted"><Link href="/dashboard">← Về tổng quan</Link></p>
@@ -41,6 +47,21 @@ export default function ReportView({ studentId }: { studentId: string }) {
         <div className="stat-card"><div className="stat-value">{report.minutes}</div><div className="stat-label">phút đã học</div></div>
         <div className="stat-card"><div className="stat-value">{report.student.cefr ?? "—"}</div><div className="stat-label">trình độ CEFR</div></div>
         <div className="stat-card"><div className="stat-value">{report.skills.length}</div><div className="stat-label">kỹ năng đã có điểm</div></div>
+      </div>
+
+      <div className="card">
+        <h2>Huy hiệu đạt được</h2>
+        {earnedBadges.length === 0 ? (
+          <p className="muted">Chưa có huy hiệu nào.</p>
+        ) : (
+          <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+            {earnedBadges.map((b) => (
+              <span key={b.code} className="badge" title={b.awarded_at ?? ""}>
+                ★ {b.title}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="card">

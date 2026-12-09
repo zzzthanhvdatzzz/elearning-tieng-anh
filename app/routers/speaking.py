@@ -13,6 +13,7 @@ from app.db import get_db
 from app.deps import current_user, role_required
 from app.models import Assignment, Class, Submission, User
 from app.services import speaking as svc
+from app.services.security import has_role
 from app.services.storage import ALLOWED_EXT, MAX_AUDIO_BYTES, audio_response_path
 from app.templating import templates
 
@@ -80,17 +81,20 @@ def audio(submission_id: int, user: User = Depends(current_user),
           db: OrmSession = Depends(get_db)):
     """Trả file audio có kiểm quyền — KHÔNG mount thư mục uploads tĩnh (NFR3, mục 1.3)."""
     submission = db.get(Submission, submission_id)
-    if submission is None or not submission.audio_path:
+    if submission is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi")
 
-    # Mục 1.3: quản trị KHÔNG được nghe audio gốc của học sinh; chỉ chính chủ và giáo viên lớp đó.
+    # Mục 1.3: kiểm tra quyền TRƯỚC kiểm tra audio_path để người không có quyền luôn nhận 403.
     allowed = user.id == submission.student_id
-    if not allowed and user.role == "teacher":
+    if not allowed and has_role(user, "teacher"):
         allowed = db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
             Assignment.id == submission.assignment_id, Class.teacher_id == user.id
         ).first() is not None
     if not allowed:
         raise HTTPException(status_code=403, detail="Bạn không có quyền nghe bản ghi này")
+
+    if not submission.audio_path:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi")
 
     path = audio_response_path(submission.audio_path)
     if not path.exists():

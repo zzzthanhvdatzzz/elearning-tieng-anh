@@ -55,10 +55,32 @@ REQUIRED = [
     ("GET", "/api/admin/users"),
     ("POST", "/api/admin/users"),
     ("POST", "/api/admin/import-upload"),
+    ("POST", "/api/admin/users/{user_id}/reset-password"),
+    ("POST", "/api/admin/users/{user_id}/roles"),
+    ("GET", "/api/placement"),
+    ("POST", "/api/placement/submit"),
+    ("GET", "/api/placement/result"),
+    ("GET", "/api/teacher/placement"),
+    ("GET", "/api/teacher/placement/{submission_id}"),
+    ("POST", "/api/teacher/placement/{submission_id}/grade"),
+    ("POST", "/api/teacher/placement/{submission_id}/reopen"),
+    ("DELETE", "/api/speaking/submissions/{submission_id}/audio"),
+    ("GET", "/api/admin/units"),
+    ("POST", "/api/admin/units"),
+    ("PUT", "/api/admin/units/{unit_id}"),
+    ("DELETE", "/api/admin/units/{unit_id}"),
+    ("POST", "/api/admin/lessons"),
+    ("GET", "/api/admin/lessons/{lesson_id}"),
+    ("PUT", "/api/admin/lessons/{lesson_id}"),
+    ("DELETE", "/api/admin/lessons/{lesson_id}"),
+    ("GET", "/api/admin/lessons/{lesson_id}/questions"),
+    ("POST", "/api/admin/lessons/{lesson_id}/questions"),
+    ("PUT", "/api/admin/questions/{question_id}"),
+    ("DELETE", "/api/admin/questions/{question_id}"),
 ]
 
 
-REQUIRED_TABLES = 18  # thiết kế hiện tại; thiếu bảng mới → API mới trả 500 "no such table"
+REQUIRED_TABLES = 19  # thiết kế hiện tại; thiếu bảng mới → API mới trả 500 "no such table"
 
 
 def check_tables() -> list[str]:

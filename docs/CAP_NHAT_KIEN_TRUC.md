@@ -1,91 +1,82 @@
-# Cập nhật kiến trúc & chức năng — dán vào Chương 3 / báo cáo
+# Cập nhật kiến trúc & chức năng — đồng bộ Chương 3 & 5–8
 
-Tài liệu này ghi **những gì đã thay đổi so với bản thiết kế ban đầu**, để Chương 3 trong báo cáo
-không còn nói sai về hệ thống đang chạy.
+Tài liệu này ghi **kiến trúc và chức năng thực tế hiện tại** của `EnglishHub`, dùng để đối chiếu và đồng bộ báo cáo Chương 3 cũng như các chương triển khai, kiểm thử (Bước 5–8).
 
-## 1. Kiến trúc
+## 1. Kiến trúc hệ thống thực tế
 
-| Hạng mục | Bản thiết kế | Thực tế đã làm |
+| Hạng mục | Bản thiết kế đầu | Thực tế đang chạy |
 |---|---|---|
-| Giao diện | Jinja2 server-side | **Next.js 16 (App Router, TypeScript)** cho toàn bộ màn hình; FastAPI thành **API JSON thuần**. Bản Jinja2 vẫn còn để đối chiếu, không dùng khi demo |
-| Số bảng CSDL | 16 bảng | **18 bảng**: thêm `sessions` (phiên đăng nhập) và `audit_logs` (nhật ký kiểm toán) |
-| API | không tách | **~100 route**, chia 4 nhóm: học sinh, giáo viên, phụ huynh, quản trị |
-| Bảo mật API | CSRF form | **CSRF double-submit cho HTML** + **header `X-Requested-With: fetch`** cho API JSON (buộc preflight, chặn origin lạ) |
-| Ảnh/theme | không có | Ảnh **tự lưu trong repo**, không hotlink CDN ngoài |
+| Giao diện | Jinja2 server-side | **Next.js 16.4.6 (App Router, React 19, TypeScript, 32 route)**; FastAPI cung cấp **JSON API `/api/*`** (~138 route OpenAPI). Router HTML Jinja2 vẫn giữ làm fallback/tham chiếu |
+| Số bảng CSDL | 16 bảng | **19 bảng**: bổ sung `sessions`, `audit_logs`, `video_progress`; bảng `users` thêm `extra_roles` (BR1) và `last_login_at`; bảng `lessons` thêm các cột video; bảng `submissions` thêm `text_content`, `audio_path`, `cefr_proposed`, `graded_by` |
+| Migration CSDL | `create_all` | **Alembic** (`alembic.ini`, `alembic/env.py`, `0001_initial_schema.py`) hỗ trợ cả SQLite (`render_as_batch=True`) và PostgreSQL (`psycopg`), kèm `scripts/migrate_db.py` cho CSDL SQLite cũ |
+| Bảo mật API | CSRF form | **CSRF double-submit cho HTML** + **header `X-Requested-With: fetch`** cho `/api/*` + CORS allowlist + kiểm soát quyền `has_role(user, ...)` (BR1) |
+| Triển khai HTTPS | Một tiến trình | **Docker Compose Staging** (`docker-compose.staging.yml` + `nginx/nginx.conf`): Nginx SSL `:443` (`client_max_body_size 210m`), proxy prefix `^/(api/\|audio/\|static/\|docs\|redoc\|openapi\.json\|health)` -> `api:8000` và `/` -> `web:3000` với `NEXT_PUBLIC_API_URL=""` same-origin; hỗ trợ profile `postgres` |
+| CI & Chuẩn mã nguồn | Thủ công | **`.github/workflows/ci.yml`**: tự động kiểm tra mọi file `app/*.py <= 500` dòng (NFR5), `pytest --cov-fail-under=80` (đạt **84.13%**, **188 test**; lớn nhất `app/routers/api_teacher.py` 440 dòng, `app/services/admin_content.py` 425 dòng), và `npm run build` |
+| Học liệu & Media | Mẫu tối thiểu | **240 câu hỏi** biên soạn từ SGK **Global Success Lớp 8 & 10** (`app/data/sgk_content.json` + `app/content_pack.py`) + **17 file audio MP3** (`app/static/audio/*.mp3`) + ảnh tự lưu nội bộ |
 
-## 2. Chức năng bổ sung so với Bảng 2.1
+## 2. Chức năng đã hoàn thiện & bổ sung so với bản thiết kế ban đầu
 
-- **Thông báo trong ứng dụng** (chuông + trang `/notifications`): sinh khi giao bài, chấm bài,
-  duyệt/từ chối phụ huynh, mở lại bài. Chuông tự cập nhật 30 giây/lần.
-- **Giáo viên chấm bài nói**: hàng đợi riêng, nghe lại audio, rubric 4 tiêu chí
-  **Hoàn thành yêu cầu · Phát âm · Độ trôi chảy · Từ vựng** (mỗi tiêu chí 0–2,5).
-  Quyền nghe: **chính chủ hoặc giáo viên lớp đó** — quản trị không nghe được.
-- **Mở lại bài đã chấm**: bắt buộc ghi lý do ≥10 ký tự, xoá điểm cũ (không cộng dồn),
-  ghi nhật ký, báo cho học sinh.
-- **Nhật ký kiểm toán** (`audit_logs`): chấm bài, mở lại, khoá/mở khoá tài khoản,
-  duyệt/từ chối phụ huynh. Không lưu nội dung bài làm.
-- **Tự đổi mật khẩu**: đổi xong huỷ mọi phiên khác, giữ phiên đang thao tác.
-- **Phân trang** danh sách tài khoản; **lọc** hàng đợi chấm theo tên/email và theo lớp.
-- **Video bài giảng**: giáo viên gắn **link YouTube/Drive** (nhúng iframe) hoặc **tải video tự quay**
-  (mp4/webm/mov, tối đa 200 MB, phát bằng range request nên tua được). Quyền: giáo viên dạy khối đó
-  mới gắn/xoá; học sinh chỉ xem video của khối mình; quản trị xem được nhưng không sửa.
-  Mỗi bài chỉ có một video — gắn link sẽ thay file và ngược lại.
-- **Chống tua khi học video (video tải lên)**: học sinh không kéo được thanh tua vượt vị trí đã xem
-  (client kéo về chỗ cũ); server chỉ cộng phần chênh lệch hợp lệ mỗi nhịp 10 giây, tối đa 20 giây,
-  nên gọi API bằng tay cũng không nhảy cóc. **Hoàn thành khi đã xem ≥ 80% thời lượng** (bảng
-  `video_progress`). Video nhúng YouTube/Drive **không** chặn tua được và không đo được thời lượng —
-  muốn tính hoàn thành thì phải tải video lên hệ thống (đã ghi rõ trên giao diện).
-- **Xuất bảng điểm lớp ra Excel** (`.xlsx`), có dòng điểm trung bình lớp.
-- **Sao lưu/khôi phục CSDL**: `scripts/backup_db.py` (dùng `sqlite3.backup`, kiểm tra toàn vẹn,
-  tự sao lưu bản đang chạy trước khi khôi phục).
+- **Kiểm tra đầu vào (F4/S3) & Mở lại có lý do (BR4) trên Next.js:**
+  - Học sinh mới đăng ký chuyển thẳng tới `/placement`, làm 25 câu (Ngữ pháp 10, Đọc 8, Nghe 7 kèm audio `placement-listening.mp3`) + 1 bài viết.
+  - Giáo viên chấm tại `/teacher/placement` & `/teacher/placement/[id]` (4 tiêu chí rubric, điều chỉnh CEFR ±1, bắt buộc nhận xét khi viết < 5,0) và có thể **mở lại lượt làm bài (`retake`) hoặc mở để chấm lại (`regrade`)** với lý do `>= 10` ký tự ghi vào `audit_logs`.
+- **Quản trị tài khoản (`/admin/users`) & BR1 đa vai trò:**
+  - Hiển thị cột **Đăng nhập cuối (`last_login_at`)**, đặt lại mật khẩu trực tiếp (`POST /api/admin/users/{id}/reset-password`, thu hồi phiên cũ), cấp vai trò bổ sung (`extra_roles` qua `POST /api/admin/users/{id}/roles` + `has_role()`), và sửa `toggle` truyền `actor=user` để `audit_logs` ghi đúng quản trị viên thao tác.
+- **Quản trị nội dung F15 (`/admin/content` & `/admin/import`):**
+  - API CRUD đầy đủ cho Unit, Bài học, Câu hỏi (`/api/admin/units*`, `/api/admin/lessons*`, `/api/admin/questions*`, kèm `PUT /admin/lessons/{id}`).
+  - Chặn xoá bằng **HTTP 409 Conflict** nếu câu hỏi/bài học đang được tham chiếu ở `answers`, `assignments`, `assignment_questions` hoặc `video_progress`.
+  - Màn hình `/admin/import` bổ sung nút **Tải báo cáo lỗi (.csv)** (UTF-8 BOM) khi file Excel có dòng sai.
+- **Quản lý lưu trữ Audio BR10:**
+  - Học sinh tự xoá bản ghi âm bài nói của mình trước hạn (`DELETE /api/speaking/submissions/{id}/audio`, ghi audit `audio_delete`).
+  - Job định kỳ `app/jobs/weekly_email.py` gọi `storage.purge_old_audio(db, days=150)` để tự động xoá file quá hạn một học kỳ.
+- **Nhắc hạn nộp trước 24h & Báo cáo tuần:**
+  - `remind_deadlines()` trong `app/jobs/weekly_email.py` kiểm tra bài giao có `deadline` trong vòng 24 giờ tới, gửi thông báo idempotent cho học sinh chưa nộp; chạy trong background thread (mỗi 10 phút) và qua cron `0 * * * * ... --reminders` trong `scripts/install_cron.sh`.
+- **Huy hiệu học tập (`badges`, `student_badges`):**
+  - `app/services/badges.py` tự động xét và trao 4 huy hiệu (`first_lesson`, `placement_done`, `five_lessons`, `high_score`) khi học bài, làm trắc nghiệm hoặc được chấm đầu vào; hiển thị trên `/dashboard` và `/reports/student/[id]`.
+- **Video bài giảng chống tua 2 lớp & Checkpoint 50%:**
+  - Hỗ trợ link YouTube/Drive hoặc tải video (<= 200 MB, phát qua HTTP Range request).
+  - Video tải lên áp dụng chặn tua client + xác thực heartbeat 10s/nhịp phía server (tối đa +20s), yêu cầu xem >= 80% thời lượng và vượt qua câu hỏi kiểm tra ở mốc 50% (`video_progress`).
+- **Thông báo, Nhật ký kiểm toán, Xuất Excel & Sao lưu:**
+  - Chuông thông báo `/notifications` cập nhật 30 giây/lần; `/admin/audit` ghi nhận mọi thao tác nhạy cảm (không lưu nội dung bài làm gốc); xuất bảng điểm lớp `.xlsx`/`.csv`; `scripts/backup_db.py` dùng `sqlite3.backup`.
 
 ## 3. Quy tắc nghiệp vụ đã cài trong code
 
 | Mã | Nội dung | Nơi cài |
 |---|---|---|
+| BR1 | Mỗi tài khoản 1 vai trò chính + danh sách `extra_roles` bổ sung; chặn trùng email (`409`/`422`) | `services/security.py`, `routers/api_misc.py` |
 | BR2 | Một học sinh chỉ thuộc một lớp đang hoạt động | `services/classes.py` |
 | BR3 | Phụ huynh chỉ xem dữ liệu con sau khi giáo viên duyệt | `services/parent.py` |
+| BR4 | Kiểm tra đầu vào làm 1 lần/học kỳ; giáo viên có thể mở lại có lý do >= 10 ký tự | `services/placement.py`, `routers/api_placement.py` |
 | BR5 | Điểm trắc nghiệm = 10 × số đúng / tổng, làm tròn 1 chữ số | `services/scoring.py` |
-| BR6 | Điểm cuối = 0,7 × tự động + 0,3 × giáo viên | `services/scoring.py` |
-| BR7 | Hết lượt làm bài thì chặn bằng **409** | `services/practice.py` |
-| BR8 | Nộp muộn trừ 10%/ngày, **làm tròn LÊN**, quá 3 ngày = 0 | `services/scoring.py` |
-| BR9 | Giáo viên chỉ duyệt phụ huynh của học sinh lớp mình | `services/parent.py` |
-| BR10 | Audio lưu tối đa một học kỳ, sau đó job dọn xoá | `services/storage.py` |
-| — | Bài giao của giáo viên **áp dụng thật** (hạn nộp + số lượt), không dùng bài tự sinh | `services/practice.py` |
-| — | Chấm thiếu tiêu chí ⇒ **422** kèm tên tiêu chí thiếu (không tự điền 0) | `services/grading.py` |
+| BR6 | Điểm cuối = 0,7 × tự động + 0,3 × giáo viên | `services/scoring.py`, `services/grading.py` |
+| BR7 | Hết lượt làm bài thì chặn bằng **409** ở server | `services/practice.py` |
+| BR8 | Nộp muộn trừ 10%/ngày, làm tròn LÊN, quá 3 ngày = 0 | `services/scoring.py` |
+| BR9 | Giáo viên chỉ duyệt phụ huynh & chấm bài của học sinh lớp mình | `services/parent.py`, `services/grading.py` |
+| BR10 | Học sinh tự xoá audio trước hạn; job dọn audio quá 150 ngày | `services/speaking.py`, `services/storage.py`, `jobs/weekly_email.py` |
 
 ## 4. Cấu hình gửi email thật cho phụ huynh
 
-Job `app/jobs/weekly_email.py` chạy hằng tuần. Mặc định **không gửi**, chỉ ghi `.eml` vào
-`data/out/weekly/`. Muốn gửi thật, đặt biến môi trường trước khi chạy server:
+Job `app/jobs/weekly_email.py` chạy hằng tuần (và nhắc hạn 24h mỗi 10 phút / theo cron). Mặc định ghi `.eml` vào `data/out/weekly/`. Muốn gửi qua SMTP thật:
 
 ```bash
 export SMTP_HOST=smtp.gmail.com
 export SMTP_PORT=587
-export SMTP_USER=<email>          # ví dụ: zzzthanhvdatzzz@gmail.com
-export SMTP_PASS=<mật khẩu ứng dụng 16 ký tự của Gmail>
+export SMTP_USER=<email>
+export SMTP_PASS=<mật khẩu ứng dụng 16 ký tự>
 export SMTP_FROM="EnglishHub <email>"
 ```
 
-Gmail **không dùng mật khẩu đăng nhập thường** — phải bật xác thực 2 bước rồi tạo
-“Mật khẩu ứng dụng”. Nếu sai mật khẩu, job ghi lỗi vào `failed` và **không** đánh dấu đã gửi;
-chạy lại tuần đó vẫn gửi được (idempotent theo tuần).
+## 5. Phạm vi CHƯA làm (nói rõ để không hứa quá)
 
-## 5. Việc CHƯA làm — nói rõ để không hứa quá
+1. **Chấm nói tự động bằng AI (ASR):** chưa triển khai (cần dịch vụ nhận dạng giọng nói và bộ chấm phát âm chuyên biệt); ghi là hướng phát triển.
+2. **Xuất PDF trực tiếp từ server:** hiện hỗ trợ xuất Excel (`.xlsx`) và CSV (`.csv`); PDF dùng chức năng In của trình duyệt.
+3. **UAT trực tiếp với giáo viên/học sinh tại trường & đo tải trên cụm PostgreSQL thật:** mới hoàn thành UAT tự động 39/39 kịch bản và đo hiệu năng Locust trên máy cục bộ (`docs/PERF_REPORT.md`).
 
-1. **Chấm nói tự động bằng AI**: chưa làm. Cần dịch vụ ASR (Whisper API hoặc model tự huấn luyện)
-   và bộ tiêu chí phát âm; máy hiện tại không có GPU. Trong báo cáo nên ghi là **hướng phát triển**,
-   không ghi là chức năng đã có.
-2. **Huy hiệu**: bảng có trong CSDL nhưng chưa có luật trao và giao diện — chờ nhóm chốt luật.
-3. **Xuất PDF**: hiện có Excel + CSV; PDF nên in từ trình duyệt (đã có CSS in cơ bản).
-4. **Kiểm thử tải (p95 với 200 người)**: chưa đo.
-5. **UAT với người thật**: 39 kịch bản chạy tự động, chưa có người dùng thật thao tác.
-
-## 6. Cách chạy
+## 6. Lệnh vận hành nhanh
 
 ```bash
-bash scripts/dev.sh          # backend --reload + next dev (sửa code thấy ngay)
-.venv/bin/python scripts/check_backend.py    # kiểm backend đang chạy đủ route
-.venv/bin/python scripts/backup_db.py        # sao lưu CSDL
-.venv/bin/python -m pytest -q                # toàn bộ test
+python -m alembic upgrade head                 # khởi tạo/nâng cấp CSDL 19 bảng
+python -m app.seed && python -m app.content_pack && python -m app.demo_data
+python scripts/check_backend.py                # kiểm tra 138 route & 19/19 bảng
+python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+bash scripts/install_cron.sh                   # cài 3 lịch cron (tuần, nhắc hạn, backup)
 ```

@@ -4,7 +4,16 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
-type Row = { id: number; email: string; full_name: string; role: string; active: boolean };
+type Row = {
+  id: number;
+  email: string;
+  full_name: string;
+  role: string;
+  extra_roles?: string[];
+  active: boolean;
+  last_login_at?: string | null;
+};
+
 const LABEL: Record<string, string> = {
   student: "Học sinh", teacher: "Giáo viên", parent: "Phụ huynh", admin: "Quản trị",
 };
@@ -15,6 +24,8 @@ export default function AdminUsersPage() {
   const [roles, setRoles] = useState<string[]>([]);
   const [filter, setFilter] = useState({ role: "", q: "" });
   const [form, setForm] = useState({ email: "", full_name: "", role: "teacher", password: "" });
+  const [pwMap, setPwMap] = useState<Record<number, string>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
   const [page, setPage] = useState(1);
@@ -51,8 +62,54 @@ export default function AdminUsersPage() {
   }
 
   async function toggle(id: number) {
-    await api(`/api/admin/users/${id}/toggle`, { method: "POST" });
-    load();
+    setError(""); setFlash("");
+    try {
+      await api(`/api/admin/users/${id}/toggle`, { method: "POST" });
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Thao tác thất bại");
+    }
+  }
+
+  async function resetPassword(u: Row) {
+    const nextPw = (pwMap[u.id] ?? "").trim();
+    if (nextPw.length < 8) {
+      setError(`Mật khẩu mới cho ${u.email} phải có ít nhất 8 ký tự.`);
+      return;
+    }
+    setError(""); setFlash(""); setBusyId(u.id);
+    try {
+      await api(`/api/admin/users/${u.id}/reset-password`, {
+        method: "POST",
+        body: JSON.stringify({ new_password: nextPw }),
+      });
+      setPwMap((m) => ({ ...m, [u.id]: "" }));
+      setFlash(`Đã đặt lại mật khẩu cho ${u.email}.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Đặt lại mật khẩu thất bại");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function toggleExtraRole(u: Row, role: string, checked: boolean) {
+    const current = new Set(u.extra_roles ?? []);
+    if (checked) current.add(role);
+    else current.delete(role);
+    const next = Array.from(current);
+    setError(""); setFlash(""); setBusyId(u.id);
+    try {
+      await api(`/api/admin/users/${u.id}/roles`, {
+        method: "POST",
+        body: JSON.stringify({ extra_roles: next }),
+      });
+      setFlash(`Đã cập nhật vai trò phụ cho ${u.email}.`);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Cập nhật vai trò thất bại");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -95,12 +152,69 @@ export default function AdminUsersPage() {
 
       {rows && (
         <table className="table">
-          <thead><tr><th>Email</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Họ tên</th>
+              <th>Vai trò &amp; Vai trò phụ (BR1)</th>
+              <th>Đăng nhập cuối</th>
+              <th>Trạng thái</th>
+              <th>Đặt lại mật khẩu</th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td>{u.email}</td><td>{u.full_name || "—"}</td><td>{LABEL[u.role] ?? u.role}</td>
+                <td>{u.email}</td>
+                <td>{u.full_name || "—"}</td>
+                <td>
+                  <div><b>{LABEL[u.role] ?? u.role}</b></div>
+                  {(u.extra_roles?.length ?? 0) > 0 && (
+                    <div style={{ display: "flex", gap: ".25rem", flexWrap: "wrap", marginTop: ".25rem" }}>
+                      {u.extra_roles!.map((er) => (
+                        <span key={er} className="skill">{LABEL[er] ?? er}</span>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".3rem", fontSize: ".82rem" }}>
+                    {roles.filter((r) => r !== u.role).map((r) => (
+                      <label key={r} style={{ display: "inline-flex", alignItems: "center", gap: ".2rem", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={(u.extra_roles ?? []).includes(r)}
+                          disabled={busyId === u.id}
+                          onChange={(e) => toggleExtraRole(u, r, e.target.checked)}
+                        />
+                        {LABEL[r] ?? r}
+                      </label>
+                    ))}
+                  </div>
+                </td>
+                <td className="muted">
+                  {u.last_login_at ? new Date(u.last_login_at).toLocaleString("vi-VN") : "Chưa đăng nhập"}
+                </td>
                 <td>{u.active ? <span className="done">đang hoạt động</span> : <span className="wrong">đã khoá</span>}</td>
+                <td>
+                  <div style={{ display: "flex", gap: ".35rem", alignItems: "center" }}>
+                    <input
+                      type="password"
+                      minLength={8}
+                      placeholder="Mật khẩu mới (≥8)"
+                      value={pwMap[u.id] ?? ""}
+                      onChange={(e) => setPwMap((m) => ({ ...m, [u.id]: e.target.value }))}
+                      style={{ width: "135px", padding: ".35rem .5rem", borderRadius: "8px", border: "1px solid var(--line)" }}
+                    />
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={busyId === u.id}
+                      onClick={() => resetPassword(u)}
+                    >
+                      Đặt lại
+                    </button>
+                  </div>
+                </td>
                 <td>
                   <button type="button" className="link" onClick={() => toggle(u.id)}>
                     {u.active ? "Khoá" : "Mở khoá"}
@@ -116,9 +230,9 @@ export default function AdminUsersPage() {
         <div className="row-between" style={{ marginTop: ".8rem" }}>
           <span className="muted">{total} tài khoản · trang {page}/{pages}</span>
           <span style={{ display: "flex", gap: ".5rem" }}>
-            <button type="button" className="btn ghost sm" disabled={page <= 1}
+            <button type="button" className="btn" disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}>← Trước</button>
-            <button type="button" className="btn ghost sm" disabled={page >= pages}
+            <button type="button" className="btn" disabled={page >= pages}
                     onClick={() => setPage((p) => Math.min(pages, p + 1))}>Sau →</button>
           </span>
         </div>

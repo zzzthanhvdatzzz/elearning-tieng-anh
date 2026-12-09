@@ -43,6 +43,25 @@ export default function AdminImportPage() {
     }
   }
 
+  function downloadErrorsCsv() {
+    if (!result || result.errors.length === 0) return;
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["Dòng", "Lý do"].map(esc).join(","),
+      ...result.errors.map((e) => [e.row, e.reason].map(esc).join(",")),
+    ];
+    const csv = "\uFEFF" + lines.join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "bao-cao-loi-import.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <>
       <h1>Import câu hỏi từ Excel</h1>
@@ -66,14 +85,21 @@ export default function AdminImportPage() {
 
       {result && (
         <div className="card">
-          <h2>Kết quả</h2>
+          <div className="row-between">
+            <h2>Kết quả</h2>
+            {result.errors.length > 0 && (
+              <button type="button" className="btn" onClick={downloadErrorsCsv}>
+                Tải báo cáo lỗi (.csv)
+              </button>
+            )}
+          </div>
           <p><b>{result.added}</b> câu hợp lệ đã thêm ·{" "}
             <b className="wrong">{result.errors.length}</b> dòng lỗi</p>
           {result.errors.length > 0 && (
             <table className="table">
               <thead><tr><th>Dòng</th><th>Lý do</th></tr></thead>
               <tbody>
-                {result.errors.map((e) => <tr key={e.row}><td>{e.row}</td><td>{e.reason}</td></tr>)}
+                {result.errors.map((e, i) => <tr key={`${e.row}-${i}`}><td>{e.row}</td><td>{e.reason}</td></tr>)}
               </tbody>
             </table>
           )}

@@ -69,22 +69,42 @@ READING = [
      "Tác giả mô tả tích cực và mời khách tham quan."),
 ]
 
+PLACEMENT_AUDIO_URL = "/static/audio/placement-listening.mp3"
+PLACEMENT_TRANSCRIPT = (
+    "Mai: How's life in the city, Tom?\n"
+    "Tom: It's quite convenient. There are many places for entertainment, like cinemas, "
+    "theatres, and amusement parks. There are also good schools and universities.\n"
+    "Mai: Sounds great! I guess it is very convenient to get around in big cities.\n"
+    "Tom: Right. There are various means of public transport like buses, trams, and undergrounds.\n"
+    "Mai: So I don't think you would like living here in the countryside.\n"
+    "Tom: Why not? It's peaceful and spacious. I love nature, green fields and orchards. "
+    "I also like riding a bike to school like the children here do.\n"
+    "Mai: Yes, things here are simple and lovely. The people in my village are kind and hospitable.\n"
+    "Tom: Yes, I have noticed that, Mai."
+)
+
 LISTENING = [
-    ("[Audio] Nghe đoạn hội thoại ngắn rồi chọn đáp án: hai bạn nói về việc gì?",
-     ["Cuối tuần đi đâu", "Bài kiểm tra Toán", "Mua điện thoại", "Kế hoạch nghỉ hè"], "A",
-     "Audio mẫu — nội dung thật do nhóm Nội dung (An) cung cấp ở Sprint 1."),
-    ("[Audio] Người nói đề nghị gặp nhau lúc mấy giờ?",
-     ["3 giờ", "8 giờ", "10 giờ", "12 giờ"], "A", "Audio mẫu."),
-    ("[Audio] Họ sẽ di chuyển bằng phương tiện gì?",
-     ["Xe đạp", "Máy bay", "Tàu hoả", "Thuyền"], "A", "Audio mẫu."),
-    ("[Audio] Thời tiết cuối tuần được dự báo thế nào?",
-     ["Có mưa", "Nắng nóng", "Có tuyết", "Có bão"], "A", "Audio mẫu."),
-    ("[Audio] Ai sẽ mang đồ ăn?",
-     ["Lan", "Nam", "Cô giáo", "Không ai"], "A", "Audio mẫu."),
-    ("[Audio] Họ hẹn gặp ở đâu?",
-     ["Cổng trường", "Siêu thị", "Bến xe", "Thư viện"], "A", "Audio mẫu."),
-    ("[Audio] Người nói cảm thấy thế nào về kế hoạch?",
-     ["Hào hứng", "Chán", "Lo lắng", "Tức giận"], "A", "Audio mẫu."),
+    ("[Audio] Nghe đoạn hội thoại giữa Tom và Mai: hai bạn đang trò chuyện về chủ đề gì?",
+     ["Cuộc sống ở thành phố và ở nông thôn", "Kỳ thi cuối học kỳ ở trường", "Chuyến du lịch nước ngoài", "Thói quen mua sắm trực tuyến"],
+     "A", "Tom và Mai so sánh cuộc sống tiện nghi ở thành phố với cuộc sống yên bình ở nông thôn."),
+    ("[Audio] Theo Tom, những địa điểm giải trí nào có ở thành phố?",
+     ["Rạp chiếu phim, nhà hát và công viên giải trí", "Bảo tàng, thư viện và sân vận động", "Chợ đêm, bến cảng và hồ bơi", "Vườn bách thảo và sở thú"],
+     "A", "Tom nói: 'like cinemas, theatres, and amusement parks'."),
+    ("[Audio] Tom nhắc đến những phương tiện giao thông công cộng nào ở thành phố lớn?",
+     ["Xe buýt, xe điện mặt đất và tàu điện ngầm", "Xe đạp, xích lô và phà", "Tàu hoả, máy bay và xe khách", "Xe máy, taxi và thuyền"],
+     "A", "Tom nêu: 'buses, trams, and undergrounds'."),
+    ("[Audio] Thái độ của Tom đối với việc sống ở nông thôn như thế nào?",
+     ["Cậu ấy sẵn sàng và thích sống ở nông thôn", "Cậu ấy không bao giờ muốn sống ở nông thôn", "Cậu ấy thấy nông thôn quá chật chội", "Cậu ấy chưa từng đến vùng quê nào"],
+     "A", "Khi Mai nghĩ Tom không thích sống ở nông thôn, Tom đáp: 'Why not? It's peaceful and spacious.'"),
+    ("[Audio] Tom thích những cảnh vật thiên nhiên nào ở vùng nông thôn?",
+     ["Thiên nhiên, những cánh đồng xanh và vườn cây ăn quả", "Những bãi biển cát trắng và rặng san hô", "Những dãy núi tuyết và rừng thông", "Những con thác lớn và hang động"],
+     "A", "Tom nói: 'I love nature, green fields and orchards.'"),
+    ("[Audio] Nếu sống ở quê, Tom thích đi học bằng phương tiện gì?",
+     ["Đi xe đạp", "Đi xe buýt công cộng", "Đi tàu điện ngầm", "Đi bộ một mình"],
+     "A", "Tom nói: 'I also like riding a bike to school like the children here do.'"),
+    ("[Audio] Mai mô tả người dân trong làng của mình như thế nào?",
+     ["Tốt bụng và hiếu khách", "Nghiêm khắc và ít nói", "Bận rộn và vội vã", "Rụt rè và khép kín"],
+     "A", "Mai nói: 'The people in my village are kind and hospitable.'"),
 ]
 
 
@@ -119,6 +139,8 @@ def ensure_placement_content(db: OrmSession) -> None:
     lesson = Lesson(unit_id=unit.id, code=PLACEMENT_LESSON_CODE,
                     title="Placement 25 câu + bài viết", skill="mixed",
                     content=json.dumps({"note": "Ngân hàng câu hỏi dùng chung cho mọi lớp"}, ensure_ascii=False),
+                    audio_url=PLACEMENT_AUDIO_URL,
+                    transcript=PLACEMENT_TRANSCRIPT,
                     order_no=0)
     db.add(lesson)
     db.flush()

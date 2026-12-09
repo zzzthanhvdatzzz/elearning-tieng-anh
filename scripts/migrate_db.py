@@ -31,6 +31,9 @@ def add_missing_columns() -> list[str]:
     from sqlalchemy import text
 
     wanted = {
+        "users": {
+            "extra_roles": "VARCHAR(64) DEFAULT ''",
+        },
         "lessons": {
             "video_url": "VARCHAR(500)",
             "video_path": "VARCHAR(500)",

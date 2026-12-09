@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
@@ -97,6 +97,20 @@ def ensure_placement_assignment(db: OrmSession, klass: Class) -> Assignment | No
 
 
 def student_submission(db: OrmSession, assignment_id: int, student_id: int) -> Submission | None:
+    """Trả bài nộp hiện hành (không tính lượt đã bị giáo viên mở lại để thi lại)."""
+    return db.execute(
+        select(Submission)
+        .where(
+            Submission.assignment_id == assignment_id,
+            Submission.student_id == student_id,
+            Submission.status != "reopened",
+        )
+        .order_by(Submission.attempt_no.desc())
+    ).scalars().first()
+
+
+def latest_submission(db: OrmSession, assignment_id: int, student_id: int) -> Submission | None:
+    """Trả lượt nộp mới nhất bất kể trạng thái (kể cả reopened)."""
     return db.execute(
         select(Submission)
         .where(Submission.assignment_id == assignment_id, Submission.student_id == student_id)
@@ -136,13 +150,16 @@ def submit_placement(
     if not answers:
         return None, "Chưa có câu trả lời nào được gửi lên."
 
+    latest = latest_submission(db, assignment.id, student.id)
+    next_attempt = (latest.attempt_no + 1) if latest is not None else 1
+
     correct, detail = grade_mcq(answers, questions)
     mcq = auto_score(correct, len(questions))
 
     submission = Submission(
         assignment_id=assignment.id,
         student_id=student.id,
-        attempt_no=1,
+        attempt_no=next_attempt,
         status="awaiting_teacher",  # luôn có bài viết cần chấm
         auto_score=mcq,
         text_content=essay.strip(),
@@ -168,8 +185,8 @@ def grade_placement(
 ) -> tuple[User | None, str | None]:
     """Giáo viên chấm bài viết theo 4 tiêu chí rồi xác nhận mức CEFR cho học sinh."""
 
-    if submission.status == "graded":
-        return None, "Bài này đã chấm. Mở lại phải có lý do và ghi log (UC-03 luồng thay thế)."
+    if submission.status != "awaiting_teacher":
+        return None, "Bài kiểm tra đầu vào không ở trạng thái chờ chấm."
 
     required = set(RUBRIC_CRITERIA)
     if set(rubric) != required:
@@ -182,6 +199,7 @@ def grade_placement(
         # AC12.2 — điểm dưới trung bình bắt buộc có nhận xét
         return None, "Điểm bài viết dưới 5,0 nên bắt buộc nhập nhận xét."
 
+    db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
     for criterion, score in rubric.items():
         db.add(RubricScore(
             submission_id=submission.id,
@@ -206,9 +224,74 @@ def grade_placement(
     if student is not None:
         student.cefr_level = final_level
 
+    from app.services import audit, badges, notify
+
+    audit.log(db, teacher, "grade", f"submission:{submission.id}",
+              f"placement · CEFR {final_level} · cuối {total}")
+    notify.push(db, submission.student_id, "Đã có kết quả kiểm tra đầu vào",
+                f"Trình độ CEFR: {final_level} ({total}/10).")
     db.commit()
     db.refresh(submission)
+    if student is not None:
+        badges.evaluate_badges(db, student)
     return student, None
+
+
+def reopen_placement(
+    db: OrmSession,
+    submission: Submission,
+    teacher: User,
+    reason: str,
+    mode: str = "retake",
+) -> tuple[bool, str | None]:
+    """BR4: giáo viên mở lại lượt placement có ghi lý do (retake hoặc regrade)."""
+    reason = (reason or "").strip()
+    if len(reason) < 10:
+        return False, "Cần ghi lý do mở lại (ít nhất 10 ký tự) để lưu vào nhật ký."
+    if mode not in ("retake", "regrade"):
+        return False, "Chế độ mở lại không hợp lệ (retake hoặc regrade)."
+    if mode == "regrade" and submission.status != "graded":
+        return False, "Chỉ mở chấm lại được bài đã chấm."
+    if submission.status not in ("graded", "awaiting_teacher"):
+        return False, "Chỉ mở lại được bài đã nộp hoặc đã chấm."
+
+    from app.services import audit, notify
+
+    if mode == "retake":
+        submission.status = "reopened"
+        student = db.get(User, submission.student_id)
+        if student is not None:
+            student.cefr_level = None
+        audit.log(db, teacher, "reopen_placement", f"submission:{submission.id}",
+                  f"retake · lý do: {reason}")
+        notify.push(db, submission.student_id, "Lượt kiểm tra đầu vào được mở lại",
+                    f"Giáo viên mở lại lượt làm bài. Lý do: {reason}")
+    else:
+        submission.status = "awaiting_teacher"
+        submission.graded_by = None
+        submission.graded_at = None
+        audit.log(db, teacher, "reopen_placement", f"submission:{submission.id}",
+                  f"regrade · lý do: {reason}")
+        notify.push(db, submission.student_id, "Bài kiểm tra đầu vào được mở để chấm lại",
+                    f"Lý do: {reason}")
+
+    db.commit()
+    return True, None
+
+
+def teacher_placement_list(db: OrmSession, teacher: User, only_pending: bool = True) -> list[Submission]:
+    """Danh sách bài placement thuộc lớp giáo viên phụ trách."""
+    stmt = (
+        select(Submission)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .join(Class, Class.id == Assignment.class_id)
+        .where(Assignment.kind == "placement", Class.teacher_id == teacher.id)
+    )
+    if only_pending:
+        stmt = stmt.where(Submission.status == "awaiting_teacher")
+    else:
+        stmt = stmt.where(Submission.status.in_(("awaiting_teacher", "graded", "reopened")))
+    return list(db.execute(stmt.order_by(Submission.submitted_at.desc(), Submission.id.desc())).scalars())
 
 
 def pending_queue(db: OrmSession, teacher: User) -> list[Submission]:

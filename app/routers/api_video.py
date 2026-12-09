@@ -14,6 +14,7 @@ from app.models import Lesson, User
 from app.routers.api import api_user
 from app.routers.api_teacher import teacher_only
 from app.services import video as video_svc
+from app.services.security import has_role
 
 router = APIRouter(prefix="/api", tags=["video"])
 
@@ -56,7 +57,7 @@ def lesson_video(lesson_id: int, user: User = Depends(api_user),
     if not video_svc.can_view(db, user, lesson):
         raise HTTPException(status_code=403, detail="Bài học này không thuộc khối bạn học")
     progress = (video_svc.progress_of(db, user, lesson)
-                if user.role == "student" else None)
+                if has_role(user, "student") else None)
     checkpoint = None
     if progress and progress.get("needs_checkpoint"):
         q = video_svc.checkpoint_question(db, lesson)
@@ -69,14 +70,14 @@ def lesson_video(lesson_id: int, user: User = Depends(api_user),
                       "checkpoint_ratio": video_svc.CHECKPOINT_RATIO,
                       "heartbeat_seconds": video_svc.HEARTBEAT_EVERY,
                       "seek_blocked": True},
-            "can_manage": user.role == "teacher" and video_svc.can_manage(db, user, lesson)}
+            "can_manage": has_role(user, "teacher") and video_svc.can_manage(db, user, lesson)}
 
 
 @router.post("/lessons/{lesson_id}/video/checkpoint")
 def video_checkpoint(lesson_id: int, payload: dict,
                      user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
     """Trả lời câu hỏi kiểm tra giữa video (bắt buộc để được tính hoàn thành)."""
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ học sinh trả lời câu hỏi kiểm tra")
     lesson = _lesson_or_404(db, lesson_id)
     if not video_svc.can_view(db, user, lesson):
@@ -91,7 +92,7 @@ def video_checkpoint(lesson_id: int, payload: dict,
 def video_heartbeat(lesson_id: int, payload: dict,
                     user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
     """Client gửi mỗi ~10 giây. Server chỉ cộng phần xem thật, không cộng cú tua."""
-    if user.role != "student":
+    if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ học sinh có tiến độ xem video")
     lesson = _lesson_or_404(db, lesson_id)
     if not video_svc.can_view(db, user, lesson):

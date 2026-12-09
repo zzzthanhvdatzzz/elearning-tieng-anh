@@ -46,15 +46,15 @@ STUDENTS_10 = [
 ]
 
 ESSAYS = [
-    ("I live in a small neighbourhood near the sea. There is a market, a temple and a long "
-     "beach. Every morning I ride my bike around the town with my friends. I love my town "
-     "because people are friendly and the air is clean."),
-    ("My village is famous for pottery. My grandfather is an artisan and he works in a small "
-     "workshop near the river. Visitors come to buy bowls and vases. I am proud of my village "
-     "and I want to keep this tradition alive."),
-    ("Shopping online is convenient because we can compare prices and buy things at home. "
-     "However, we cannot try clothes before buying, and delivery can be slow. I think it is "
-     "good for books and electronics, but not for shoes."),
+    ("In my free time, I am keen on doing DIY projects and cycling with my friends. "
+     "On Saturdays, my sister and I often make paper flowers together to decorate our study room. "
+     "On Sunday mornings, we ride our bikes around the park to enjoy the fresh air and stay in shape."),
+    ("Last summer, I visited my uncle's village in Bac Giang during harvest time. "
+     "The scenery was picturesque with vast green paddy fields and friendly, hospitable villagers. "
+     "In the afternoon, I flew kites with local children and enjoyed the peaceful countryside life."),
+    ("I prefer spending my leisure time outdoors rather than surfing the net all day. "
+     "Playing badminton after school helps me improve my muscle strength and reduce stress. "
+     "At weekends, I also enjoy doing puzzles with my family to relax and connect with everyone."),
 ]
 
 
@@ -208,6 +208,12 @@ def main() -> None:
             assignment = ensure_writing_assignment(db, k8, writing_lesson)
             for i, (name, email) in enumerate(STUDENTS_8[:3]):
                 s = _user(db, email, name)
+                exists_w = db.execute(select(Submission).where(
+                    Submission.assignment_id == assignment.id,
+                    Submission.student_id == s.id,
+                )).scalar_one_or_none()
+                if exists_w is not None:
+                    continue
                 sub = Submission(assignment_id=assignment.id, student_id=s.id, attempt_no=1,
                                  status="awaiting_teacher", text_content=ESSAYS[i],
                                  auto_score=None)

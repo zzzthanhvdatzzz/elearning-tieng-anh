@@ -25,6 +25,29 @@ ROLE_LABELS = {
     "parent": "Phụ huynh",
     "admin": "Quản trị",
 }
+VALID_ROLES = tuple(ROLE_LABELS.keys())
+
+
+def parse_extra_roles(raw: str | None) -> list[str]:
+    """BR1: tách danh sách vai trò bổ sung lưu dạng chuỗi phân tách bởi dấu phẩy."""
+    if not raw:
+        return []
+    out: list[str] = []
+    for part in str(raw).split(","):
+        r = part.strip().lower()
+        if r in VALID_ROLES and r not in out:
+            out.append(r)
+    return out
+
+
+def has_role(user: User | None, *roles: str) -> bool:
+    """BR1: kiểm tra vai trò chính HOẶC vai trò bổ sung được cấp thêm."""
+    if user is None:
+        return False
+    if user.role in roles:
+        return True
+    extras = parse_extra_roles(getattr(user, "extra_roles", ""))
+    return any(r in extras for r in roles)
 
 
 def hash_password(raw: str) -> str:

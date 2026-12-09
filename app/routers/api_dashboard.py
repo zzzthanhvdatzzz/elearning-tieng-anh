@@ -15,6 +15,7 @@ from app.db import get_db
 from app.models import Assignment, Class, Enrollment, ParentLink, Submission, User
 from app.routers.api import api_user
 from app.services import assignments as asg_svc
+from app.services import badges as badges_svc
 from app.services import learning as learning_svc
 from app.services import video as video_svc
 from app.services import placement as placement_svc
@@ -57,6 +58,7 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "units": [{"id": u["unit"].id, "title": u["unit"].title, "percent": u["percent"],
                        "lessons": len(u["lessons"])} for u in plan],
             "videos": video_svc.student_summary(db, user),
+            "badges": badges_svc.badges_for_student(db, user.id),
         })
 
     elif user.role == "teacher":

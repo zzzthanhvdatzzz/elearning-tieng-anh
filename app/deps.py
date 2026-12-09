@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.db import get_db
 from app.models import User
-from app.services.security import COOKIE_NAME, get_session_user
+from app.services.security import COOKIE_NAME, get_session_user, has_role
 
 
 def optional_user(request: Request, db: OrmSession = Depends(get_db)) -> User | None:
@@ -26,7 +26,7 @@ def current_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
 
 def role_required(*roles: str):
     def _dep(user: User = Depends(current_user)) -> User:
-        if user.role not in roles:
+        if not has_role(user, *roles):
             raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập chức năng này")
         return user
 
@@ -41,7 +41,7 @@ def require_owner_or_teacher(staff: bool = False):
     """
 
     def _check(user: User, student_id: int) -> None:
-        if user.role in ("teacher", "admin"):
+        if has_role(user, "teacher", "admin"):
             if staff:
                 return
             raise HTTPException(status_code=403, detail="Cần quan hệ lớp học để xem dữ liệu này")

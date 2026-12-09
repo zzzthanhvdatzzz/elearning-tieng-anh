@@ -68,7 +68,8 @@ def set_active(db: OrmSession, user_id: int, active: bool,
     return user, None
 
 
-def reset_password(db: OrmSession, user_id: int, new_password: str) -> tuple[User | None, str | None]:
+def reset_password(db: OrmSession, user_id: int, new_password: str,
+                   actor: "User | None" = None) -> tuple[User | None, str | None]:
     user = db.get(User, user_id)
     if user is None:
         return None, "Không tìm thấy tài khoản."
@@ -77,6 +78,35 @@ def reset_password(db: OrmSession, user_id: int, new_password: str) -> tuple[Use
     user.password_hash = hash_password(new_password)
     db.commit()
     revoke_all_sessions(db, user_id)   # đổi mật khẩu → phiên cũ hết hiệu lực
+    from app.services import audit
+
+    audit.log(db, actor, "reset_password", f"user:{user_id}", f"{user.email}")
+    db.commit()
+    return user, None
+
+
+def set_extra_roles(db: OrmSession, user_id: int, extra_roles: list[str],
+                    actor: "User | None" = None) -> tuple[User | None, str | None]:
+    """BR1: cấp/thu hồi vai trò bổ sung cho tài khoản (giữ nguyên vai trò chính)."""
+    user = db.get(User, user_id)
+    if user is None:
+        return None, "Không tìm thấy tài khoản."
+    cleaned: list[str] = []
+    for item in extra_roles:
+        r = str(item or "").strip().lower()
+        if r not in ROLES:
+            return None, f"Vai trò '{r}' không hợp lệ."
+        if r == user.role:
+            return None, "Vai trò bổ sung phải khác vai trò chính."
+        if r not in cleaned:
+            cleaned.append(r)
+    user.extra_roles = ",".join(cleaned)
+    from app.services import audit
+
+    audit.log(db, actor, "role_update", f"user:{user_id}",
+              f"{user.email} · extra_roles={user.extra_roles or 'none'}")
+    db.commit()
+    db.refresh(user)
     return user, None
 
 

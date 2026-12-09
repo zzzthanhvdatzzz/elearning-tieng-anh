@@ -10,6 +10,7 @@ from app.deps import role_required
 from app.models import Class, Enrollment, User
 from app.services import classes as cls_svc
 from app.services import report as svc
+from app.services.security import has_role
 from app.templating import templates
 
 router = APIRouter(prefix="/reports", tags=["report"])
@@ -19,9 +20,9 @@ def _can_view(db: OrmSession, viewer: User, student_id: int) -> bool:
     """Quyền S của ma trận 3.12: chính chủ, giáo viên lớp đó, hoặc quản trị (chỉ đọc)."""
     if viewer.id == student_id:
         return True
-    if viewer.role == "admin":
+    if has_role(viewer, "admin"):
         return True
-    if viewer.role == "teacher":
+    if has_role(viewer, "teacher"):
         row = db.query(Enrollment).join(Class, Class.id == Enrollment.class_id).filter(
             Enrollment.student_id == student_id, Class.teacher_id == viewer.id,
             Enrollment.status == "active",
