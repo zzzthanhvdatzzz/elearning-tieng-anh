@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +21,7 @@ type Result = {
 const LETTERS = ["A", "B", "C", "D"];
 
 export default function PracticeView({ lessonId }: { lessonId: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -51,37 +54,37 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
     }
   }
 
-  if (error && !exam) return <div className="alert alert-error">{error}</div>;
-  if (!exam) return <p className="muted">Đang tải đề…</p>;
+  if (error && !exam) return <div className="alert alert-error">{t(error)}</div>;
+  if (!exam) return <p className="muted">{t("Đang tải đề…")}</p>;
 
   if (result) {
     return (
       <>
-        <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
-        <h1>Kết quả luyện tập</h1>
+        <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+        <h1>{t("Kết quả luyện tập")}</h1>
         <div className="card score-card">
           <p className="score">{result.score}<span>/10</span></p>
           <p className="muted">
-            Đúng {result.correct}/{result.total} câu · còn {result.attempts_left} lượt
+            {t("Đúng {1}/{2} câu · còn {3} lượt", result.correct, result.total, result.attempts_left)}
           </p>
         </div>
         <div className="card">
-          <h2>Xem lại từng câu</h2>
+          <h2>{t("Xem lại từng câu")}</h2>
           {result.review.map((r, i) => (
             <div key={r.question_id} className={`q review ${r.is_correct ? "ok" : "bad"}`}>
               <p><b>{i + 1}.</b> {r.prompt}</p>
-              <p className="muted">
-                Bạn chọn: <b>{r.chosen || "—"}</b> · Đáp án đúng: <b className="done">{r.correct_key}</b>
-                {r.is_correct ? <span className="done"> ✓ đúng</span> : <span className="wrong"> ✗ sai</span>}
+              <p className="muted">{t("Bạn chọn:") + " "}<b>{r.chosen || "—"}</b>{" " + t("· Đáp án đúng:") + " "}<b className="done">{r.correct_key}</b>
+                {r.is_correct ? <span className="done">{" " + t("✓ đúng")}</span>
+                  : <span className="wrong">{" " + t("✗ sai")}</span>}
               </p>
-              {r.explanation && <p className="explain">Giải thích: {r.explanation}</p>}
+              {r.explanation && <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>}
             </div>
           ))}
         </div>
         {result.attempts_left > 0 && (
           <p>
             <button type="button" className="btn" onClick={() => { setResult(null); setAnswers({}); }}>
-              Làm lại (còn {result.attempts_left} lượt)
+              {t("Làm lại (còn {1} lượt)", result.attempts_left)}
             </button>
           </p>
         )}
@@ -93,12 +96,12 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
 
   return (
     <>
-      <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
-      <h1>Luyện tập: {exam.lesson.title}</h1>
+      <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+      <h1>{t("Luyện tập:") + " "}{exam.lesson.title}</h1>
       <p className="muted">
-        {exam.questions.length} câu · đã chọn {answered}/{exam.questions.length} · còn {exam.attempts_left} lượt
+        {t("{1} câu · đã chọn {2}/{1} · còn {3} lượt", exam.questions.length, answered, exam.attempts_left)}
       </p>
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       {exam.questions.map((q, i) => (
         <fieldset className="q card" key={q.id}>
@@ -120,9 +123,9 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
 
       <button type="button" className="btn" onClick={submit}
               disabled={busy || answered < exam.questions.length}>
-        {busy ? "Đang chấm…" : answered < exam.questions.length
-          ? `Còn ${exam.questions.length - answered} câu chưa chọn`
-          : "Nộp bài"}
+        {busy ? t("Đang chấm…") : answered < exam.questions.length
+          ? t("Còn {1} câu chưa chọn", exam.questions.length - answered)
+          : t("Nộp bài")}
       </button>
     </>
   );

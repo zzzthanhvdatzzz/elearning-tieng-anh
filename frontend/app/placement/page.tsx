@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,6 +74,7 @@ function normalizeResult(res: PlacementResult | null | undefined) {
 }
 
 export default function PlacementPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [data, setData] = useState<PlacementState | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -118,28 +121,28 @@ export default function PlacementPage() {
     }
   }
 
-  if (error && !data) return <div className="alert alert-error">{error}</div>;
-  if (!data) return <p className="muted">Đang tải bài kiểm tra đầu vào…</p>;
+  if (error && !data) return <div className="alert alert-error">{t(error)}</div>;
+  if (!data) return <p className="muted">{t("Đang tải bài kiểm tra đầu vào…")}</p>;
 
   const norm = data.submitted ? normalizeResult(data.result) : null;
   if (data.submitted && norm) {
     const s = norm.submission;
     return (
       <>
-        <p className="muted"><Link href="/dashboard">← Về tổng quan</Link></p>
-        <h1>Kết quả kiểm tra đầu vào</h1>
+        <p className="muted"><Link href="/dashboard">{t("← Về tổng quan")}</Link></p>
+        <h1>{t("Kết quả kiểm tra đầu vào")}</h1>
         <div className="card">
-          {s.attempt_no && <p className="muted">Lượt làm bài: #{s.attempt_no}</p>}
+          {s.attempt_no && <p className="muted">{t("Lượt làm bài: #")}{s.attempt_no}</p>}
           <p>
-            <strong>Điểm trắc nghiệm:</strong> {s.auto_score ?? "—"} / 10{" "}
-            <span className="muted">({norm.total_questions} câu)</span>
+            <strong>{t("Điểm trắc nghiệm:")}</strong> {s.auto_score ?? "—"} / 10{" "}
+            <span className="muted">({norm.total_questions}{" " + t("câu)")}</span>
           </p>
 
           {Object.keys(norm.parts).length > 0 && (
             <ul className="parts">
               {Object.entries(norm.parts).map(([skill, score]) => (
                 <li key={skill}>
-                  {SKILL_LABEL[skill] ?? skill}: <strong>{score}</strong> / 10
+                  {t(SKILL_LABEL[skill] ?? skill)}: <strong>{score}</strong> / 10
                 </li>
               ))}
             </ul>
@@ -147,36 +150,34 @@ export default function PlacementPage() {
 
           {s.status === "graded" ? (
             <>
-              <p><strong>Điểm bài viết:</strong> {s.teacher_score ?? "—"} / 10</p>
-              <p><strong>Điểm tổng hợp:</strong> {s.final_score ?? "—"} / 10</p>
+              <p><strong>{t("Điểm bài viết:")}</strong> {s.teacher_score ?? "—"} / 10</p>
+              <p><strong>{t("Điểm tổng hợp:")}</strong> {s.final_score ?? "—"} / 10</p>
               <p>
-                <strong>Trình độ CEFR đã xác nhận:</strong>{" "}
+                <strong>{t("Trình độ CEFR đã xác nhận:")}</strong>{" "}
                 <span className="badge">{s.cefr_proposed ?? "—"}</span>
               </p>
               {Object.keys(norm.rubric).length > 0 && (
                 <table className="table" style={{ marginTop: "1rem" }}>
-                  <thead><tr><th>Tiêu chí viết</th><th>Điểm (0–2,5)</th></tr></thead>
+                  <thead><tr><th>{t("Tiêu chí viết")}</th><th>{t("Điểm (0–2,5)")}</th></tr></thead>
                   <tbody>
                     {Object.entries(norm.rubric).map(([k, v]) => (
-                      <tr key={k}><td>{norm.labels[k] ?? k}</td><td>{v}</td></tr>
+                      <tr key={k}><td>{t(norm.labels[k] ?? k)}</td><td>{v}</td></tr>
                     ))}
                   </tbody>
                 </table>
               )}
-              {norm.feedback && <p className="explain">Nhận xét của giáo viên: {norm.feedback}</p>}
+              {norm.feedback && <p className="explain">{t("Nhận xét của giáo viên:") + " "}{norm.feedback}</p>}
             </>
           ) : (
             <>
-              <p><strong>Bài viết:</strong> đang chờ giáo viên chấm.</p>
-              <p className="muted">
-                Chưa có điểm bài viết thì hệ thống chưa xếp trình độ cuối cùng. Bạn sẽ nhận thông báo khi giáo viên chấm xong.
-              </p>
+              <p><strong>{t("Bài viết:")}</strong>{" " + t("đang chờ giáo viên chấm.")}</p>
+              <p className="muted">{t("Chưa có điểm bài viết thì hệ thống chưa xếp trình độ cuối cùng. Bạn sẽ nhận thông báo khi giáo viên chấm xong.")}</p>
             </>
           )}
         </div>
         <p style={{ display: "flex", gap: ".75rem", flexWrap: "wrap" }}>
-          <Link className="btn" href="/units">Vào lộ trình học →</Link>
-          <Link className="btn" href="/dashboard">Về tổng quan</Link>
+          <Link className="btn" href="/units">{t("Vào lộ trình học →")}</Link>
+          <Link className="btn" href="/dashboard">{t("Về tổng quan")}</Link>
         </p>
       </>
     );
@@ -184,31 +185,27 @@ export default function PlacementPage() {
 
   return (
     <>
-      <h1>Kiểm tra đầu vào</h1>
+      <h1>{t("Kiểm tra đầu vào")}</h1>
       <p className="muted">
-        {data.klass ? `Lớp ${data.klass.name} (Khối ${data.klass.grade}) · ` : ""}
-        {totalQuestions} câu trắc nghiệm + 1 bài viết khoảng 80 từ.
-        Đã chọn {answered}/{totalQuestions} câu.
-      </p>
+        {data.klass ? t("Lớp {1} (Khối {2}) · ", data.klass.name, data.klass.grade) : ""}
+        {totalQuestions}{" " + t("câu trắc nghiệm + 1 bài viết khoảng 80 từ. Đã chọn") + " "}{answered}/{totalQuestions}{" " + t("câu.")}</p>
 
       {data.reopened_reason && (
         <div className="card" style={{ borderLeft: "4px solid var(--amber)" }}>
-          <strong>Lượt kiểm tra đầu vào đã được giáo viên mở lại</strong>
-          <p className="muted">Lý do: {data.reopened_reason}</p>
+          <strong>{t("Lượt kiểm tra đầu vào đã được giáo viên mở lại")}</strong>
+          <p className="muted">{t("Lý do:") + " "}{data.reopened_reason}</p>
         </div>
       )}
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <form onSubmit={submit} className="exam">
         {(data.groups ?? []).map((g) => (
           <section className="card" key={g.key}>
-            <h2>{g.label}</h2>
+            <h2>{t(g.label)}</h2>
             {g.key === "listening" && data.audio_url && (
               <div style={{ margin: ".5rem 0 1rem" }}>
-                <audio controls preload="none" src={mediaUrl(data.audio_url)} style={{ width: "100%" }}>
-                  Trình duyệt không hỗ trợ phát audio.
-                </audio>
+                <audio controls preload="none" src={mediaUrl(data.audio_url)} style={{ width: "100%" }}>{t("Trình duyệt không hỗ trợ phát audio.")}</audio>
               </div>
             )}
             {g.questions.map((q, qi) => (
@@ -232,7 +229,7 @@ export default function PlacementPage() {
         ))}
 
         <section className="card form">
-          <h2>Phần 4 — Bài viết (khoảng 80 từ)</h2>
+          <h2>{t("Phần 4 — Bài viết (khoảng 80 từ)")}</h2>
           <p>Viết về nơi bạn đang sống hoặc sở thích hằng ngày: có gì đáng tự hào và có gì muốn cải thiện?</p>
           <textarea
             rows={8}
@@ -240,20 +237,19 @@ export default function PlacementPage() {
             onChange={(e) => setEssay(e.target.value)}
             placeholder="Write your paragraph here..."
           />
-          <p className="muted">
-            Số từ: <b>{words}</b> / 80
+          <p className="muted">{t("Số từ:") + " "}<b>{words}</b> / 80
             {words < 40 && (
-              <span className="wrong"> · dưới 40 từ (nên viết thêm để giáo viên đánh giá chính xác)</span>
+              <span className="wrong">{" " + t("· dưới 40 từ (nên viết thêm để giáo viên đánh giá chính xác)")}</span>
             )}
           </p>
         </section>
 
         <button type="submit" className="btn" disabled={busy || answered < totalQuestions}>
           {busy
-            ? "Đang nộp…"
+            ? t("Đang nộp…")
             : answered < totalQuestions
-              ? `Còn ${totalQuestions - answered} câu trắc nghiệm chưa chọn`
-              : "Nộp bài kiểm tra đầu vào"}
+              ? t("Còn {1} câu trắc nghiệm chưa chọn", totalQuestions - answered)
+              : t("Nộp bài kiểm tra đầu vào")}
         </button>
       </form>
     </>

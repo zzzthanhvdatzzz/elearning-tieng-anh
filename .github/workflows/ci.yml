@@ -50,3 +50,27 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install and build frontend
         run: npm ci && npm run build
+      - name: Check language messages
+        run: npm run test:messages
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser and API test dependencies
+        run: |
+          npx playwright install --with-deps chromium
+          python -m pip install -r ../requirements.txt
+      - name: Run language system tests
+        working-directory: .
+        env:
+          DISABLE_JOBS: "1"
+        run: |
+          export DATABASE_URL="sqlite:///${RUNNER_TEMP}/language-tests.db"
+          python -m app.demo_data
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 &
+          api_pid=$!
+          npm --prefix frontend run start -- --hostname 127.0.0.1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8010/health
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3000/login --output /dev/null
+          npm --prefix frontend run test:language

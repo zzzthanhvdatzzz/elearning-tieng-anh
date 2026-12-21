@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+import { localizeNotification } from "@/lib/messages";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,6 +11,7 @@ import { api } from "@/lib/api";
 type Item = { id: number; title: string; body: string; is_read: boolean; at: string };
 
 export default function Bell({ unread }: { unread: number }) {
+  const { language, t, timestamp } = useLanguage();
   const pathname = usePathname();
   const [count, setCount] = useState(unread);
   const [open, setOpen] = useState(false);
@@ -67,29 +71,32 @@ export default function Bell({ unread }: { unread: number }) {
 
   return (
     <span style={{ position: "relative" }}>
-      <button className="bell" onClick={toggle} aria-label={`Thông báo (${count} chưa đọc)`} aria-expanded={open}>
+      <button className="bell" onClick={toggle} aria-label={t("Thông báo ({1} chưa đọc)", count)} aria-expanded={open}>
         🔔{count > 0 && <span className="bell-dot">{count > 9 ? "9+" : count}</span>}
       </button>
       {open && (
-        <div className="bell-panel" role="dialog" aria-label="Danh sách thông báo">
+        <div className="bell-panel" role="dialog" aria-label={t("Danh sách thông báo")}>
           <div className="bell-head">
-            <b>Thông báo</b>
-            {count > 0 && <button className="linkish" onClick={markAll}>Đánh dấu đã đọc</button>}
+            <b>{t("Thông báo")}</b>
+            {count > 0 && <button className="linkish" onClick={markAll}>{t("Đánh dấu đã đọc")}</button>}
           </div>
           {items.length === 0 ? (
-            <p className="muted" style={{ padding: ".6rem .8rem" }}>Chưa có thông báo nào.</p>
+            <p className="muted" style={{ padding: ".6rem .8rem" }}>{t("Chưa có thông báo nào.")}</p>
           ) : (
             <ul className="bell-list">
-              {items.map((n) => (
-                <li key={n.id} className={n.is_read ? "" : "unread"}>
-                  <b>{n.title}</b>
-                  {n.body && <span>{n.body}</span>}
-                  <em>{n.at}</em>
-                </li>
-              ))}
+              {items.map((item) => {
+                const { title, body } = localizeNotification(language, item.title, item.body);
+                return (
+                  <li key={item.id} className={item.is_read ? "" : "unread"}>
+                    <b>{title}</b>
+                    {body && <span>{body}</span>}
+                    <em>{timestamp(item.at)}</em>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <Link className="bell-foot" href="/notifications">Xem tất cả</Link>
+          <Link className="bell-foot" href="/notifications">{t("Xem tất cả")}</Link>
         </div>
       )}
     </span>

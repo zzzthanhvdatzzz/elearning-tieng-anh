@@ -1,11 +1,15 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+import { skillLabels } from "@/lib/messages";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, Me, UnitsResponse } from "@/lib/api";
 
 export default function UnitsPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [data, setData] = useState<UnitsResponse | null>(null);
   const [error, setError] = useState("");
@@ -19,36 +23,36 @@ export default function UnitsPage() {
       });
   }, [router]);
 
-  if (error) return <div className="alert alert-error">{error}</div>;
-  if (!data) return <p className="muted">Đang tải lộ trình…</p>;
+  if (error) return <div className="alert alert-error">{t(error)}</div>;
+  if (!data) return <p className="muted">{t("Đang tải lộ trình…")}</p>;
 
   return (
     <>
-      <h1>Lộ trình học</h1>
+      <h1>{t("Lộ trình học")}</h1>
       <div className="card stats">
-        <span><b>{data.summary.lessons_done}</b> bài hoàn thành</span>
-        <span><b>{data.summary.lessons_started}</b> bài đã học</span>
-        <span><b>{Math.round(data.summary.total_seconds / 60)}</b> phút học</span>
+        <span><b>{data.summary.lessons_done}</b>{" " + t("bài hoàn thành")}</span>
+        <span><b>{data.summary.lessons_started}</b>{" " + t("bài đã học")}</span>
+        <span><b>{Math.round(data.summary.total_seconds / 60)}</b>{" " + t("phút học")}</span>
       </div>
 
       {data.next && (
         <div className="card nextup">
-          <p className="muted">Bài tiếp theo</p>
+          <p className="muted">{t("Bài tiếp theo")}</p>
           <p><strong>{data.next.title}</strong></p>
-          <p><Link className="btn" href={`/lesson/${data.next.id}`}>Học tiếp →</Link></p>
+          <p><Link className="btn" href={`/lesson/${data.next.id}`}>{t("Học tiếp →")}</Link></p>
         </div>
       )}
 
       {data.units.map((unit) => (
         <section className="card" key={unit.id}>
           <h2>{unit.title}</h2>
-          <p className="muted">Unit {unit.code} · {unit.lessons.length} bài · hoàn thành {unit.percent}%</p>
+          <p className="muted">Unit {unit.code} · {unit.lessons.length}{" " + t("bài · hoàn thành") + " "}{unit.percent}%</p>
           <ol className="lesson-list">
             {unit.lessons.map((l) => (
               <li key={l.id}>
                 <Link href={`/lesson/${l.id}`}>{l.title}</Link>
-                <span className="skill">{l.skill}</span>
-                {l.percent >= 100 ? <span className="done">✓ đã học</span>
+                <span className="skill">{t(skillLabels[l.skill] ?? l.skill)}</span>
+                {l.percent >= 100 ? <span className="done">{t("✓ đã học")}</span>
                   : l.percent > 0 ? <span className="muted"> {l.percent}%</span> : null}
               </li>
             ))}
@@ -57,7 +61,7 @@ export default function UnitsPage() {
       ))}
 
       {data.units.length === 0 && (
-        <div className="alert alert-error">Bạn chưa được ghi danh vào lớp nào, nên chưa có lộ trình.</div>
+        <div className="alert alert-error">{t("Bạn chưa được ghi danh vào lớp nào, nên chưa có lộ trình.")}</div>
       )}
     </>
   );

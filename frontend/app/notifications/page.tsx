@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+import { localizeNotification } from "@/lib/messages";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -7,6 +10,7 @@ import { api, ApiError } from "@/lib/api";
 type Item = { id: number; title: string; body: string; is_read: boolean; at: string };
 
 export default function Notifications() {
+  const { language, t, timestamp } = useLanguage();
   const router = useRouter();
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -27,29 +31,32 @@ export default function Notifications() {
     load();
   }
 
-  if (error) return <div className="alert alert-error">{error}</div>;
-  if (!items) return <p className="muted">Đang tải…</p>;
+  if (error) return <div className="alert alert-error">{t(error)}</div>;
+  if (!items) return <p className="muted">{t("Đang tải…")}</p>;
 
   return (
     <>
       <div className="row-between">
-        <h1>Thông báo</h1>
+        <h1>{t("Thông báo")}</h1>
         {items.some((n) => !n.is_read) && (
-          <button className="btn ghost" onClick={markAll}>Đánh dấu tất cả đã đọc</button>
+          <button className="btn ghost" onClick={markAll}>{t("Đánh dấu tất cả đã đọc")}</button>
         )}
       </div>
       {items.length === 0 ? (
-        <div className="card"><p className="muted">Chưa có thông báo nào. Khi giáo viên giao bài hoặc trả điểm, thông báo sẽ xuất hiện ở đây.</p></div>
+        <div className="card"><p className="muted">{t("Chưa có thông báo nào. Khi giáo viên giao bài hoặc trả điểm, thông báo sẽ xuất hiện ở đây.")}</p></div>
       ) : (
         <div className="card">
           <ul className="notice-list">
-            {items.map((n) => (
-              <li key={n.id} className={n.is_read ? "read" : "unread"}>
-                <div><b>{n.title}</b>{!n.is_read && <span className="pill">mới</span>}</div>
-                {n.body && <p>{n.body}</p>}
-                <em>{n.at}</em>
-              </li>
-            ))}
+            {items.map((item) => {
+              const { title, body } = localizeNotification(language, item.title, item.body);
+              return (
+                <li key={item.id} className={item.is_read ? "read" : "unread"}>
+                  <div><b>{title}</b>{!item.is_read && <span className="pill">{t("mới")}</span>}</div>
+                  {body && <p>{body}</p>}
+                  <em>{timestamp(item.at)}</em>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

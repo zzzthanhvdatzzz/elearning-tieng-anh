@@ -68,6 +68,18 @@ p { margin: .5rem 0; }
 .brand span { color: var(--blue); }
 .brand:hover { text-decoration: none; }
 .topbar nav { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+.topbar .language-select {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  padding: .35rem .5rem;
+  font: inherit;
+  font-size: .9rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
 .topbar nav a {
   padding: .42rem .7rem; border-radius: 999px; font-size: .95rem; color: var(--ink-2);
 }
@@ -259,7 +271,8 @@ a.btn { color: #fff; }
 @media (max-width: 640px) {
   body { font-size: 16px; }
   .container { padding: 1.25rem .9rem 2.5rem; }
-  .topbar { padding: .6rem .8rem; gap: .5rem; }
+  .topbar { padding: .6rem .8rem; gap: .5rem; flex-wrap: wrap; }
+  .topbar nav { order: 1; flex-basis: 100%; }
   .topbar nav a { padding: .35rem .55rem; font-size: .9rem; }
   h1 { font-size: 1.5rem; }
   .hero { padding: 1.2rem 1rem; border-radius: 14px; }
