@@ -74,3 +74,20 @@ jobs:
           curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8010/health
           curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3000/login --output /dev/null
           npm --prefix frontend run test:language
+      - name: Verify frontend runtime image contents
+        run: |
+          docker build --tag englishhub-frontend:ci .
+          docker run --rm --entrypoint sh englishhub-frontend:ci -ec '
+            test -f /app/server.js
+            test -d /app/.next/static
+            test -d /app/public
+            unexpected=$(find /app \( \
+              -type d \( -name tests -o -name playwright -o -name playwright-core -o -name @playwright \
+                -o -name test-results -o -name playwright-report -o -name blob-report -o -name coverage \) \
+              -o -type f \( -name "*.test.*" -o -name "*.spec.*" \) \
+            \) -print)
+            if [ -n "$unexpected" ]; then
+              printf "Unexpected test files in the runtime image:\n%s\n" "$unexpected"
+              exit 1
+            fi
+          '

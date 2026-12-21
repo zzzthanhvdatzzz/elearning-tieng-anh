@@ -1,0 +1,8 @@
+node_modules/
+.next/
+tests/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+playwright/.cache/
