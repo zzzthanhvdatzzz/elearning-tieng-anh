@@ -5,6 +5,7 @@ dict/đối tượng, không cần dựng server (mục 3.1).
 """
 from __future__ import annotations
 
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -16,6 +17,7 @@ from app.models import Session as LoginSession
 from app.models import User
 
 COOKIE_NAME = "sid"
+SECURE_COOKIES = os.getenv("SECURE_COOKIES") == "1"
 SESSION_HOURS = 8  # F1: phiên hết hạn sau 8 giờ
 BCRYPT_COST = 12  # NFR3: cost >= 12
 

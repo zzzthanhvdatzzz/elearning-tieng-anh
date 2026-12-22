@@ -65,9 +65,10 @@ app.include_router(api_admin_content.router)
 # Frontend Next.js chạy cổng 3000 → cần CORS kèm credentials (cookie phiên).
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[frontend_origin] if frontend_origin else ["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-Requested-With", "X-CSRF-Token"],

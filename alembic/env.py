@@ -1,7 +1,6 @@
 """Alembic environment — đọc DATABASE_URL và Base.metadata từ app/."""
 from __future__ import annotations
 
-import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -15,8 +14,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_url = os.getenv("DATABASE_URL") or DATABASE_URL
-config.set_main_option("sqlalchemy.url", target_url.replace("%", "%%"))
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

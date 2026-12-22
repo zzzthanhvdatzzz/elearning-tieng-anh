@@ -16,4 +16,4 @@ VOLUME ["/app/data"]
 EXPOSE 8000
 # 1 worker: SQLite + thread báo cáo tuần chạy trong cùng tiến trình (mục 3.1).
 # Nhiều worker sẽ sinh trùng thư tuần nếu chưa tách job ra dịch vụ riêng.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --workers \"${UVICORN_WORKERS:-1}\""]

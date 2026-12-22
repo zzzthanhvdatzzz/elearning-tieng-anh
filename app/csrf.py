@@ -14,6 +14,8 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+from app.services.security import SECURE_COOKIES
+
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 COOKIE = "csrf"
 
@@ -55,5 +57,6 @@ class CsrfCookieMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
         if COOKIE not in request.cookies:
-            response.set_cookie(COOKIE, secrets.token_urlsafe(24), samesite="lax", max_age=60 * 60 * 12)
+            response.set_cookie(COOKIE, secrets.token_urlsafe(24), samesite="lax",
+                                secure=SECURE_COOKIES, max_age=60 * 60 * 12)
         return response

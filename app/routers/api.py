@@ -21,6 +21,7 @@ from app.services import placement as placement_svc
 from app.services import practice as practice_svc
 from app.services.security import (
     COOKIE_NAME,
+    SECURE_COOKIES,
     SESSION_HOURS,
     create_session,
     get_session_user,
@@ -53,7 +54,7 @@ def _user_json(user: User) -> dict:
 
 
 def _set_session_cookie(response: JSONResponse, token: str) -> None:
-    response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
+    response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
                         max_age=SESSION_HOURS * 3600, path="/")
 
 
@@ -122,7 +123,7 @@ def api_register_parent(payload: dict = Body(...), db: OrmSession = Depends(get_
 def api_logout(request: Request, db: OrmSession = Depends(get_db)):
     revoke_session(db, request.cookies.get(COOKIE_NAME))
     resp = JSONResponse({"ok": True})
-    resp.delete_cookie(COOKIE_NAME, path="/")
+    resp.delete_cookie(COOKIE_NAME, path="/", secure=SECURE_COOKIES, httponly=True, samesite="lax")
     return resp
 
 
