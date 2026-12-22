@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:messages": "node tests/messages.test.mjs",
+    "test:language": "node tests/language.test.cjs"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -16,6 +18,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "playwright": "1.62.1",
     "typescript": "^5"
   }
 }

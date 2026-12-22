@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -48,6 +50,7 @@ function nameOf(v: string | { name?: string; email?: string } | undefined): stri
 }
 
 function PlacementGradeInner() {
+  const { t } = useLanguage();
   const params = useParams<{ id: string }>();
   const submissionId = params?.id ?? "";
   const router = useRouter();
@@ -145,8 +148,8 @@ function PlacementGradeInner() {
     }
   }
 
-  if (error && !d) return <div className="alert alert-error">{error}</div>;
-  if (!d) return <p className="muted">Đang tải…</p>;
+  if (error && !d) return <div className="alert alert-error">{t(error)}</div>;
+  if (!d) return <p className="muted">{t("Đang tải…")}</p>;
 
   const essayWords = d.essay?.trim() ? d.essay.trim().split(/\s+/).length : 0;
   const studentLabel = nameOf(d.student) || `Bài nộp #${d.id}`;
@@ -154,48 +157,48 @@ function PlacementGradeInner() {
 
   return (
     <>
-      <p className="muted"><Link href="/teacher/placement">← Hàng đợi đầu vào</Link></p>
-      <h1>Chấm bài đầu vào — {studentLabel}</h1>
+      <p className="muted"><Link href="/teacher/placement">{t("← Hàng đợi đầu vào")}</Link></p>
+      <h1>{t("Chấm bài đầu vào —") + " "}{studentLabel}</h1>
       <p className="muted">
-        {klassLabel ? `${klassLabel} · ` : ""}Lượt #{d.attempt_no} · Trạng thái:{" "}
-        <b>{d.status}</b>
-        {d.student_cefr ? ` · CEFR hiện tại: ${d.student_cefr}` : ""}
+        {klassLabel ? `${klassLabel} · ` : ""}{t("Lượt #")}{d.attempt_no}{" " + t("· Trạng thái:")}{" "}
+        <b>{t(d.status)}</b>
+        {d.student_cefr ? t(" · CEFR hiện tại: {1}", d.student_cefr) : ""}
       </p>
 
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
+      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card">
-        <h2>Điểm trắc nghiệm: {d.auto_score ?? "—"} / 10</h2>
+        <h2>{t("Điểm trắc nghiệm:") + " "}{d.auto_score ?? "—"} / 10</h2>
         {Object.keys(d.parts ?? {}).length > 0 && (
           <ul className="parts">
             {Object.entries(d.parts).map(([k, v]) => (
-              <li key={k}>{SKILL_LABEL[k] ?? k}: <b>{v}</b> / 10</li>
+              <li key={k}>{t(SKILL_LABEL[k] ?? k)}: <b>{v}</b> / 10</li>
             ))}
           </ul>
         )}
-        <h2>Bài viết của học sinh ({essayWords} từ)</h2>
-        {essayWords < 40 && <p className="wrong">Cảnh báo: bài viết dưới 40 từ.</p>}
+        <h2>{t("Bài viết của học sinh (")}{essayWords}{" " + t("từ)")}</h2>
+        {essayWords < 40 && <p className="wrong">{t("Cảnh báo: bài viết dưới 40 từ.")}</p>}
         {d.essay ? (
           <blockquote className="essay-view">{d.essay}</blockquote>
         ) : (
-          <p className="muted">Học sinh chưa viết bài.</p>
+          <p className="muted">{t("Học sinh chưa viết bài.")}</p>
         )}
       </div>
 
       {d.questions && d.questions.length > 0 && (
         <div className="card">
           <details>
-            <summary><b>Chi tiết {d.questions.length} câu trắc nghiệm</b></summary>
+            <summary><b>{t("Chi tiết") + " "}{d.questions.length}{" " + t("câu trắc nghiệm")}</b></summary>
             <table className="table" style={{ marginTop: ".75rem" }}>
-              <thead><tr><th>#</th><th>Kỹ năng</th><th>Câu hỏi</th><th>Chọn</th><th>Kết quả</th></tr></thead>
+              <thead><tr><th>#</th><th>{t("Kỹ năng")}</th><th>{t("Câu hỏi")}</th><th>{t("Chọn")}</th><th>{t("Kết quả")}</th></tr></thead>
               <tbody>
                 {d.questions.map((q, idx) => {
                   const picked = q.chosen ?? q.choice ?? "—";
                   return (
                     <tr key={q.id}>
                       <td>{idx + 1}</td>
-                      <td>{SKILL_LABEL[q.skill] ?? q.skill}</td>
+                      <td>{t(SKILL_LABEL[q.skill] ?? q.skill)}</td>
                       <td>{q.prompt}</td>
                       <td><b>{picked}</b></td>
                       <td>{q.is_correct ? <span className="done">✓</span> : <span className="wrong">✗</span>}</td>
@@ -210,10 +213,10 @@ function PlacementGradeInner() {
 
       {d.status === "awaiting_teacher" ? (
         <form className="card form" onSubmit={submitGrade}>
-          <h2>Rubric bài viết — 4 tiêu chí (0–2,5 mỗi tiêu chí)</h2>
+          <h2>{t("Rubric bài viết — 4 tiêu chí (0–2,5 mỗi tiêu chí)")}</h2>
           {d.criteria.map((c) => (
             <label key={c}>
-              {d.labels[c] ?? c}
+              {t(d.labels[c] ?? c)}
               <input
                 type="number"
                 min={0}
@@ -225,67 +228,57 @@ function PlacementGradeInner() {
               />
             </label>
           ))}
-          <p className="muted">Tổng điểm viết tạm tính: <b>{writingTotal.toFixed(1)}</b> / 10</p>
+          <p className="muted">{t("Tổng điểm viết tạm tính:") + " "}<b>{writingTotal.toFixed(1)}</b> / 10</p>
 
-          <label>
-            Điều chỉnh trình độ CEFR (±1 bậc)
-            <select value={override} onChange={(e) => setOverride(Number(e.target.value))}>
-              <option value={0}>Giữ nguyên mức hệ thống đề xuất</option>
-              <option value={1}>Nâng 1 bậc (+1)</option>
-              <option value={-1}>Hạ 1 bậc (-1)</option>
+          <label>{t("Điều chỉnh trình độ CEFR (±1 bậc)")}<select value={override} onChange={(e) => setOverride(Number(e.target.value))}>
+              <option value={0}>{t("Giữ nguyên mức hệ thống đề xuất")}</option>
+              <option value={1}>{t("Nâng 1 bậc (+1)")}</option>
+              <option value={-1}>{t("Hạ 1 bậc (-1)")}</option>
             </select>
           </label>
 
-          <label>
-            Nhận xét {writingTotal < 5.0 ? <span className="wrong">(bắt buộc vì điểm viết &lt; 5,0)</span> : "(tuỳ chọn)"}
+          <label>{t("Nhận xét") + " "}{writingTotal < 5.0 ? <span className="wrong">{t("(bắt buộc vì điểm viết < 5,0)")}</span> : t("(tuỳ chọn)")}
             <textarea rows={4} value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
 
           <button type="submit" disabled={busy}>
-            {busy ? "Đang lưu…" : "Lưu điểm & xác nhận CEFR"}
+            {busy ? t("Đang lưu…") : t("Lưu điểm & xác nhận CEFR")}
           </button>
         </form>
       ) : (
         <div className="card">
-          <h2>Kết quả đã chấm</h2>
-          <p>
-            Bài viết: <b>{d.teacher_score ?? "—"}</b>/10 · Tổng hợp: <b>{d.final_score ?? "—"}</b>/10 ·
+          <h2>{t("Kết quả đã chấm")}</h2>
+          <p>{t("Bài viết:") + " "}<b>{d.teacher_score ?? "—"}</b>{t("/10 · Tổng hợp:") + " "}<b>{d.final_score ?? "—"}</b>/10 ·
             CEFR: <span className="badge">{d.cefr_proposed ?? "—"}</span>
           </p>
-          {d.feedback && <p className="explain">Nhận xét: {d.feedback}</p>}
+          {d.feedback && <p className="explain">{t("Nhận xét:") + " "}{d.feedback}</p>}
         </div>
       )}
 
       {(d.status === "graded" || d.status === "awaiting_teacher") && (
         <form className="card form" onSubmit={submitReopen}>
-          <h2>Mở lại bài kiểm tra đầu vào (BR4)</h2>
-          <p className="muted">
-            Mở lại phải có lý do rõ ràng (≥ 10 ký tự) và được ghi vào nhật ký kiểm toán.
-          </p>
-          <label>
-            Chế độ mở lại
-            <select
+          <h2>{t("Mở lại bài kiểm tra đầu vào (BR4)")}</h2>
+          <p className="muted">{t("Mở lại phải có lý do rõ ràng (≥ 10 ký tự) và được ghi vào nhật ký kiểm toán.")}</p>
+          <label>{t("Chế độ mở lại")}<select
               value={reopenMode}
               onChange={(e) => setReopenMode(e.target.value as "retake" | "regrade")}
             >
-              <option value="retake">Mở lại cho học sinh làm lại (retake)</option>
+              <option value="retake">{t("Mở lại cho học sinh làm lại (retake)")}</option>
               {d.status === "graded" && (
-                <option value="regrade">Mở lại để giáo viên chấm lại (regrade)</option>
+                <option value="regrade">{t("Mở lại để giáo viên chấm lại (regrade)")}</option>
               )}
             </select>
           </label>
-          <label>
-            Lý do mở lại (≥ 10 ký tự)
-            <input
+          <label>{t("Lý do mở lại (≥ 10 ký tự)")}<input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Ví dụ: Học sinh gặp sự cố mạng khi làm phần nghe"
+              placeholder={t("Ví dụ: Học sinh gặp sự cố mạng khi làm phần nghe")}
               minLength={10}
               required
             />
           </label>
           <button type="submit" disabled={busy || reason.trim().length < 10}>
-            {busy ? "Đang xử lý…" : "Xác nhận mở lại"}
+            {busy ? t("Đang xử lý…") : t("Xác nhận mở lại")}
           </button>
         </form>
       )}
@@ -294,8 +287,9 @@ function PlacementGradeInner() {
 }
 
 export default function TeacherPlacementDetailPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<p className="muted">Đang tải…</p>}>
+    <Suspense fallback={<p className="muted">{t("Đang tải…")}</p>}>
       <PlacementGradeInner />
     </Suspense>
   );

@@ -1,0 +1,115 @@
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const { chromium } = require("playwright");
+
+const webOrigin = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const apiOrigin = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8010";
+const studentEmail = "an.nm@truong.edu.vn";
+const demoPassword = "matkhau123";
+const languageSelector = "select.language-select";
+let browser;
+
+before(async () => {
+  browser = process.env.PLAYWRIGHT_CDP_URL
+    ? await chromium.connectOverCDP(process.env.PLAYWRIGHT_CDP_URL)
+    : await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+async function visit(testContext, path, options) {
+  const context = await browser.newContext({ baseURL: webOrigin, ...options });
+  testContext.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(path);
+  await page.locator(languageSelector).waitFor();
+  return page;
+}
+
+async function selectLanguage(page, value) {
+  await page.locator(languageSelector).selectOption(value);
+  await page.locator(`html[lang="${value}"]`).waitFor();
+}
+
+async function logIn(page, password) {
+  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+  await page.getByLabel(/^(Password|Mật khẩu)$/).fill(password);
+  await page.getByRole("button", { name: /^(Sign in|Đăng nhập)$/ }).click();
+}
+
+test("language persists across login, navigation, reload and logout in one browser", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  await page.getByRole("heading", { name: "Đăng nhập", exact: true }).waitFor();
+  await selectLanguage(page, "en");
+  await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+  await logIn(page, demoPassword);
+  await page.waitForURL("**/dashboard");
+  await page.getByRole("link", { name: "Learning path", exact: true }).click();
+  await page.waitForURL("**/units");
+  await page.reload();
+  await page.getByRole("heading", { name: "Learning path", exact: true }).waitFor();
+  await page.waitForFunction(() => document.title === "Learn English Online — Group 05");
+  assert.equal(await page.locator(languageSelector).inputValue(), "en");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+
+  const newBrowser = await visit(t, "/login");
+  assert.equal(await newBrowser.locator(languageSelector).inputValue(), "vi");
+  await selectLanguage(page, "vi");
+  await page.getByRole("heading", { name: "Đăng nhập", exact: true }).waitFor();
+});
+
+test("the login error from the API changes language while it is displayed", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await logIn(page, "incorrect-password");
+  await page.getByText("Email hoặc mật khẩu không đúng", { exact: true }).waitFor();
+  await selectLanguage(page, "en");
+  await page.getByText("Incorrect email or password.", { exact: true }).waitFor();
+  assert.equal(await page.locator(languageSelector).evaluate((control) => {
+    const { left, right } = control.getBoundingClientRect();
+    return left >= 0 && right <= window.innerWidth;
+  }), true);
+});
+
+test("changing language during practice retains the answer and lesson content", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  await logIn(page, demoPassword);
+  await page.waitForURL("**/dashboard");
+  const request = page.context().request;
+  const units = await request.get(`${apiOrigin}/api/units`);
+  assert.ok(units.ok());
+  const plan = await units.json();
+  let practiceId;
+  for (const lesson of plan.units.flatMap((unit) => unit.lessons)) {
+    const exam = await request.get(`${apiOrigin}/api/practice/${lesson.id}`);
+    if (!exam.ok()) continue;
+    const data = await exam.json();
+    if (data.questions.length && data.attempts_left > 0) {
+      practiceId = lesson.id;
+      break;
+    }
+  }
+
+  assert.ok(practiceId, "The demo student needs at least one available practice exercise");
+  await page.goto(`/practice/${practiceId}`);
+  const answer = page.getByRole("radio").first();
+  await answer.check();
+  const originalQuestion = await page.locator("legend").first().textContent();
+  await selectLanguage(page, "en");
+  await page.getByRole("heading", { name: /^Practice:/ }).waitFor();
+  assert.ok(await answer.isChecked());
+  assert.equal(await page.locator("legend").first().textContent(), originalQuestion);
+});
+
+test("saved system notifications and badge names change language together", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  await logIn(page, demoPassword);
+  await page.waitForURL("**/dashboard");
+  await page.goto("/notifications");
+  const list = page.locator(".notice-list");
+  await list.getByText("Nhận huy hiệu mới: Hoàn thành kiểm tra đầu vào", { exact: true }).waitFor();
+  await selectLanguage(page, "en");
+  await list.getByText("New badge: Placement test completed", { exact: true }).waitFor();
+});

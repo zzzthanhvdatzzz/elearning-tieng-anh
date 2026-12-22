@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -48,6 +50,7 @@ const SKILL_LABEL: Record<string, string> = {
 };
 
 export default function AdminContentPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [units, setUnits] = useState<UnitNode[] | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
@@ -177,7 +180,7 @@ export default function AdminContentPage() {
   }
 
   async function deleteUnit(unitId: number) {
-    if (!window.confirm("Xoá Unit này? Nếu còn bài học đang được giao/làm bài, hệ thống sẽ từ chối (409).")) return;
+    if (!window.confirm(t("Xoá Unit này? Nếu còn bài học đang được giao/làm bài, hệ thống sẽ từ chối (409)."))) return;
     setError(""); setFlash(""); setBusy(true);
     try {
       await api(`/api/admin/units/${unitId}`, { method: "DELETE" });
@@ -262,7 +265,7 @@ export default function AdminContentPage() {
   }
 
   async function deleteLesson(lessonId: number) {
-    if (!window.confirm("Xoá bài học này?")) return;
+    if (!window.confirm(t("Xoá bài học này?"))) return;
     setError(""); setFlash(""); setBusy(true);
     try {
       await api(`/api/admin/lessons/${lessonId}`, { method: "DELETE" });
@@ -329,7 +332,7 @@ export default function AdminContentPage() {
 
   async function deleteQuestion(questionId: number) {
     if (!selectedLessonId) return;
-    if (!window.confirm("Xoá câu hỏi này?")) return;
+    if (!window.confirm(t("Xoá câu hỏi này?"))) return;
     setError(""); setFlash(""); setBusy(true);
     try {
       await api(`/api/admin/questions/${questionId}`, { method: "DELETE" });
@@ -345,13 +348,13 @@ export default function AdminContentPage() {
 
   return (
     <>
-      <h1>Quản trị nội dung (F15)</h1>
-      <p className="muted">Quản lý Unit, Bài học và Câu hỏi. Các mục đã có dữ liệu làm bài sẽ được bảo vệ (409 Conflict).</p>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Quản trị nội dung (F15)")}</h1>
+      <p className="muted">{t("Quản lý Unit, Bài học và Câu hỏi. Các mục đã có dữ liệu làm bài sẽ được bảo vệ (409 Conflict).")}</p>
+      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="video-admin-body">
-        <aside className="video-list" aria-label="Danh sách Unit và Bài học">
+        <aside className="video-list" aria-label={t("Danh sách Unit và Bài học")}>
           <div style={{ padding: ".75rem", borderBottom: "1px solid var(--line-2)" }}>
             <strong>Units ({units?.length ?? 0})</strong>
           </div>
@@ -370,7 +373,7 @@ export default function AdminContentPage() {
                   >
                     <span className="video-item-text">
                       <b>[{u.code}] {u.title}</b>
-                      <em>Khối {u.grade} · {u.lessons.length} bài</em>
+                      <em>{t("Khối") + " "}{u.grade} · {u.lessons.length}{" " + t("bài")}</em>
                     </span>
                   </button>
                 </div>
@@ -385,7 +388,7 @@ export default function AdminContentPage() {
                         >
                           <span className="video-item-text">
                             <span>{l.code} — {l.title}</span>
-                            <em>{SKILL_LABEL[l.skill] ?? l.skill} · {l.question_count ?? 0} câu</em>
+                            <em>{t(SKILL_LABEL[l.skill] ?? l.skill)} · {l.question_count ?? 0}{" " + t("câu")}</em>
                           </span>
                         </button>
                       </li>
@@ -401,7 +404,7 @@ export default function AdminContentPage() {
           {currentUnit && (
             <div className="card">
               <div className="row-between">
-                <h2>Unit đang chọn: [{currentUnit.code}] {currentUnit.title}</h2>
+                <h2>{t("Unit đang chọn: [")}{currentUnit.code}] {currentUnit.title}</h2>
                 <span style={{ display: "flex", gap: ".5rem" }}>
                   <button
                     type="button"
@@ -413,27 +416,22 @@ export default function AdminContentPage() {
                       title: currentUnit.title,
                       order_no: currentUnit.order_no,
                     })}
-                  >
-                    Sửa Unit
-                  </button>
-                  <button type="button" className="link" onClick={() => deleteUnit(currentUnit.id)} disabled={busy}>
-                    Xoá Unit
-                  </button>
+                  >{t("Sửa Unit")}</button>
+                  <button type="button" className="link" onClick={() => deleteUnit(currentUnit.id)} disabled={busy}>{t("Xoá Unit")}</button>
                 </span>
               </div>
               {editUnit && editUnit.id === currentUnit.id && (
                 <form className="form" onSubmit={saveUnit} style={{ marginTop: ".6rem" }}>
-                  <label>Khối
-                    <select value={editUnit.grade} onChange={(e) => setEditUnit({ ...editUnit, grade: Number(e.target.value) })}>
+                  <label>{t("Khối")}<select value={editUnit.grade} onChange={(e) => setEditUnit({ ...editUnit, grade: Number(e.target.value) })}>
                       <option value={8}>8</option>
                       <option value={10}>10</option>
                     </select>
                   </label>
-                  <label>Mã Unit <input value={editUnit.code} onChange={(e) => setEditUnit({ ...editUnit, code: e.target.value })} required /></label>
-                  <label>Tên Unit <input value={editUnit.title} onChange={(e) => setEditUnit({ ...editUnit, title: e.target.value })} required /></label>
-                  <label>Thứ tự <input type="number" value={editUnit.order_no} onChange={(e) => setEditUnit({ ...editUnit, order_no: Number(e.target.value) })} /></label>
-                  <button type="submit" disabled={busy}>Lưu Unit</button>{" "}
-                  <button type="button" className="link" onClick={() => setEditUnit(null)}>Huỷ</button>
+                  <label>{t("Mã Unit") + " "}<input value={editUnit.code} onChange={(e) => setEditUnit({ ...editUnit, code: e.target.value })} required /></label>
+                  <label>{t("Tên Unit") + " "}<input value={editUnit.title} onChange={(e) => setEditUnit({ ...editUnit, title: e.target.value })} required /></label>
+                  <label>{t("Thứ tự") + " "}<input type="number" value={editUnit.order_no} onChange={(e) => setEditUnit({ ...editUnit, order_no: Number(e.target.value) })} /></label>
+                  <button type="submit" disabled={busy}>{t("Lưu Unit")}</button>{" "}
+                  <button type="button" className="link" onClick={() => setEditUnit(null)}>{t("Huỷ")}</button>
                 </form>
               )}
             </div>
@@ -443,22 +441,17 @@ export default function AdminContentPage() {
             <>
               <div className="card form">
                 <div className="row-between">
-                  <h2>Bài học: {lessonDetail.code} — {lessonDetail.title}</h2>
-                  <button type="button" className="link" onClick={() => deleteLesson(lessonDetail.id)} disabled={busy}>
-                    Xoá bài học
-                  </button>
+                  <h2>{t("Bài học:") + " "}{lessonDetail.code} — {lessonDetail.title}</h2>
+                  <button type="button" className="link" onClick={() => deleteLesson(lessonDetail.id)} disabled={busy}>{t("Xoá bài học")}</button>
                 </div>
                 <form onSubmit={saveLesson}>
-                  <label>Tiêu đề
-                    <input value={editLesson.title} onChange={(e) => setEditLesson({ ...editLesson, title: e.target.value })} required />
+                  <label>{t("Tiêu đề")}<input value={editLesson.title} onChange={(e) => setEditLesson({ ...editLesson, title: e.target.value })} required />
                   </label>
-                  <label>Kỹ năng
-                    <select value={editLesson.skill} onChange={(e) => setEditLesson({ ...editLesson, skill: e.target.value })}>
-                      {SKILLS.map((s) => <option key={s} value={s}>{SKILL_LABEL[s] ?? s}</option>)}
+                  <label>{t("Kỹ năng")}<select value={editLesson.skill} onChange={(e) => setEditLesson({ ...editLesson, skill: e.target.value })}>
+                      {SKILLS.map((s) => <option key={s} value={s}>{t(SKILL_LABEL[s] ?? s)}</option>)}
                     </select>
                   </label>
-                  <label>Thứ tự
-                    <input type="number" value={editLesson.order_no} onChange={(e) => setEditLesson({ ...editLesson, order_no: Number(e.target.value) })} />
+                  <label>{t("Thứ tự")}<input type="number" value={editLesson.order_no} onChange={(e) => setEditLesson({ ...editLesson, order_no: Number(e.target.value) })} />
                   </label>
                   <label>Audio URL
                     <input value={editLesson.audio_url} onChange={(e) => setEditLesson({ ...editLesson, audio_url: e.target.value })}
@@ -467,47 +460,44 @@ export default function AdminContentPage() {
                   <label>Transcript
                     <textarea rows={3} value={editLesson.transcript} onChange={(e) => setEditLesson({ ...editLesson, transcript: e.target.value })} />
                   </label>
-                  <label>Nội dung (JSON)
-                    <textarea rows={6} value={editLesson.contentText} onChange={(e) => setEditLesson({ ...editLesson, contentText: e.target.value })} />
+                  <label>{t("Nội dung (JSON)")}<textarea rows={6} value={editLesson.contentText} onChange={(e) => setEditLesson({ ...editLesson, contentText: e.target.value })} />
                   </label>
-                  <button type="submit" disabled={busy}>Lưu thay đổi bài học</button>
+                  <button type="submit" disabled={busy}>{t("Lưu thay đổi bài học")}</button>
                 </form>
               </div>
 
               <div className="card">
-                <h2>Câu hỏi của bài ({questions.length})</h2>
+                <h2>{t("Câu hỏi của bài (")}{questions.length})</h2>
                 {questions.length === 0 ? (
-                  <p className="muted">Chưa có câu hỏi nào.</p>
+                  <p className="muted">{t("Chưa có câu hỏi nào.")}</p>
                 ) : (
                   <ul className="lesson-list">
                     {questions.map((q) => (
                       <li key={q.id} style={{ display: "block", padding: ".75rem 0" }}>
                         {editingQ?.id === q.id ? (
                           <form className="form" onSubmit={saveQuestion}>
-                            <label>Kỹ năng
-                              <select value={editingQ.skill} onChange={(e) => setEditingQ({ ...editingQ, skill: e.target.value })}>
-                                {SKILLS.map((s) => <option key={s} value={s}>{SKILL_LABEL[s] ?? s}</option>)}
+                            <label>{t("Kỹ năng")}<select value={editingQ.skill} onChange={(e) => setEditingQ({ ...editingQ, skill: e.target.value })}>
+                                {SKILLS.map((s) => <option key={s} value={s}>{t(SKILL_LABEL[s] ?? s)}</option>)}
                               </select>
                             </label>
-                            <label>Câu hỏi <textarea rows={2} value={editingQ.prompt} onChange={(e) => setEditingQ({ ...editingQ, prompt: e.target.value })} required /></label>
+                            <label>{t("Câu hỏi") + " "}<textarea rows={2} value={editingQ.prompt} onChange={(e) => setEditingQ({ ...editingQ, prompt: e.target.value })} required /></label>
                             <label>A <input value={editingQ.a} onChange={(e) => setEditingQ({ ...editingQ, a: e.target.value })} required /></label>
                             <label>B <input value={editingQ.b} onChange={(e) => setEditingQ({ ...editingQ, b: e.target.value })} required /></label>
                             <label>C <input value={editingQ.c} onChange={(e) => setEditingQ({ ...editingQ, c: e.target.value })} required /></label>
                             <label>D <input value={editingQ.d} onChange={(e) => setEditingQ({ ...editingQ, d: e.target.value })} required /></label>
-                            <label>Đáp án đúng
-                              <select value={editingQ.correct_key} onChange={(e) => setEditingQ({ ...editingQ, correct_key: e.target.value })}>
+                            <label>{t("Đáp án đúng")}<select value={editingQ.correct_key} onChange={(e) => setEditingQ({ ...editingQ, correct_key: e.target.value })}>
                                 {["A", "B", "C", "D"].map((k) => <option key={k} value={k}>{k}</option>)}
                               </select>
                             </label>
-                            <label>Giải thích <input value={editingQ.explanation} onChange={(e) => setEditingQ({ ...editingQ, explanation: e.target.value })} /></label>
-                            <button type="submit" disabled={busy}>Lưu câu hỏi</button>{" "}
-                            <button type="button" className="link" onClick={() => setEditingQ(null)}>Huỷ</button>
+                            <label>{t("Giải thích") + " "}<input value={editingQ.explanation} onChange={(e) => setEditingQ({ ...editingQ, explanation: e.target.value })} /></label>
+                            <button type="submit" disabled={busy}>{t("Lưu câu hỏi")}</button>{" "}
+                            <button type="button" className="link" onClick={() => setEditingQ(null)}>{t("Huỷ")}</button>
                           </form>
                         ) : (
                           <>
                             <div className="row-between">
                               <div>
-                                <b>#{q.order_no}</b> <span className="skill">{SKILL_LABEL[q.skill] ?? q.skill}</span>{" "}
+                                <b>#{q.order_no}</b> <span className="skill">{t(SKILL_LABEL[q.skill] ?? q.skill)}</span>{" "}
                                 {q.prompt}
                               </div>
                               <span style={{ display: "flex", gap: ".5rem" }}>
@@ -525,16 +515,12 @@ export default function AdminContentPage() {
                                     correct_key: q.correct_key,
                                     explanation: q.explanation ?? "",
                                   })}
-                                >
-                                  Sửa
-                                </button>
-                                <button type="button" className="link" onClick={() => deleteQuestion(q.id)} disabled={busy}>
-                                  Xoá
-                                </button>
+                                >{t("Sửa")}</button>
+                                <button type="button" className="link" onClick={() => deleteQuestion(q.id)} disabled={busy}>{t("Xoá")}</button>
                               </span>
                             </div>
                             <p className="muted" style={{ margin: ".25rem 0 0" }}>
-                              {q.options.map((o, i) => `${"ABCD"[i]}. ${o}`).join(" · ")} · Đáp án: <b className="done">{q.correct_key}</b>
+                              {q.options.map((o, i) => `${"ABCD"[i]}. ${o}`).join(" · ")}{" " + t("· Đáp án:") + " "}<b className="done">{q.correct_key}</b>
                             </p>
                           </>
                         )}
@@ -544,64 +530,60 @@ export default function AdminContentPage() {
                 )}
 
                 <form className="form" onSubmit={createQuestion} style={{ marginTop: "1rem", borderTop: "1px dashed var(--line)", paddingTop: "1rem" }}>
-                  <h3>Thêm câu hỏi mới</h3>
-                  <label>Kỹ năng
-                    <select value={newQ.skill} onChange={(e) => setNewQ({ ...newQ, skill: e.target.value })}>
-                      {SKILLS.map((s) => <option key={s} value={s}>{SKILL_LABEL[s] ?? s}</option>)}
+                  <h3>{t("Thêm câu hỏi mới")}</h3>
+                  <label>{t("Kỹ năng")}<select value={newQ.skill} onChange={(e) => setNewQ({ ...newQ, skill: e.target.value })}>
+                      {SKILLS.map((s) => <option key={s} value={s}>{t(SKILL_LABEL[s] ?? s)}</option>)}
                     </select>
                   </label>
-                  <label>Nội dung câu hỏi <textarea rows={2} value={newQ.prompt} onChange={(e) => setNewQ({ ...newQ, prompt: e.target.value })} required /></label>
-                  <label>Lựa chọn A <input value={newQ.a} onChange={(e) => setNewQ({ ...newQ, a: e.target.value })} required /></label>
-                  <label>Lựa chọn B <input value={newQ.b} onChange={(e) => setNewQ({ ...newQ, b: e.target.value })} required /></label>
-                  <label>Lựa chọn C <input value={newQ.c} onChange={(e) => setNewQ({ ...newQ, c: e.target.value })} required /></label>
-                  <label>Lựa chọn D <input value={newQ.d} onChange={(e) => setNewQ({ ...newQ, d: e.target.value })} required /></label>
-                  <label>Đáp án đúng
-                    <select value={newQ.correct_key} onChange={(e) => setNewQ({ ...newQ, correct_key: e.target.value })}>
+                  <label>{t("Nội dung câu hỏi") + " "}<textarea rows={2} value={newQ.prompt} onChange={(e) => setNewQ({ ...newQ, prompt: e.target.value })} required /></label>
+                  <label>{t("Lựa chọn A") + " "}<input value={newQ.a} onChange={(e) => setNewQ({ ...newQ, a: e.target.value })} required /></label>
+                  <label>{t("Lựa chọn B") + " "}<input value={newQ.b} onChange={(e) => setNewQ({ ...newQ, b: e.target.value })} required /></label>
+                  <label>{t("Lựa chọn C") + " "}<input value={newQ.c} onChange={(e) => setNewQ({ ...newQ, c: e.target.value })} required /></label>
+                  <label>{t("Lựa chọn D") + " "}<input value={newQ.d} onChange={(e) => setNewQ({ ...newQ, d: e.target.value })} required /></label>
+                  <label>{t("Đáp án đúng")}<select value={newQ.correct_key} onChange={(e) => setNewQ({ ...newQ, correct_key: e.target.value })}>
                       {["A", "B", "C", "D"].map((k) => <option key={k} value={k}>{k}</option>)}
                     </select>
                   </label>
-                  <label>Giải thích <input value={newQ.explanation} onChange={(e) => setNewQ({ ...newQ, explanation: e.target.value })} /></label>
-                  <button type="submit" disabled={busy}>Thêm câu hỏi</button>
+                  <label>{t("Giải thích") + " "}<input value={newQ.explanation} onChange={(e) => setNewQ({ ...newQ, explanation: e.target.value })} /></label>
+                  <button type="submit" disabled={busy}>{t("Thêm câu hỏi")}</button>
                 </form>
               </div>
             </>
           ) : (
-            <div className="card"><p className="muted">Chọn một bài học bên trái để chỉnh sửa nội dung và câu hỏi.</p></div>
+            <div className="card"><p className="muted">{t("Chọn một bài học bên trái để chỉnh sửa nội dung và câu hỏi.")}</p></div>
           )}
 
           {currentUnit && (
             <details className="card">
-              <summary><b>+ Thêm bài học mới vào [{currentUnit.code}]</b></summary>
+              <summary><b>{t("+ Thêm bài học mới vào [")}{currentUnit.code}]</b></summary>
               <form className="form" onSubmit={createLesson} style={{ marginTop: ".6rem" }}>
-                <label>Mã bài <input value={newLesson.code} onChange={(e) => setNewLesson({ ...newLesson, code: e.target.value })} required placeholder="VD: U1-L7" /></label>
-                <label>Tiêu đề <input value={newLesson.title} onChange={(e) => setNewLesson({ ...newLesson, title: e.target.value })} required /></label>
-                <label>Kỹ năng
-                  <select value={newLesson.skill} onChange={(e) => setNewLesson({ ...newLesson, skill: e.target.value })}>
-                    {SKILLS.map((s) => <option key={s} value={s}>{SKILL_LABEL[s] ?? s}</option>)}
+                <label>{t("Mã bài") + " "}<input value={newLesson.code} onChange={(e) => setNewLesson({ ...newLesson, code: e.target.value })} required placeholder="VD: U1-L7" /></label>
+                <label>{t("Tiêu đề") + " "}<input value={newLesson.title} onChange={(e) => setNewLesson({ ...newLesson, title: e.target.value })} required /></label>
+                <label>{t("Kỹ năng")}<select value={newLesson.skill} onChange={(e) => setNewLesson({ ...newLesson, skill: e.target.value })}>
+                    {SKILLS.map((s) => <option key={s} value={s}>{t(SKILL_LABEL[s] ?? s)}</option>)}
                   </select>
                 </label>
-                <label>Thứ tự <input type="number" value={newLesson.order_no} onChange={(e) => setNewLesson({ ...newLesson, order_no: Number(e.target.value) })} /></label>
+                <label>{t("Thứ tự") + " "}<input type="number" value={newLesson.order_no} onChange={(e) => setNewLesson({ ...newLesson, order_no: Number(e.target.value) })} /></label>
                 <label>Audio URL <input value={newLesson.audio_url} onChange={(e) => setNewLesson({ ...newLesson, audio_url: e.target.value })} /></label>
                 <label>Transcript <textarea rows={2} value={newLesson.transcript} onChange={(e) => setNewLesson({ ...newLesson, transcript: e.target.value })} /></label>
-                <label>Nội dung (JSON) <textarea rows={4} value={newLesson.contentText} onChange={(e) => setNewLesson({ ...newLesson, contentText: e.target.value })} /></label>
-                <button type="submit" disabled={busy}>Tạo bài học</button>
+                <label>{t("Nội dung (JSON)") + " "}<textarea rows={4} value={newLesson.contentText} onChange={(e) => setNewLesson({ ...newLesson, contentText: e.target.value })} /></label>
+                <button type="submit" disabled={busy}>{t("Tạo bài học")}</button>
               </form>
             </details>
           )}
 
           <details className="card">
-            <summary><b>+ Tạo Unit mới</b></summary>
+            <summary><b>{t("+ Tạo Unit mới")}</b></summary>
             <form className="form" onSubmit={createUnit} style={{ marginTop: ".6rem" }}>
-              <label>Khối
-                <select value={newUnit.grade} onChange={(e) => setNewUnit({ ...newUnit, grade: Number(e.target.value) })}>
+              <label>{t("Khối")}<select value={newUnit.grade} onChange={(e) => setNewUnit({ ...newUnit, grade: Number(e.target.value) })}>
                   <option value={8}>8</option>
                   <option value={10}>10</option>
                 </select>
               </label>
-              <label>Mã Unit <input value={newUnit.code} onChange={(e) => setNewUnit({ ...newUnit, code: e.target.value })} required placeholder="VD: U3" /></label>
-              <label>Tên Unit <input value={newUnit.title} onChange={(e) => setNewUnit({ ...newUnit, title: e.target.value })} required /></label>
-              <label>Thứ tự <input type="number" value={newUnit.order_no} onChange={(e) => setNewUnit({ ...newUnit, order_no: Number(e.target.value) })} /></label>
-              <button type="submit" disabled={busy}>Tạo Unit</button>
+              <label>{t("Mã Unit") + " "}<input value={newUnit.code} onChange={(e) => setNewUnit({ ...newUnit, code: e.target.value })} required placeholder="VD: U3" /></label>
+              <label>{t("Tên Unit") + " "}<input value={newUnit.title} onChange={(e) => setNewUnit({ ...newUnit, title: e.target.value })} required /></label>
+              <label>{t("Thứ tự") + " "}<input type="number" value={newUnit.order_no} onChange={(e) => setNewUnit({ ...newUnit, order_no: Number(e.target.value) })} /></label>
+              <button type="submit" disabled={busy}>{t("Tạo Unit")}</button>
             </form>
           </details>
         </main>

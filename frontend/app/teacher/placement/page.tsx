@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +32,7 @@ function labelOf(val: string | { name?: string; email?: string } | undefined): s
 }
 
 export default function TeacherPlacementQueuePage() {
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [showGraded, setShowGraded] = useState(false);
@@ -47,35 +50,33 @@ export default function TeacherPlacementQueuePage() {
   return (
     <>
       <div className="row-between">
-        <h1>Chấm kiểm tra đầu vào</h1>
+        <h1>{t("Chấm kiểm tra đầu vào")}</h1>
         <label className="muted" style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
           <input
             type="checkbox"
             checked={showGraded}
             onChange={(e) => setShowGraded(e.target.checked)}
             style={{ width: "auto" }}
-          />
-          Hiện cả bài đã chấm
-        </label>
+          />{t("Hiện cả bài đã chấm")}</label>
       </div>
-      <p className="muted">Chỉ hiển thị bài của các lớp bạn phụ trách (BR9).</p>
+      <p className="muted">{t("Chỉ hiển thị bài của các lớp bạn phụ trách (BR9).")}</p>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {!rows && !error && <p className="muted">Đang tải…</p>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
+      {!rows && !error && <p className="muted">{t("Đang tải…")}</p>}
       {rows && rows.length === 0 && (
-        <div className="card"><p className="muted">Không có bài kiểm tra đầu vào nào trong danh sách.</p></div>
+        <div className="card"><p className="muted">{t("Không có bài kiểm tra đầu vào nào trong danh sách.")}</p></div>
       )}
       {rows && rows.length > 0 && (
         <table className="table">
           <thead>
             <tr>
-              <th>Học sinh</th>
-              <th>Lớp</th>
-              <th>Lượt</th>
-              <th>Trắc nghiệm</th>
-              <th>Tổng</th>
-              <th>Trạng thái / CEFR</th>
-              <th>Nộp lúc</th>
+              <th>{t("Học sinh")}</th>
+              <th>{t("Lớp")}</th>
+              <th>{t("Lượt")}</th>
+              <th>{t("Trắc nghiệm")}</th>
+              <th>{t("Tổng")}</th>
+              <th>{t("Trạng thái / CEFR")}</th>
+              <th>{t("Nộp lúc")}</th>
               <th></th>
             </tr>
           </thead>
@@ -89,15 +90,15 @@ export default function TeacherPlacementQueuePage() {
                 <td>{r.final_score ?? "—"}</td>
                 <td>
                   {r.status === "graded" ? (
-                    <span className="done">{r.cefr_proposed ?? "Đã chấm"}</span>
+                    <span className="done">{r.cefr_proposed ?? t("Đã chấm")}</span>
                   ) : (
-                    <span className="skill">{STATUS_LABEL[r.status] ?? r.status}</span>
+                    <span className="skill">{t(STATUS_LABEL[r.status] ?? r.status)}</span>
                   )}
                 </td>
-                <td>{r.submitted_at ? new Date(r.submitted_at).toLocaleString("vi-VN") : "—"}</td>
+                <td>{r.submitted_at ? new Date(r.submitted_at).toLocaleString(locale) : "—"}</td>
                 <td>
                   <Link href={`/teacher/placement/${r.id}`}>
-                    {r.status === "awaiting_teacher" ? "Chấm →" : "Xem / Mở lại →"}
+                    {r.status === "awaiting_teacher" ? t("Chấm →") : t("Xem / Mở lại →")}
                   </Link>
                 </td>
               </tr>

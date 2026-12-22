@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -8,6 +10,7 @@ type Klass = { id: number; name: string; grade: number; join_code: string; stude
 type Row = { id: number; student: string; parent: string; klass: string };
 
 export default function TeacherParentsPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
@@ -33,20 +36,20 @@ export default function TeacherParentsPage() {
 
   return (
     <>
-      <h1>Yêu cầu liên kết phụ huynh</h1>
-      {error && <div className="alert alert-error">{error}</div>}
-      {!rows && <p className="muted">Đang tải…</p>}
-      {rows && rows.length === 0 && <div className="card"><p>Không có yêu cầu nào đang chờ.</p></div>}
+      <h1>{t("Yêu cầu liên kết phụ huynh")}</h1>
+      {error && <div className="alert alert-error">{t(error)}</div>}
+      {!rows && <p className="muted">{t("Đang tải…")}</p>}
+      {rows && rows.length === 0 && <div className="card"><p>{t("Không có yêu cầu nào đang chờ.")}</p></div>}
       {rows && rows.length > 0 && (
         <table className="table">
-          <thead><tr><th>Học sinh</th><th>Lớp</th><th>Phụ huynh</th><th></th></tr></thead>
+          <thead><tr><th>{t("Học sinh")}</th><th>{t("Lớp")}</th><th>{t("Phụ huynh")}</th><th></th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{r.student}</td><td>{r.klass}</td><td>{r.parent}</td>
                 <td>
-                  <button type="button" className="link" onClick={() => decide(r.id, true)}>Duyệt</button>{" · "}
-                  <button type="button" className="link" onClick={() => decide(r.id, false)}>Từ chối</button>
+                  <button type="button" className="link" onClick={() => decide(r.id, true)}>{t("Duyệt")}</button>{" · "}
+                  <button type="button" className="link" onClick={() => decide(r.id, false)}>{t("Từ chối")}</button>
                 </td>
               </tr>
             ))}

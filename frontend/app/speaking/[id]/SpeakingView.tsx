@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +14,7 @@ type State = {
 };
 
 export default function SpeakingView({ lessonId }: { lessonId: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
@@ -94,7 +97,7 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
 
   async function deleteAudio() {
     if (!state?.last) return;
-    if (!window.confirm("Bạn chắc chắn muốn xoá bản ghi âm này? Hành động này không thể hoàn tác.")) return;
+    if (!window.confirm(t("Bạn chắc chắn muốn xoá bản ghi âm này? Hành động này không thể hoàn tác."))) return;
     setBusy(true);
     setError("");
     try {
@@ -108,55 +111,49 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
     }
   }
 
-  if (error && !state) return <div className="alert alert-error">{error}</div>;
-  if (!state) return <p className="muted">Đang tải…</p>;
+  if (error && !state) return <div className="alert alert-error">{t(error)}</div>;
+  if (!state) return <p className="muted">{t("Đang tải…")}</p>;
 
   return (
     <>
-      <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
-      <h1>Luyện nói: {state.lesson.title}</h1>
-      <p className="muted">Còn {state.attempts_left}/{state.max_attempts} lượt</p>
-      {error && <div className="alert alert-error">{error}</div>}
+      <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+      <h1>{t("Luyện nói:") + " "}{state.lesson.title}</h1>
+      <p className="muted">{t("Còn") + " "}{state.attempts_left}/{state.max_attempts}{" " + t("lượt")}</p>
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card">
-        <h2>Đề bài</h2>
+        <h2>{t("Đề bài")}</h2>
         <p>{state.prompt}</p>
       </div>
 
       <div className="card">
-        <h2>Cách 1 — Ghi âm trên trình duyệt</h2>
+        <h2>{t("Cách 1 — Ghi âm trên trình duyệt")}</h2>
         {!secure && (
-          <div className="alert alert-error">
-            Trình duyệt chặn micro vì trang không chạy HTTPS. Dùng cách 2 bên dưới.
-          </div>
+          <div className="alert alert-error">{t("Trình duyệt chặn micro vì trang không chạy HTTPS. Dùng cách 2 bên dưới.")}</div>
         )}
         <p>
-          <button type="button" className="btn" onClick={startRec} disabled={!secure || recording || busy}>
-            ● Bắt đầu ghi
-          </button>{" "}
-          <button type="button" className="btn" onClick={stopRec} disabled={!recording}>■ Dừng</button>
+          <button type="button" className="btn" onClick={startRec} disabled={!secure || recording || busy}>{t("● Bắt đầu ghi")}</button>{" "}
+          <button type="button" className="btn" onClick={stopRec} disabled={!recording}>{t("■ Dừng")}</button>
         </p>
         {previewUrl && <audio controls src={previewUrl} />}
         {blob && (
           <p>
-            <button type="button" className="btn" onClick={() => send(blob)} disabled={busy}>
-              Nộp bản ghi này
-            </button>
+            <button type="button" className="btn" onClick={() => send(blob)} disabled={busy}>{t("Nộp bản ghi này")}</button>
           </p>
         )}
-        <p className="muted">{status}</p>
+        <p className="muted">{t(status)}</p>
       </div>
 
       <div className="card form">
-        <h2>Cách 2 — Tải file ghi âm lên</h2>
-        <p className="muted">Tối đa 10 MB (.webm, .ogg, .mp3, .m4a, .wav)</p>
+        <h2>{t("Cách 2 — Tải file ghi âm lên")}</h2>
+        <p className="muted">{t("Tối đa 10 MB (.webm, .ogg, .mp3, .m4a, .wav)")}</p>
         <input type="file" accept="audio/*" disabled={busy}
                onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); }} />
       </div>
 
       {state.last && (
         <div className="card">
-          <h2>Bài đã nộp</h2>
+          <h2>{t("Bài đã nộp")}</h2>
           {state.last.has_audio ? (
             <>
               <audio controls preload="none" src={`${API}/audio/${state.last.id}`} />
@@ -167,16 +164,14 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
                   style={{ background: "var(--red-soft)", color: "var(--red)", border: "1px solid #f5c6c2" }}
                   onClick={deleteAudio}
                   disabled={busy}
-                >
-                  Xoá bản ghi âm của tôi
-                </button>
+                >{t("Xoá bản ghi âm của tôi")}</button>
               </p>
             </>
           ) : state.last.has_audio === false ? (
-            <p className="muted">Bản ghi âm đã được xoá theo chính sách lưu trữ (BR10).</p>
+            <p className="muted">{t("Bản ghi âm đã được xoá theo chính sách lưu trữ (BR10).")}</p>
           ) : null}
           <p className="muted">
-            {state.last.status === "graded" ? `Điểm: ${state.last.score}/10` : "Đang chờ giáo viên nghe và chấm."}
+            {state.last.status === "graded" ? t("Điểm: {1}/10", state.last.score) : t("Đang chờ giáo viên nghe và chấm.")}
           </p>
         </div>
       )}

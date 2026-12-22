@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API, api, ApiError } from "@/lib/api";
 
@@ -29,6 +31,7 @@ function mmss(sec: number) {
 }
 
 export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; onChanged?: () => void }) {
+  const { t } = useLanguage();
   const [info, setInfo] = useState<Info | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
@@ -168,7 +171,7 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
   }
 
   async function remove() {
-    if (!confirm("Xoá video của bài này?")) return;
+    if (!confirm(t("Xoá video của bài này?"))) return;
     setBusy(true);
     try {
       await api(`/api/teacher/lessons/${lessonId}/video`, { method: "DELETE" });
@@ -188,24 +191,24 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
     <section className="video-card">
       <header className="video-head">
         <div>
-          <p className="video-kicker">Bài giảng</p>
-          <h2 className="video-title">{info.title || "Video bài giảng"}</h2>
+          <p className="video-kicker">{t("Bài giảng")}</p>
+          <h2 className="video-title">{info.title || t("Video bài giảng")}</h2>
         </div>
         {manage && (
           <div className="video-actions">
             <button type="button" className="btn ghost sm" onClick={() => setOpenForm((v) => !v)}>
-              {has ? "Đổi video" : "Thêm video"}
+              {has ? t("Đổi video") : t("Thêm video")}
             </button>
-            {has && <button type="button" className="btn ghost sm" onClick={remove} disabled={busy}>Xoá</button>}
+            {has && <button type="button" className="btn ghost sm" onClick={remove} disabled={busy}>{t("Xoá")}</button>}
           </div>
         )}
       </header>
 
       {(flash || error || warn) && (
         <div className="video-notices">
-          {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-          {error && <div className="alert alert-error">{error}</div>}
-          {warn && <div className="alert" style={{ background: "#fff6e5", color: "#8a5a00" }}>{warn}</div>}
+          {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+          {error && <div className="alert alert-error">{t(error)}</div>}
+          {warn && <div className="alert" style={{ background: "#fff6e5", color: "#8a5a00" }}>{t(warn)}</div>}
         </div>
       )}
 
@@ -214,16 +217,13 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
           <div className="video-frame">
             <iframe
               src={info.embed_url}
-              title={info.title || "Video bài giảng"}
+              title={info.title || t("Video bài giảng")}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
           </div>
           {!manage && (
-            <p className="video-note">
-              Video nhúng từ YouTube/Drive — trình duyệt không cho chặn tua hay đo thời lượng chính xác,
-              nên bài này không tính hoàn thành theo 80%.
-            </p>
+            <p className="video-note">{t("Video nhúng từ YouTube/Drive — trình duyệt không cho chặn tua hay đo thời lượng chính xác, nên bài này không tính hoàn thành theo 80%.")}</p>
           )}
         </>
       )}
@@ -239,16 +239,14 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
           onPause={onPause}
           controlsList="nodownload"
           onContextMenu={(e) => { if (!manage) e.preventDefault(); }}
-        >
-          Trình duyệt không phát được video này.
-        </video>
+        >{t("Trình duyệt không phát được video này.")}</video>
       )}
 
-      {!has && !manage && <p className="video-note">Bài này chưa có video bài giảng.</p>}
+      {!has && !manage && <p className="video-note">{t("Bài này chưa có video bài giảng.")}</p>}
 
       {!manage && quiz && (
         <form className="video-quiz" onSubmit={submitCheckpoint}>
-          <p className="video-quiz-title">Câu hỏi kiểm tra giữa video — trả lời đúng mới tính hoàn thành</p>
+          <p className="video-quiz-title">{t("Câu hỏi kiểm tra giữa video — trả lời đúng mới tính hoàn thành")}</p>
           <p className="video-quiz-q">{quiz.question}</p>
           <div className="video-quiz-options">
             {quiz.options.map((o) => (
@@ -259,8 +257,8 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
               </label>
             ))}
           </div>
-          {quizMsg && <p className="video-note">{quizMsg}</p>}
-          <button type="submit" disabled={!answer}>Trả lời</button>
+          {quizMsg && <p className="video-note">{t(quizMsg)}</p>}
+          <button type="submit" disabled={!answer}>{t("Trả lời")}</button>
         </form>
       )}
 
@@ -273,9 +271,9 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
           <p className="video-progress-text">
             <b>{progress.percent}%</b>
             {progress.completed
-              ? " · đã tính hoàn thành"
-              : ` · còn ${mmss(progress.needed_seconds)} nữa để tính hoàn thành`}
-            {progress.duration_seconds > 0 && ` · thời lượng ${mmss(progress.duration_seconds)}`}
+              ? t(" · đã tính hoàn thành")
+              : t(" · còn {1} nữa để tính hoàn thành", mmss(progress.needed_seconds))}
+            {progress.duration_seconds > 0 && t(" · thời lượng {1}", mmss(progress.duration_seconds))}
           </p>
         </div>
       )}
@@ -285,25 +283,23 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
           <div className="video-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={mode === "link"}
                     className={mode === "link" ? "tab active" : "tab"}
-                    onClick={() => setMode("link")}>Dán link</button>
+                    onClick={() => setMode("link")}>{t("Dán link")}</button>
             <button type="button" role="tab" aria-selected={mode === "upload"}
                     className={mode === "upload" ? "tab active" : "tab"}
-                    onClick={() => setMode("upload")}>Tải video lên</button>
+                    onClick={() => setMode("upload")}>{t("Tải video lên")}</button>
           </div>
 
-          <label className="video-label">Tên hiển thị (không bắt buộc)
-            <input value={title} onChange={(e) => setTitle(e.target.value)}
+          <label className="video-label">{t("Tên hiển thị (không bắt buộc)")}<input value={title} onChange={(e) => setTitle(e.target.value)}
                    placeholder="Unit 1 — Getting started" />
           </label>
 
           {mode === "link" ? (
             <form onSubmit={saveLink}>
-              <label className="video-label">Link YouTube hoặc Google Drive
-                <input value={link} onChange={(e) => setLink(e.target.value)}
+              <label className="video-label">{t("Link YouTube hoặc Google Drive")}<input value={link} onChange={(e) => setLink(e.target.value)}
                        placeholder="https://www.youtube.com/watch?v=..." />
               </label>
-              <p className="video-hint">Hỗ trợ: youtube.com/watch, youtu.be, youtube.com/shorts, drive.google.com/file.</p>
-              <button type="submit" disabled={busy || !link.trim()}>Gắn link</button>
+              <p className="video-hint">{t("Hỗ trợ: youtube.com/watch, youtu.be, youtube.com/shorts, drive.google.com/file.")}</p>
+              <button type="submit" disabled={busy || !link.trim()}>{t("Gắn link")}</button>
             </form>
           ) : (
             <div>
@@ -311,12 +307,10 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
                 <input type="file" accept="video/mp4,video/webm,video/quicktime"
                        onChange={upload} disabled={busy} />
                 <span className="video-dropzone-text">
-                  {busy ? "Đang tải lên…" : "Chọn tệp video (mp4 / webm / mov, tối đa 200 MB)"}
+                  {busy ? t("Đang tải lên…") : t("Chọn tệp video (mp4 / webm / mov, tối đa 200 MB)")}
                 </span>
               </label>
-              <p className="video-hint">
-                Video tải lên mới chặn được tua và tính hoàn thành khi xem ≥ 80%.
-              </p>
+              <p className="video-hint">{t("Video tải lên mới chặn được tua và tính hoàn thành khi xem ≥ 80%.")}</p>
             </div>
           )}
         </div>

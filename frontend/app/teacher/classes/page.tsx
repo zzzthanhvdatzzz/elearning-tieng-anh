@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +16,7 @@ type Detail = {
 };
 
 export default function TeacherClassesPage() {
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [items, setItems] = useState<Klass[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -92,39 +95,37 @@ export default function TeacherClassesPage() {
 
   return (
     <>
-      <h1>Lớp của tôi</h1>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Lớp của tôi")}</h1>
+      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       {!detail && (
         <>
           <div className="card form">
-            <h2>Tạo lớp mới</h2>
+            <h2>{t("Tạo lớp mới")}</h2>
             <form onSubmit={createClass}>
-              <label>Tên lớp
-                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                       required placeholder="VD: 8A3 — Tiếng Anh" />
+              <label>{t("Tên lớp")}<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                       required placeholder={t("VD: 8A3 — Tiếng Anh")} />
               </label>
-              <label>Khối
-                <select value={form.grade} onChange={(e) => setForm((f) => ({ ...f, grade: e.target.value }))}>
-                  <option value="8">Khối 8 (THCS)</option>
-                  <option value="10">Khối 10 (THPT)</option>
+              <label>{t("Khối")}<select value={form.grade} onChange={(e) => setForm((f) => ({ ...f, grade: e.target.value }))}>
+                  <option value="8">{t("Khối 8 (THCS)")}</option>
+                  <option value="10">{t("Khối 10 (THPT)")}</option>
                 </select>
               </label>
-              <button type="submit">Tạo lớp và sinh mã</button>
+              <button type="submit">{t("Tạo lớp và sinh mã")}</button>
             </form>
           </div>
 
-          {items && items.length === 0 && <div className="card"><p>Bạn chưa có lớp nào.</p></div>}
+          {items && items.length === 0 && <div className="card"><p>{t("Bạn chưa có lớp nào.")}</p></div>}
           {items && items.length > 0 && (
             <table className="table">
-              <thead><tr><th>Lớp</th><th>Khối</th><th>Mã tham gia</th><th>Học sinh</th><th></th></tr></thead>
+              <thead><tr><th>{t("Lớp")}</th><th>{t("Khối")}</th><th>{t("Mã tham gia")}</th><th>{t("Học sinh")}</th><th></th></tr></thead>
               <tbody>
                 {items.map((k) => (
                   <tr key={k.id}>
                     <td>{k.name}</td><td>{k.grade}</td>
                     <td><code>{k.join_code}</code></td><td>{k.students}</td>
-                    <td><button type="button" className="link" onClick={() => open(k.id)}>Quản lý →</button></td>
+                    <td><button type="button" className="link" onClick={() => open(k.id)}>{t("Quản lý →")}</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -137,36 +138,35 @@ export default function TeacherClassesPage() {
         <>
           <p>
             <button type="button" className="link"
-                    onClick={() => { setDetail(null); load(); }}>← Về danh sách lớp</button>
+                    onClick={() => { setDetail(null); load(); }}>{t("← Về danh sách lớp")}</button>
           </p>
           <h2>{detail.klass.name}</h2>
-          <p>Mã tham gia: <code>{detail.klass.join_code}</code>{" "}
-            <span className="muted">— học sinh tự đăng ký bằng mã này</span></p>
-          <p><Link className="btn" href={`/teacher/classes/${detail.klass.id}/report`}>Xem báo cáo lớp →</Link></p>
+          <p>{t("Mã tham gia:") + " "}<code>{detail.klass.join_code}</code>{" "}
+            <span className="muted">{t("— học sinh tự đăng ký bằng mã này")}</span></p>
+          <p><Link className="btn" href={`/teacher/classes/${detail.klass.id}/report`}>{t("Xem báo cáo lớp →")}</Link></p>
 
           <div className="card form">
-            <h2>Thêm học sinh</h2>
+            <h2>{t("Thêm học sinh")}</h2>
             <form onSubmit={addStudent}>
-              <label>Email học sinh (em đó phải tự đăng ký trước)
-                <input type="email" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)}
+              <label>{t("Email học sinh (em đó phải tự đăng ký trước)")}<input type="email" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)}
                        required placeholder="hs@truong.edu.vn" />
               </label>
-              <button type="submit">Thêm vào lớp</button>
+              <button type="submit">{t("Thêm vào lớp")}</button>
             </form>
           </div>
 
           <div className="card">
-            <h2>Danh sách ({detail.roster.length})</h2>
-            {detail.roster.length === 0 ? <p className="muted">Chưa có học sinh nào.</p> : (
+            <h2>{t("Danh sách (")}{detail.roster.length})</h2>
+            {detail.roster.length === 0 ? <p className="muted">{t("Chưa có học sinh nào.")}</p> : (
               <table className="table">
-                <thead><tr><th>Họ tên</th><th>Email</th><th>CEFR</th><th></th></tr></thead>
+                <thead><tr><th>{t("Họ tên")}</th><th>Email</th><th>CEFR</th><th></th></tr></thead>
                 <tbody>
                   {detail.roster.map((r) => (
                     <tr key={r.id}>
-                      <td>{r.name}</td><td>{r.email}</td><td>{r.cefr ?? "chưa xếp"}</td>
+                      <td>{r.name}</td><td>{r.email}</td><td>{r.cefr ?? t("chưa xếp")}</td>
                       <td>
                         <button type="button" className="link"
-                                onClick={() => removeStudent(r.id)}>Xoá khỏi lớp</button>
+                                onClick={() => removeStudent(r.id)}>{t("Xoá khỏi lớp")}</button>
                       </td>
                     </tr>
                   ))}
@@ -176,49 +176,44 @@ export default function TeacherClassesPage() {
           </div>
 
           <div className="card form">
-            <h2>Giao bài</h2>
+            <h2>{t("Giao bài")}</h2>
             <form onSubmit={createAssignment}>
-              <label>Tên bài giao
-                <input value={asg.title} onChange={(e) => setAsg((a) => ({ ...a, title: e.target.value }))}
-                       required placeholder="VD: Luyện tập Unit 1 — L1" />
+              <label>{t("Tên bài giao")}<input value={asg.title} onChange={(e) => setAsg((a) => ({ ...a, title: e.target.value }))}
+                       required placeholder={t("VD: Luyện tập Unit 1 — L1")} />
               </label>
-              <label>Bài học
-                <select value={asg.lesson_id} onChange={(e) => setAsg((a) => ({ ...a, lesson_id: e.target.value }))}>
-                  <option value="">— Không gắn bài học —</option>
+              <label>{t("Bài học")}<select value={asg.lesson_id} onChange={(e) => setAsg((a) => ({ ...a, lesson_id: e.target.value }))}>
+                  <option value="">{t("— Không gắn bài học —")}</option>
                   {detail.lessons.map((l) => (
                     <option key={l.id} value={l.id}>{l.code} — {l.title}</option>
                   ))}
                 </select>
               </label>
-              <label>Loại
-                <select value={asg.kind} onChange={(e) => setAsg((a) => ({ ...a, kind: e.target.value }))}>
-                  <option value="practice">Trắc nghiệm (chấm tự động)</option>
-                  <option value="writing">Bài viết (giáo viên chấm rubric)</option>
+              <label>{t("Loại")}<select value={asg.kind} onChange={(e) => setAsg((a) => ({ ...a, kind: e.target.value }))}>
+                  <option value="practice">{t("Trắc nghiệm (chấm tự động)")}</option>
+                  <option value="writing">{t("Bài viết (giáo viên chấm rubric)")}</option>
                 </select>
               </label>
-              <label>Hạn nộp (giờ Việt Nam)
-                <input type="datetime-local" value={asg.deadline}
+              <label>{t("Hạn nộp (giờ Việt Nam)")}<input type="datetime-local" value={asg.deadline}
                        onChange={(e) => setAsg((a) => ({ ...a, deadline: e.target.value }))} />
               </label>
-              <label>Số lần làm tối đa
-                <input type="number" min={1} max={10} value={asg.max_attempts}
+              <label>{t("Số lần làm tối đa")}<input type="number" min={1} max={10} value={asg.max_attempts}
                        onChange={(e) => setAsg((a) => ({ ...a, max_attempts: e.target.value }))} />
               </label>
-              <button type="submit">Giao bài cho lớp</button>
+              <button type="submit">{t("Giao bài cho lớp")}</button>
             </form>
           </div>
 
           <div className="card">
-            <h2>Bài đã giao ({detail.assignments.length})</h2>
-            {detail.assignments.length === 0 ? <p className="muted">Chưa giao bài nào.</p> : (
+            <h2>{t("Bài đã giao (")}{detail.assignments.length})</h2>
+            {detail.assignments.length === 0 ? <p className="muted">{t("Chưa giao bài nào.")}</p> : (
               <table className="table">
-                <thead><tr><th>Bài</th><th>Loại</th><th>Hạn</th><th>Lượt</th></tr></thead>
+                <thead><tr><th>{t("Bài")}</th><th>{t("Loại")}</th><th>{t("Hạn")}</th><th>{t("Lượt")}</th></tr></thead>
                 <tbody>
                   {detail.assignments.map((a) => (
                     <tr key={a.id}>
                       <td>{a.title}</td>
-                      <td>{a.kind === "writing" ? "Viết" : a.kind === "speaking" ? "Nói" : a.kind === "placement" ? "Kiểm tra đầu vào" : "Trắc nghiệm"}</td>
-                      <td>{a.deadline ? new Date(a.deadline).toLocaleString("vi-VN") : "—"}</td>
+                      <td>{a.kind === "writing" ? t("Viết") : a.kind === "speaking" ? t("Nói") : a.kind === "placement" ? t("Kiểm tra đầu vào") : t("Trắc nghiệm")}</td>
+                      <td>{a.deadline ? new Date(a.deadline).toLocaleString(locale) : "—"}</td>
                       <td>{a.max_attempts}</td>
                     </tr>
                   ))}

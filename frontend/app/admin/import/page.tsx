@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, API } from "@/lib/api";
@@ -8,6 +10,7 @@ type Lesson = { id: number; code: string; title: string };
 type Result = { added: number; errors: { row: number; reason: string }[] };
 
 export default function AdminImportPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [lessonId, setLessonId] = useState("");
@@ -47,8 +50,8 @@ export default function AdminImportPage() {
     if (!result || result.errors.length === 0) return;
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [
-      ["Dòng", "Lý do"].map(esc).join(","),
-      ...result.errors.map((e) => [e.row, e.reason].map(esc).join(",")),
+      [t("Dòng"), t("Lý do")].map(esc).join(","),
+      ...result.errors.map((e) => [e.row, t(e.reason)].map(esc).join(",")),
     ];
     const csv = "\uFEFF" + lines.join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -64,42 +67,35 @@ export default function AdminImportPage() {
 
   return (
     <>
-      <h1>Import câu hỏi từ Excel</h1>
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Import câu hỏi từ Excel")}</h1>
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card form">
-        <label>Bài học nhận câu hỏi
-          <select value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
+        <label>{t("Bài học nhận câu hỏi")}<select value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
             {lessons.map((l) => <option key={l.id} value={l.id}>{l.code} — {l.title}</option>)}
           </select>
         </label>
-        <label>File Excel (.xlsx, tối đa 5 MB)
-          <input type="file" accept=".xlsx,.xlsm" disabled={busy}
+        <label>{t("File Excel (.xlsx, tối đa 5 MB)")}<input type="file" accept=".xlsx,.xlsm" disabled={busy}
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
         </label>
-        <p className="muted">
-          Cột bắt buộc: skill | prompt | option_a | option_b | option_c | option_d |
-          correct_key | explanation. Dòng sai bị bỏ qua và liệt kê lý do.
-        </p>
+        <p className="muted">{t("Cột bắt buộc: skill | prompt | option_a | option_b | option_c | option_d | correct_key | explanation. Dòng sai bị bỏ qua và liệt kê lý do.")}</p>
       </div>
 
       {result && (
         <div className="card">
           <div className="row-between">
-            <h2>Kết quả</h2>
+            <h2>{t("Kết quả")}</h2>
             {result.errors.length > 0 && (
-              <button type="button" className="btn" onClick={downloadErrorsCsv}>
-                Tải báo cáo lỗi (.csv)
-              </button>
+              <button type="button" className="btn" onClick={downloadErrorsCsv}>{t("Tải báo cáo lỗi (.csv)")}</button>
             )}
           </div>
-          <p><b>{result.added}</b> câu hợp lệ đã thêm ·{" "}
-            <b className="wrong">{result.errors.length}</b> dòng lỗi</p>
+          <p><b>{result.added}</b>{" " + t("câu hợp lệ đã thêm ·")}{" "}
+            <b className="wrong">{result.errors.length}</b>{" " + t("dòng lỗi")}</p>
           {result.errors.length > 0 && (
             <table className="table">
-              <thead><tr><th>Dòng</th><th>Lý do</th></tr></thead>
+              <thead><tr><th>{t("Dòng")}</th><th>{t("Lý do")}</th></tr></thead>
               <tbody>
-                {result.errors.map((e, i) => <tr key={`${e.row}-${i}`}><td>{e.row}</td><td>{e.reason}</td></tr>)}
+                {result.errors.map((e, i) => <tr key={`${e.row}-${i}`}><td>{e.row}</td><td>{t(e.reason)}</td></tr>)}
               </tbody>
             </table>
           )}

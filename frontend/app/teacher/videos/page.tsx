@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -17,6 +19,7 @@ const SKILL: Record<string, string> = {
 };
 
 export default function TeacherVideosPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [grades, setGrades] = useState<number[]>([]);
@@ -58,35 +61,33 @@ export default function TeacherVideosPage() {
     <div className="video-admin">
       <header className="video-admin-head">
         <div>
-          <h1>Video bài giảng</h1>
+          <h1>{t("Video bài giảng")}</h1>
           <p className="muted">
-            {rows ? `${withVideo}/${rows.length} bài đã có video` : "Đang tải…"}
-            {grades.length > 0 && ` · khối ${grades.join(", ")}`}
+            {rows ? t("{1}/{2} bài đã có video", withVideo, rows.length) : t("Đang tải…")}
+            {grades.length > 0 && t(" · khối {1}", grades.join(", "))}
           </p>
         </div>
         <input className="video-search" value={q} onChange={(e) => setQ(e.target.value)}
-               placeholder="Tìm theo mã bài, tên bài, Unit…" />
+               placeholder={t("Tìm theo mã bài, tên bài, Unit…")} />
       </header>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="video-admin-body">
-        <aside className="video-list" aria-label="Danh sách bài học">
+        <aside className="video-list" aria-label={t("Danh sách bài học")}>
           <div className="video-filters">
             <select value={grade} onChange={(e) => setGrade(e.target.value === "" ? "" : Number(e.target.value))}>
-              <option value="">Tất cả khối</option>
-              {grades.map((g) => <option key={g} value={g}>Khối {g}</option>)}
+              <option value="">{t("Tất cả khối")}</option>
+              {grades.map((g) => <option key={g} value={g}>{t("Khối") + " "}{g}</option>)}
             </select>
             <label className="video-check">
               <input type="checkbox" checked={onlyMissing}
-                     onChange={(e) => setOnlyMissing(e.target.checked)} />
-              Chưa có video
-            </label>
+                     onChange={(e) => setOnlyMissing(e.target.checked)} />{t("Chưa có video")}</label>
           </div>
 
-          {!shown && <p className="muted" style={{ padding: ".8rem" }}>Đang tải…</p>}
+          {!shown && <p className="muted" style={{ padding: ".8rem" }}>{t("Đang tải…")}</p>}
           {shown && shown.length === 0 && (
-            <p className="muted" style={{ padding: ".8rem" }}>Không có bài nào khớp bộ lọc.</p>
+            <p className="muted" style={{ padding: ".8rem" }}>{t("Không có bài nào khớp bộ lọc.")}</p>
           )}
           <ul className="video-items">
             {shown?.map((r) => (
@@ -97,7 +98,7 @@ export default function TeacherVideosPage() {
                   <span className="video-item-dot" data-state={r.video_kind ? "yes" : "no"} aria-hidden />
                   <span className="video-item-text">
                     <b>{r.code}</b> {r.title}
-                    <em>{r.unit} · {SKILL[r.skill] ?? r.skill}</em>
+                    <em>{r.unit} · {t(SKILL[r.skill] ?? r.skill)}</em>
                   </span>
                 </button>
               </li>
@@ -110,19 +111,19 @@ export default function TeacherVideosPage() {
             <>
               <div className="video-detail-head">
                 <div>
-                  <p className="video-kicker">Khối {current.grade} · {SKILL[current.skill] ?? current.skill}</p>
+                  <p className="video-kicker">{t("Khối") + " "}{current.grade} · {t(SKILL[current.skill] ?? current.skill)}</p>
                   <h2>{current.code} — {current.title}</h2>
                   <p className="muted">{current.unit}</p>
                 </div>
                 <span className={`video-status${current.video_kind ? " on" : ""}`}>
-                  {current.video_kind === "embed" ? "Link ngoài"
-                    : current.video_kind === "file" ? "Đã tải lên" : "Chưa có video"}
+                  {current.video_kind === "embed" ? t("Link ngoài")
+                    : current.video_kind === "file" ? t("Đã tải lên") : t("Chưa có video")}
                 </span>
               </div>
               <VideoBlock lessonId={String(current.id)} onChanged={load} />
             </>
           ) : (
-            <div className="card"><p className="muted">Chọn một bài ở danh sách bên trái.</p></div>
+            <div className="card"><p className="muted">{t("Chọn một bài ở danh sách bên trái.")}</p></div>
           )}
         </main>
       </div>

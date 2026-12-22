@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +21,7 @@ type Result = {
 const DRAFT_KEY = (id: string) => `draft-writing-${id}`;
 
 export default function WritingView({ lessonId }: { lessonId: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [state, setState] = useState<State | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -62,32 +65,32 @@ export default function WritingView({ lessonId }: { lessonId: string }) {
     }
   }
 
-  if (error && !state) return <div className="alert alert-error">{error}</div>;
-  if (!state) return <p className="muted">Đang tải…</p>;
+  if (error && !state) return <div className="alert alert-error">{t(error)}</div>;
+  if (!state) return <p className="muted">{t("Đang tải…")}</p>;
 
   if (result?.submission) {
     const s = result.submission;
     return (
       <>
-        <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
-        <h1>Bài viết của tôi</h1>
+        <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+        <h1>{t("Bài viết của tôi")}</h1>
         <div className="card">
-          <p className="muted">Lượt {s.attempt_no}</p>
+          <p className="muted">{t("Lượt") + " "}{s.attempt_no}</p>
           <blockquote className="essay-view" style={{ whiteSpace: "pre-wrap" }}>{s.text}</blockquote>
         </div>
         {s.score !== null ? (
           <>
             <div className="card score-card">
               <p className="score">{s.score}<span>/10</span></p>
-              <p className="muted">Điểm do giáo viên chấm theo 4 tiêu chí</p>
+              <p className="muted">{t("Điểm do giáo viên chấm theo 4 tiêu chí")}</p>
             </div>
             <div className="card">
-              <h2>Nhận xét của giáo viên</h2>
+              <h2>{t("Nhận xét của giáo viên")}</h2>
               <table className="table">
-                <thead><tr><th>Tiêu chí</th><th>Điểm (0–2,5)</th></tr></thead>
+                <thead><tr><th>{t("Tiêu chí")}</th><th>{t("Điểm (0–2,5)")}</th></tr></thead>
                 <tbody>
                   {Object.entries(result.rubric).map(([c, v]) => (
-                    <tr key={c}><td>{result.labels[c] ?? c}</td><td>{v}</td></tr>
+                    <tr key={c}><td>{t(result.labels[c] ?? c)}</td><td>{v}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -95,7 +98,7 @@ export default function WritingView({ lessonId }: { lessonId: string }) {
             </div>
           </>
         ) : (
-          <div className="card"><p><strong>Đang chờ giáo viên chấm.</strong></p></div>
+          <div className="card"><p><strong>{t("Đang chờ giáo viên chấm.")}</strong></p></div>
         )}
       </>
     );
@@ -103,26 +106,25 @@ export default function WritingView({ lessonId }: { lessonId: string }) {
 
   return (
     <>
-      <p className="muted"><Link href={`/lesson/${lessonId}`}>← Về bài học</Link></p>
-      <h1>Luyện viết: {state.lesson.title}</h1>
-      <p className="muted">Lượt còn {state.attempts_left}/{state.max_attempts}</p>
-      {error && <div className="alert alert-error">{error}</div>}
+      <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+      <h1>{t("Luyện viết:") + " "}{state.lesson.title}</h1>
+      <p className="muted">{t("Lượt còn") + " "}{state.attempts_left}/{state.max_attempts}</p>
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card">
-        <h2>Đề bài</h2>
+        <h2>{t("Đề bài")}</h2>
         <p>{state.prompt}</p>
-        <p className="muted">Tối thiểu {state.min_words} từ. Nháp tự lưu trên máy này mỗi 10 giây.</p>
+        <p className="muted">{t("Tối thiểu") + " "}{state.min_words}{" " + t("từ. Nháp tự lưu trên máy này mỗi 10 giây.")}</p>
       </div>
 
       <div className="card form">
         <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)}
                   placeholder="Write your paragraph here..." />
-        <p className="muted">
-          Số từ: {words}
-          {words < state.min_words && <span className="wrong"> (dưới {state.min_words} từ, giáo viên sẽ nhắc)</span>}
+        <p className="muted">{t("Số từ:") + " "}{words}
+          {words < state.min_words && <span className="wrong">{" " + t("(dưới") + " "}{state.min_words}{" " + t("từ, giáo viên sẽ nhắc)")}</span>}
         </p>
         <button type="button" className="btn" onClick={submit} disabled={busy || words < 20}>
-          {busy ? "Đang nộp…" : "Nộp bài"}
+          {busy ? t("Đang nộp…") : t("Nộp bài")}
         </button>
       </div>
     </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +18,7 @@ type Report = {
 };
 
 export default function ReportView({ studentId }: { studentId: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -29,32 +32,32 @@ export default function ReportView({ studentId }: { studentId: string }) {
       });
   }, [studentId, router]);
 
-  if (error) return <div className="alert alert-error">{error}</div>;
-  if (!report) return <p className="muted">Đang tải báo cáo…</p>;
+  if (error) return <div className="alert alert-error">{t(error)}</div>;
+  if (!report) return <p className="muted">{t("Đang tải báo cáo…")}</p>;
 
   return (
     <>
-      <p className="muted"><Link href="/parent">← Về trang phụ huynh</Link></p>
+      <p className="muted"><Link href="/parent">{t("← Về trang phụ huynh")}</Link></p>
       <h1>{report.student.name}</h1>
 
       <div className="card stats">
-        <span><b>{report.minutes}</b> phút học</span>
+        <span><b>{report.minutes}</b>{" " + t("phút học")}</span>
         {report.videos && report.videos.videos_total > 0 && (
-          <span><b>{report.videos.videos_completed}/{report.videos.videos_total}</b> video đã xem xong</span>
+          <span><b>{report.videos.videos_completed}/{report.videos.videos_total}</b>{" " + t("video đã xem xong")}</span>
         )}
-        <span><b>{report.submitted}</b> bài đã nộp</span>
-        <span><b>{report.student.cefr ?? "chưa xếp"}</b> trình độ</span>
+        <span><b>{report.submitted}</b>{" " + t("bài đã nộp")}</span>
+        <span><b>{report.student.cefr ?? t("chưa xếp")}</b>{" " + t("trình độ")}</span>
       </div>
 
       <div className="card">
-        <h2>Điểm theo kỹ năng</h2>
-        {report.skills.length === 0 ? <p className="muted">Chưa có bài nào được chấm.</p> : (
+        <h2>{t("Điểm theo kỹ năng")}</h2>
+        {report.skills.length === 0 ? <p className="muted">{t("Chưa có bài nào được chấm.")}</p> : (
           <table className="table">
-            <thead><tr><th>Kỹ năng</th><th>Điểm trung bình</th></tr></thead>
+            <thead><tr><th>{t("Kỹ năng")}</th><th>{t("Điểm trung bình")}</th></tr></thead>
             <tbody>
               {report.skills.map((s) => (
                 <tr key={s.skill}>
-                  <td>{s.label}</td>
+                  <td>{t(s.label)}</td>
                   <td>{s.weak ? <span className="wrong">{s.avg}</span> : s.avg}</td>
                 </tr>
               ))}
@@ -62,12 +65,12 @@ export default function ReportView({ studentId }: { studentId: string }) {
           </table>
         )}
         {report.weakest && (
-          <p className="explain">Con đang yếu nhất ở <b>{report.weakest.label}</b>. Nên nhắc con luyện thêm.</p>
+          <p className="explain">{t("Con đang yếu nhất ở") + " "}<b>{t(report.weakest.label)}</b>{t(". Nên nhắc con luyện thêm.")}</p>
         )}
       </div>
 
       <div className="card">
-        <h2>Thời gian học 6 tuần gần đây</h2>
+        <h2>{t("Thời gian học 6 tuần gần đây")}</h2>
         <WeeklyChart data={report.weekly} />
       </div>
     </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +10,7 @@ import { api, ApiError } from "@/lib/api";
 type Child = { student_id: number; name: string; status: string };
 
 export default function ParentPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [items, setItems] = useState<Child[] | null>(null);
   const [email, setEmail] = useState("");
@@ -45,39 +48,38 @@ export default function ParentPage() {
 
   return (
     <>
-      <h1>Báo cáo của con</h1>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Báo cáo của con")}</h1>
+      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card form">
-        <h2>Liên kết với tài khoản của con</h2>
-        <p className="muted">Nhập email học sinh; giáo viên bộ môn duyệt trước khi bạn xem dữ liệu (BR3).</p>
+        <h2>{t("Liên kết với tài khoản của con")}</h2>
+        <p className="muted">{t("Nhập email học sinh; giáo viên bộ môn duyệt trước khi bạn xem dữ liệu (BR3).")}</p>
         <form onSubmit={link}>
-          <label>Email của con
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+          <label>{t("Email của con")}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
                    placeholder="hs@truong.edu.vn" />
           </label>
-          <button type="submit">Gửi yêu cầu liên kết</button>
+          <button type="submit">{t("Gửi yêu cầu liên kết")}</button>
         </form>
       </div>
 
       {items && items.length > 0 && (
         <div className="card">
-          <h2>Các con ({items.length})</h2>
+          <h2>{t("Các con (")}{items.length})</h2>
           <ul className="lesson-list">
             {items.map((c) => (
               <li key={c.student_id}>
                 {c.status === "approved"
                   ? <Link href={`/parent/report/${c.student_id}`}>{c.name}</Link>
-                  : <span>{c.name} <span className="muted">(chờ duyệt)</span></span>}
+                  : <span>{c.name} <span className="muted">{t("(chờ duyệt)")}</span></span>}
                 {" "}
-                <button type="button" className="link" onClick={() => unlink(c.student_id)}>Huỷ liên kết</button>
+                <button type="button" className="link" onClick={() => unlink(c.student_id)}>{t("Huỷ liên kết")}</button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {items && items.length === 0 && <div className="card"><p className="muted">Chưa có liên kết nào.</p></div>}
+      {items && items.length === 0 && <div className="card"><p className="muted">{t("Chưa có liên kết nào.")}</p></div>}
     </>
   );
 }

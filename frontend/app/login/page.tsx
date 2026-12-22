@@ -1,11 +1,14 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError, Me } from "@/lib/api";
 
 export default function LoginPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,21 +40,18 @@ export default function LoginPage() {
 
   return (
     <>
-      <h1>Đăng nhập</h1>
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Đăng nhập")}</h1>
+      {error && <div className="alert alert-error">{t(error)}</div>}
       <form className="card form" onSubmit={submit}>
         <label>
           Email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
-        <label>
-          Mật khẩu
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        <label>{t("Mật khẩu")}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
-        <button type="submit" disabled={busy}>{busy ? "Đang vào…" : "Đăng nhập"}</button>
+        <button type="submit" disabled={busy}>{busy ? t("Đang vào…") : t("Đăng nhập")}</button>
       </form>
-      <p className="muted">
-        Chưa có tài khoản? <Link href="/register">Đăng ký bằng mã lớp</Link>
+      <p className="muted">{t("Chưa có tài khoản?") + " "}<Link href="/register">{t("Đăng ký bằng mã lớp")}</Link>
       </p>
     </>
   );

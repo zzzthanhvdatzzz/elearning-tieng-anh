@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -19,6 +21,7 @@ const LABEL: Record<string, string> = {
 };
 
 export default function AdminUsersPage() {
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
@@ -114,38 +117,34 @@ export default function AdminUsersPage() {
 
   return (
     <>
-      <h1>Tài khoản</h1>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{flash}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Tài khoản")}</h1>
+      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card form">
-        <h2>Tạo tài khoản</h2>
+        <h2>{t("Tạo tài khoản")}</h2>
         <form onSubmit={create}>
           <label>Email <input type="email" value={form.email}
                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required /></label>
-          <label>Họ tên <input value={form.full_name}
+          <label>{t("Họ tên") + " "}<input value={form.full_name}
                  onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} /></label>
-          <label>Vai trò
-            <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-              {roles.map((r) => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}
+          <label>{t("Vai trò")}<select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+              {roles.map((r) => <option key={r} value={r}>{t(LABEL[r] ?? r)}</option>)}
             </select>
           </label>
-          <label>Mật khẩu ban đầu (≥ 8 ký tự)
-            <input value={form.password} minLength={8} required
+          <label>{t("Mật khẩu ban đầu (≥ 8 ký tự)")}<input value={form.password} minLength={8} required
                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
           </label>
-          <button type="submit">Tạo tài khoản</button>
+          <button type="submit">{t("Tạo tài khoản")}</button>
         </form>
       </div>
 
       <div className="card form">
-        <label>Tìm theo email hoặc tên
-          <input value={filter.q} onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
+        <label>{t("Tìm theo email hoặc tên")}<input value={filter.q} onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
         </label>
-        <label>Lọc vai trò
-          <select value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
-            <option value="">— tất cả —</option>
-            {roles.map((r) => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}
+        <label>{t("Lọc vai trò")}<select value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
+            <option value="">{t("— tất cả —")}</option>
+            {roles.map((r) => <option key={r} value={r}>{t(LABEL[r] ?? r)}</option>)}
           </select>
         </label>
       </div>
@@ -155,11 +154,11 @@ export default function AdminUsersPage() {
           <thead>
             <tr>
               <th>Email</th>
-              <th>Họ tên</th>
-              <th>Vai trò &amp; Vai trò phụ (BR1)</th>
-              <th>Đăng nhập cuối</th>
-              <th>Trạng thái</th>
-              <th>Đặt lại mật khẩu</th>
+              <th>{t("Họ tên")}</th>
+              <th>{t("Vai trò & Vai trò phụ (BR1)")}</th>
+              <th>{t("Đăng nhập cuối")}</th>
+              <th>{t("Trạng thái")}</th>
+              <th>{t("Đặt lại mật khẩu")}</th>
               <th></th>
             </tr>
           </thead>
@@ -169,11 +168,11 @@ export default function AdminUsersPage() {
                 <td>{u.email}</td>
                 <td>{u.full_name || "—"}</td>
                 <td>
-                  <div><b>{LABEL[u.role] ?? u.role}</b></div>
+                  <div><b>{t(LABEL[u.role] ?? u.role)}</b></div>
                   {(u.extra_roles?.length ?? 0) > 0 && (
                     <div style={{ display: "flex", gap: ".25rem", flexWrap: "wrap", marginTop: ".25rem" }}>
                       {u.extra_roles!.map((er) => (
-                        <span key={er} className="skill">{LABEL[er] ?? er}</span>
+                        <span key={er} className="skill">{t(LABEL[er] ?? er)}</span>
                       ))}
                     </div>
                   )}
@@ -186,21 +185,21 @@ export default function AdminUsersPage() {
                           disabled={busyId === u.id}
                           onChange={(e) => toggleExtraRole(u, r, e.target.checked)}
                         />
-                        {LABEL[r] ?? r}
+                        {t(LABEL[r] ?? r)}
                       </label>
                     ))}
                   </div>
                 </td>
                 <td className="muted">
-                  {u.last_login_at ? new Date(u.last_login_at).toLocaleString("vi-VN") : "Chưa đăng nhập"}
+                  {u.last_login_at ? new Date(u.last_login_at).toLocaleString(locale) : t("Chưa đăng nhập")}
                 </td>
-                <td>{u.active ? <span className="done">đang hoạt động</span> : <span className="wrong">đã khoá</span>}</td>
+                <td>{u.active ? <span className="done">{t("đang hoạt động")}</span> : <span className="wrong">{t("đã khoá")}</span>}</td>
                 <td>
                   <div style={{ display: "flex", gap: ".35rem", alignItems: "center" }}>
                     <input
                       type="password"
                       minLength={8}
-                      placeholder="Mật khẩu mới (≥8)"
+                      placeholder={t("Mật khẩu mới (≥8)")}
                       value={pwMap[u.id] ?? ""}
                       onChange={(e) => setPwMap((m) => ({ ...m, [u.id]: e.target.value }))}
                       style={{ width: "135px", padding: ".35rem .5rem", borderRadius: "8px", border: "1px solid var(--line)" }}
@@ -210,14 +209,12 @@ export default function AdminUsersPage() {
                       className="link"
                       disabled={busyId === u.id}
                       onClick={() => resetPassword(u)}
-                    >
-                      Đặt lại
-                    </button>
+                    >{t("Đặt lại")}</button>
                   </div>
                 </td>
                 <td>
                   <button type="button" className="link" onClick={() => toggle(u.id)}>
-                    {u.active ? "Khoá" : "Mở khoá"}
+                    {u.active ? t("Khoá") : t("Mở khoá")}
                   </button>
                 </td>
               </tr>
@@ -228,12 +225,12 @@ export default function AdminUsersPage() {
 
       {rows && total > 0 && (
         <div className="row-between" style={{ marginTop: ".8rem" }}>
-          <span className="muted">{total} tài khoản · trang {page}/{pages}</span>
+          <span className="muted">{total}{" " + t("tài khoản · trang") + " "}{page}/{pages}</span>
           <span style={{ display: "flex", gap: ".5rem" }}>
             <button type="button" className="btn" disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}>← Trước</button>
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}>{t("← Trước")}</button>
             <button type="button" className="btn" disabled={page >= pages}
-                    onClick={() => setPage((p) => Math.min(pages, p + 1))}>Sau →</button>
+                    onClick={() => setPage((p) => Math.min(pages, p + 1))}>{t("Sau →")}</button>
           </span>
         </div>
       )}
