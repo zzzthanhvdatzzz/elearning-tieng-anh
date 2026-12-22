@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
     Assignment,
     Class,
+    DailyStudyTime,
     Enrollment,
     Lesson,
     Progress,
@@ -22,6 +23,7 @@ from app.models import (
     Submission,
     User,
 )
+from app.services.assignments import VIETNAM_TIME
 
 SKILL_LABELS = {
     "grammar": "Ngữ pháp", "reading": "Đọc hiểu", "listening": "Nghe",
@@ -30,13 +32,18 @@ SKILL_LABELS = {
 PASS_MARK = 5.0
 
 
-def _skill_rows(db: OrmSession, student_id: int) -> list[dict]:
-    rows = db.execute(
+def _skill_rows(db: OrmSession, student_id: int,
+                period: tuple[datetime, datetime] | None = None) -> list[dict]:
+    query = (
         select(Submission, Assignment, Lesson)
         .join(Assignment, Assignment.id == Submission.assignment_id)
         .outerjoin(Lesson, Lesson.id == Assignment.lesson_id)
         .where(Submission.student_id == student_id, Submission.final_score.is_not(None))
-    ).all()
+    )
+    if period is not None:
+        graded_at = func.coalesce(Submission.graded_at, Submission.submitted_at)
+        query = query.where(graded_at >= period[0], graded_at < period[1])
+    rows = db.execute(query).all()
 
     buckets: dict[str, list[float]] = {}
     for sub, assignment, lesson in rows:
@@ -66,26 +73,43 @@ def _videos(db: OrmSession, student) -> dict:
     return {k: s[k] for k in ("videos_total", "videos_completed", "watched_seconds", "percent")}
 
 
-def _weekly(db: OrmSession, student_id: int, weeks: int = 6) -> list[dict]:
-    """Số phút học theo tuần (dựa trên last_seen_at của progress).
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
 
-    Biên trên phải là ĐẦU NGÀY MAI, không phải 00:00 hôm nay — nếu không, mọi hoạt động
-    trong ngày hôm nay bị loại khỏi tuần hiện tại và cột cuối luôn bằng 0.
-    """
-    now = datetime.utcnow()
-    today = now.date()
-    out = []
-    for i in range(weeks - 1, -1, -1):
-        start = today - timedelta(days=7 * (i + 1))
-        end = today - timedelta(days=7 * i)
-        rows = db.execute(
-            select(Progress).where(Progress.student_id == student_id,
-                                   Progress.last_seen_at >= datetime.combine(start, datetime.min.time()),
-                                   Progress.last_seen_at < datetime.combine(end + timedelta(days=1),
-                                                                            datetime.min.time()))
-        ).scalars()
-        out.append({"label": f"tuần {weeks - i}", "minutes": round(sum(p.seconds for p in rows) / 60)})
-    return out
+
+def _study_days(db: OrmSession, student_id: int, start: date, end: date):
+    return db.scalars(select(DailyStudyTime).where(
+        DailyStudyTime.student_id == student_id, DailyStudyTime.day >= start, DailyStudyTime.day < end,
+    ))
+
+
+def _weekly(db: OrmSession, student_id: int, weeks: int = 6) -> list[dict]:
+    today = datetime.now(VIETNAM_TIME).date()
+    first = week_start(today) - timedelta(weeks=weeks - 1)
+    seconds = [0] * weeks
+    for row in _study_days(db, student_id, first, today + timedelta(days=1)):
+        seconds[(row.day - first).days // 7] += row.seconds
+    return [{"label": f"tuần {i}", "minutes": round(value / 60)} for i, value in enumerate(seconds, start=1)]
+
+
+def weekly_summary(db: OrmSession, student_id: int, start: date) -> dict:
+    """Thống kê một tuần ISO theo giờ Việt Nam, từ thứ Hai đến hết Chủ nhật."""
+    end = start + timedelta(weeks=1)
+    start_utc, end_utc = (
+        datetime.combine(day, time.min, tzinfo=VIETNAM_TIME)
+        .astimezone(timezone.utc).replace(tzinfo=None)
+        for day in (start, end)
+    )
+    skills = _skill_rows(db, student_id, (start_utc, end_utc))
+    return {
+        "minutes": round(sum(row.seconds for row in _study_days(db, student_id, start, end)) / 60),
+        "submission_count": db.scalar(select(func.count()).select_from(Submission).where(
+            Submission.student_id == student_id, Submission.submitted_at >= start_utc,
+            Submission.submitted_at < end_utc,
+        )),
+        "skills": skills,
+        "weakest": min((skill for skill in skills if skill["weak"]), key=lambda skill: skill["avg"], default=None),
+    }
 
 
 def _submissions(db: OrmSession, student_id: int, limit: int = 12) -> list[dict]:

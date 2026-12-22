@@ -12,7 +12,7 @@
           <td>{{ t.assignment.title }}</td>
           <td>
             {% if t.assignment.deadline %}
-              {{ t.assignment.deadline.strftime("%d/%m/%Y %H:%M") }}
+              {{ deadline_label(t.assignment.deadline) }}
               {% if t.overdue %}<span class="wrong">(đã quá hạn)</span>{% endif %}
             {% else %}<span class="muted">không hạn</span>{% endif %}
           </td>
@@ -21,10 +21,14 @@
           <td>
             {% if t.assignment.lesson_id %}
               {% if t.assignment.kind == "writing" %}
-                <a href="/writing/{{ t.assignment.lesson_id }}">Viết bài →</a>
+                <a href="/writing/{{ t.assignment.lesson_id }}?assignment_id={{ t.assignment.id }}">Viết bài →</a>
+              {% elif t.assignment.kind == "speaking" %}
+                <a href="/speaking/{{ t.assignment.lesson_id }}">Luyện nói →</a>
               {% else %}
-                <a href="/practice/{{ t.assignment.lesson_id }}">Làm bài →</a>
+                <a href="/practice/{{ t.assignment.lesson_id }}?assignment_id={{ t.assignment.id }}">Làm bài →</a>
               {% endif %}
+            {% else %}
+              <span class="muted">Giáo viên chưa gắn bài học</span>
             {% endif %}
           </td>
         </tr>

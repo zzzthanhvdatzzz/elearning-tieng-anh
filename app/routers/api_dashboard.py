@@ -50,7 +50,7 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "todo_count": len(pending_todo),
             "todo": [{"id": t["assignment"].id, "title": t["assignment"].title,
                       "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
-                      "deadline": t["assignment"].deadline.isoformat() if t["assignment"].deadline else None,
+                      "deadline": asg_svc.deadline_iso(t["assignment"].deadline),
                       "attempts_left": t["attempts_left"]} for t in pending_todo[:5]],
             "recent": [{"id": s.id, "title": a.title, "kind": a.kind,
                         "score": s.final_score, "status": s.status,

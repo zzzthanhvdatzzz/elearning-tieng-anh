@@ -2,20 +2,20 @@
 
 Bản dựng theo báo cáo `Bao_cao_Nhom05.docx` (bước 1–4 đã xong, repo này là bước 5 trở đi).
 
-## Chạy trong 4 lệnh
+## Chạy trên máy phát triển
 
 ```bash
 cd ~/Documents/elearning-nhom05
 uv venv .venv                        # chỉ lần đầu
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload --port 8000
+.venv/bin/python scripts/migrate_db.py
+.venv/bin/python -m uvicorn app.main:app --reload --port 8010
 ```
 
 Mở http://127.0.0.1:8010 — kiểm tra http://127.0.0.1:8010/health trả `{"status":"ok","db":"ok"}`.
-(Cổng 8000 đang bị app VDL Timesheet chiếm trên máy này, nên dùng 8010.)
 Tài liệu API tự sinh: http://127.0.0.1:8010/docs
 
-Chạy test: `.venv/bin/python -m pytest -q` (75 test, ~3,5 phút vì mỗi test dựng lại CSDL)
+Chạy test: `.venv/bin/python -m pytest tests -q`.
 
 Nạp dữ liệu mẫu: `.venv/bin/python -m app.seed`
 → giáo viên `gv.an@truong.edu.vn` / `matkhau123`, mã lớp `8A1X21`, 25 câu kiểm tra đầu vào.

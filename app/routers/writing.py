@@ -21,12 +21,12 @@ router = APIRouter(tags=["writing"])
 @router.get("/writing/{lesson_id}", response_class=HTMLResponse)
 def writing_form(lesson_id: int, request: Request,
                  user: User = Depends(role_required("student")),
-                 db: OrmSession = Depends(get_db)):
-    state = svc.writing_state(db, user, lesson_id)
+                 db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    state = svc.writing_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     if state["attempts_left"] <= 0 and state["last"] is not None:
-        return RedirectResponse(f"/writing/{lesson_id}/result", status_code=303)
+        return RedirectResponse(f"/writing/{lesson_id}/result?assignment_id={state['assignment'].id}", status_code=303)
     return templates.TemplateResponse(
         request, "writing_form.html",
         {"user": user, "title": "Luyện viết", **state},
@@ -36,24 +36,24 @@ def writing_form(lesson_id: int, request: Request,
 @router.post("/writing/{lesson_id}/submit")
 def writing_submit(lesson_id: int, request: Request, text: str = Form(""),
                    user: User = Depends(role_required("student")),
-                   db: OrmSession = Depends(get_db)):
-    submission, error = svc.submit_writing(db, user, lesson_id, text)
+                   db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    submission, error = svc.submit_writing(db, user, lesson_id, text, assignment_id)
     if error:
-        state = svc.writing_state(db, user, lesson_id)
+        state = svc.writing_state(db, user, lesson_id, assignment_id)
         if state is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
         return templates.TemplateResponse(
             request, "writing_form.html",
-            {"user": user, "error": error, **state}, status_code=422,
+            {"user": user, "error": error, "draft_text": text, **state}, status_code=422,
         )
-    return RedirectResponse(f"/writing/{lesson_id}/result", status_code=303)
+    return RedirectResponse(f"/writing/{lesson_id}/result?assignment_id={submission.assignment_id}", status_code=303)
 
 
 @router.get("/writing/{lesson_id}/result", response_class=HTMLResponse)
 def writing_result(lesson_id: int, request: Request,
                    user: User = Depends(role_required("student")),
-                   db: OrmSession = Depends(get_db)):
-    state = svc.writing_state(db, user, lesson_id)
+                   db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    state = svc.writing_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     last = state["last"]

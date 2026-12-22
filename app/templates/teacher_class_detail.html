@@ -58,8 +58,8 @@
       <input type="text" name="title" required placeholder="VD: Luyện tập Unit 1 — L1">
     </label>
     <label>Bài học
-      <select name="lesson_id">
-        <option value="0">— Không gắn bài học —</option>
+      <select name="lesson_id" required>
+        <option value="">Chọn bài học</option>
         {% for l in lessons %}
           <option value="{{ l.id }}">{{ l.title }}</option>
         {% endfor %}

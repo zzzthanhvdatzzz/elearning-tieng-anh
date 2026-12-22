@@ -9,6 +9,7 @@ import { api, ApiError } from "@/lib/api";
 
 type State = {
   lesson: { id: number; title: string }; prompt: string; min_words: number;
+  assignment_id: number; student_id: number;
   attempts_left: number; max_attempts: number;
   last: { id: number; text: string; status: string; score: number | null } | null;
 };
@@ -18,9 +19,9 @@ type Result = {
   attempts_left: number;
 };
 
-const DRAFT_KEY = (id: string) => `draft-writing-${id}`;
+const draftKeyFor = (state: State) => `draft-writing:${state.student_id}:${state.assignment_id}`;
 
-export default function WritingView({ lessonId }: { lessonId: string }) {
+export default function WritingView({ lessonId, assignmentId }: { lessonId: string; assignmentId?: string }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [state, setState] = useState<State | null>(null);
@@ -30,33 +31,40 @@ export default function WritingView({ lessonId }: { lessonId: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<State>(`/api/writing/${lessonId}`)
+    const query = assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
+    api<State>(`/api/writing/${lessonId}${query}`)
       .then((s) => {
         setState(s);
-        const saved = localStorage.getItem(DRAFT_KEY(lessonId));
-        setText(saved || (s.last && s.last.status !== "graded" ? s.last.text : ""));
+        let saved = null;
+        try { saved = localStorage.getItem(draftKeyFor(s)); } catch { /* Storage may be unavailable. */ }
+        setText(saved ?? (s.last && s.last.status !== "graded" ? s.last.text : ""));
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) router.replace("/login");
         else setError(err instanceof ApiError ? err.message : "Lỗi tải đề");
       });
-  }, [lessonId, router]);
+  }, [lessonId, assignmentId, router]);
 
   // AC8.1: tự lưu nháp mỗi 10 giây
   useEffect(() => {
-    const id = setInterval(() => localStorage.setItem(DRAFT_KEY(lessonId), text), 10000);
+    if (!state || busy || result) return;
+    const id = setInterval(() => {
+      try { localStorage.setItem(draftKeyFor(state), text); } catch { /* Storage may be unavailable. */ }
+    }, 10000);
     return () => clearInterval(id);
-  }, [lessonId, text]);
+  }, [state, text, busy, result]);
 
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   async function submit() {
+    if (!state) return;
     setBusy(true);
     setError("");
     try {
-      await api(`/api/writing/${lessonId}/submit`, { method: "POST", body: JSON.stringify({ text }) });
-      localStorage.removeItem(DRAFT_KEY(lessonId));
-      const res = await api<Result>(`/api/writing/${lessonId}/result`);
+      const query = `?assignment_id=${state.assignment_id}`;
+      await api(`/api/writing/${lessonId}/submit${query}`, { method: "POST", body: JSON.stringify({ text }) });
+      try { localStorage.removeItem(draftKeyFor(state)); } catch { /* Storage may be unavailable. */ }
+      const res = await api<Result>(`/api/writing/${lessonId}/result${query}`);
       setResult(res);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Nộp bài thất bại");
@@ -123,7 +131,7 @@ export default function WritingView({ lessonId }: { lessonId: string }) {
         <p className="muted">{t("Số từ:") + " "}{words}
           {words < state.min_words && <span className="wrong">{" " + t("(dưới") + " "}{state.min_words}{" " + t("từ, giáo viên sẽ nhắc)")}</span>}
         </p>
-        <button type="button" className="btn" onClick={submit} disabled={busy || words < 20}>
+        <button type="button" className="btn" onClick={submit} disabled={busy || state.attempts_left <= 0 || words < 20}>
           {busy ? t("Đang nộp…") : t("Nộp bài")}
         </button>
       </div>

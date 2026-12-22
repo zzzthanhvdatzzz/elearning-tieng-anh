@@ -35,6 +35,11 @@ jobs:
           EOF
       - name: Run pytest with coverage >= 80%
         run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+      - name: Verify backend image migration and PostgreSQL driver
+        run: |
+          docker build --tag englishhub-api:ci .
+          docker run --rm -e DATABASE_URL=sqlite:////tmp/englishhub-ci.db englishhub-api:ci python -m alembic upgrade head
+          docker run --rm -e DATABASE_URL=postgresql+psycopg:///englishhub englishhub-api:ci python -c 'from app.db import engine; assert engine.dialect.name == "postgresql"'
 
   frontend:
     runs-on: ubuntu-latest

@@ -5,7 +5,7 @@
 <h1>Luyện tập: {{ lesson.title }}</h1>
 <p class="muted">{{ items|length }} câu · lượt {{ attempt_no }}/{{ max_attempts }} · còn {{ attempts_left }} lượt</p>
 
-<form method="post" action="/practice/{{ lesson.id }}/submit" class="exam">
+<form method="post" action="/practice/{{ lesson.id }}/submit?assignment_id={{ assignment.id }}" class="exam">
   <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
   {% for item in items %}
     <fieldset class="q card">

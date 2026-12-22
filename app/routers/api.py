@@ -208,7 +208,7 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
     return {"items": [
         {"id": t["assignment"].id, "title": t["assignment"].title,
          "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
-         "deadline": t["assignment"].deadline.isoformat() if t["assignment"].deadline else None,
+         "deadline": asg_svc.deadline_iso(t["assignment"].deadline),
          "max_attempts": t["assignment"].max_attempts,
          "attempts_used": t["attempts_used"], "attempts_left": t["attempts_left"],
          "best": t["best"], "overdue": t["overdue"]}
@@ -220,15 +220,17 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
 
 
 @router.get("/practice/{lesson_id}")
-def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db),
+                 assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    state = practice_svc.practice_state(db, user, lesson_id)
+    state = practice_svc.practice_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
     # KHÔNG trả correct_key ở đây — chỉ trả sau khi nộp (mục 3.10)
     return {
         "lesson": {"id": state["lesson"].id, "title": state["lesson"].title},
+        "assignment_id": state["assignment"].id,
         "attempts_left": state["attempts_left"], "max_attempts": state["assignment"].max_attempts,
         "questions": [{"id": q.id, "prompt": q.prompt, "options": json.loads(q.options or "[]")}
                       for q in state["questions"]],
@@ -237,7 +239,8 @@ def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession 
 
 @router.post("/practice/{lesson_id}/submit")
 def api_practice_submit(lesson_id: int, payload: dict = Body(...),
-                        user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+                        user: User = Depends(api_user), db: OrmSession = Depends(get_db),
+                        assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     raw = payload.get("answers") or {}
@@ -248,7 +251,7 @@ def api_practice_submit(lesson_id: int, payload: dict = Body(...),
         except (TypeError, ValueError):
             continue
 
-    submission, error = practice_svc.submit_practice(db, user, lesson_id, answers)
+    submission, error = practice_svc.submit_practice(db, user, lesson_id, answers, assignment_id)
     if error:
         raise HTTPException(status_code=409, detail=error)
 

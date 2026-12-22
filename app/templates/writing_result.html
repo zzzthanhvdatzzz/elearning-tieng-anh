@@ -37,10 +37,10 @@
   {% endif %}
 
   {% if attempts_left > 0 and submission.status != "graded" %}
-    <p><a class="btn" href="/writing/{{ lesson.id }}">Sửa và nộp lại (còn {{ attempts_left }} lượt)</a></p>
+    <p><a class="btn" href="/writing/{{ lesson.id }}?assignment_id={{ assignment.id }}">Sửa và nộp lại (còn {{ attempts_left }} lượt)</a></p>
   {% endif %}
 {% else %}
   <div class="card"><p>Bạn chưa nộp bài viết cho bài này.</p>
-    <p><a class="btn" href="/writing/{{ lesson.id }}">Viết bài</a></p></div>
+    <p><a class="btn" href="/writing/{{ lesson.id }}?assignment_id={{ assignment.id }}">Viết bài</a></p></div>
 {% endif %}
 {% endblock %}

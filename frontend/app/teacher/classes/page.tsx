@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
+import { assignmentDeadline } from "@/lib/assignments";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,7 +13,7 @@ type Detail = {
   klass: { id: number; name: string; grade: number; join_code: string };
   roster: { id: number; name: string; email: string; cefr: string | null }[];
   lessons: { id: number; code: string; title: string }[];
-  assignments: { id: number; title: string; kind: string; deadline: string | null; max_attempts: number }[];
+  assignments: { id: number; title: string; kind: string; lesson_id: number | null; deadline: string | null; max_attempts: number }[];
 };
 
 export default function TeacherClassesPage() {
@@ -91,6 +92,22 @@ export default function TeacherClassesPage() {
       setAsg((a) => ({ ...a, title: "", deadline: "" }));
       open(detail.klass.id);
     } catch (err) { handle(err, "Giao bài thất bại"); }
+  }
+
+  async function attachLesson(e: React.FormEvent<HTMLFormElement>, assignmentId: number) {
+    e.preventDefault();
+    if (!detail) return;
+    const lessonId = Number(new FormData(e.currentTarget).get("lesson_id"));
+    setError("");
+    setFlash("");
+    try {
+      await api(`/api/teacher/classes/${detail.klass.id}/assignments/${assignmentId}/lesson`, {
+        method: "PUT",
+        body: JSON.stringify({ lesson_id: lessonId }),
+      });
+      setFlash("Đã gắn bài học.");
+      open(detail.klass.id);
+    } catch (err) { handle(err, "Gắn bài học thất bại"); }
   }
 
   return (
@@ -181,8 +198,8 @@ export default function TeacherClassesPage() {
               <label>{t("Tên bài giao")}<input value={asg.title} onChange={(e) => setAsg((a) => ({ ...a, title: e.target.value }))}
                        required placeholder={t("VD: Luyện tập Unit 1 — L1")} />
               </label>
-              <label>{t("Bài học")}<select value={asg.lesson_id} onChange={(e) => setAsg((a) => ({ ...a, lesson_id: e.target.value }))}>
-                  <option value="">{t("— Không gắn bài học —")}</option>
+              <label>{t("Bài học")}<select required value={asg.lesson_id} onChange={(e) => setAsg((a) => ({ ...a, lesson_id: e.target.value }))}>
+                  <option value="">{t("Chọn bài học")}</option>
                   {detail.lessons.map((l) => (
                     <option key={l.id} value={l.id}>{l.code} — {l.title}</option>
                   ))}
@@ -211,9 +228,21 @@ export default function TeacherClassesPage() {
                 <tbody>
                   {detail.assignments.map((a) => (
                     <tr key={a.id}>
-                      <td>{a.title}</td>
+                      <td>{a.title}
+                        {!a.lesson_id && (a.kind === "practice" || a.kind === "writing") && (
+                          <form onSubmit={(event) => attachLesson(event, a.id)}>
+                            <select name="lesson_id" aria-label={t("Bài học")} required defaultValue="">
+                              <option value="">{t("Chọn bài học")}</option>
+                              {detail.lessons.map((lesson) => (
+                                <option key={lesson.id} value={lesson.id}>{lesson.code} — {lesson.title}</option>
+                              ))}
+                            </select>{" "}
+                            <button type="submit">{t("Gắn bài học")}</button>
+                          </form>
+                        )}
+                      </td>
                       <td>{a.kind === "writing" ? t("Viết") : a.kind === "speaking" ? t("Nói") : a.kind === "placement" ? t("Kiểm tra đầu vào") : t("Trắc nghiệm")}</td>
-                      <td>{a.deadline ? new Date(a.deadline).toLocaleString(locale) : "—"}</td>
+                      <td>{a.deadline ? assignmentDeadline(a.deadline, locale) : "—"}</td>
                       <td>{a.max_attempts}</td>
                     </tr>
                   ))}

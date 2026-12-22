@@ -1,5 +1,5 @@
 """Tiến độ, huy hiệu, thông báo — nhóm "Theo dõi" + "Phụ trợ"."""
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -19,6 +19,14 @@ class Progress(Base):
     percent: Mapped[int] = mapped_column(default=0)  # 0-100
     seconds: Mapped[int] = mapped_column(default=0)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DailyStudyTime(Base):
+    __tablename__ = "daily_study_time"
+
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    seconds: Mapped[int] = mapped_column()
 
 
 class Badge(Base):
@@ -49,6 +57,16 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(Text, default="")
     is_read: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class WeeklyReportDelivery(Base):
+    __tablename__ = "weekly_report_deliveries"
+
+    parent_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    week_start: Mapped[date] = mapped_column(primary_key=True)
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class VideoProgress(Base):

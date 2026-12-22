@@ -104,7 +104,9 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
 
       <div className="card stats">
         <span>{t("Tiến độ:") + " "}<b>{percent}%</b></span>
-        <Link className="btn" href={`/practice/${lesson.id}`} prefetch={false}>{t("Luyện tập") + " "}{lesson.question_count}{" " + t("câu")}</Link>
+        {lesson.question_count > 0 && <Link className="btn" href={`/practice/${lesson.id}`} prefetch={false}>{t("Luyện tập") + " "}{lesson.question_count}{" " + t("câu")}</Link>}
+        <Link className="btn" href={`/writing/${lesson.id}`}>{t("Luyện viết")}</Link>
+        <Link className="btn" href={`/speaking/${lesson.id}`}>{t("Luyện nói")}</Link>
         {percent < 100 && <button type="button" className="btn" onClick={markDone}>{t("Đánh dấu đã học xong")}</button>}
         {percent >= 100 && <span className="done">{t("✓ Đã hoàn thành bài này")}</span>}
       </div>

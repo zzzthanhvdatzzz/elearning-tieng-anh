@@ -3,8 +3,9 @@
 ## 1. Cách nhanh nhất — Docker Compose (phát triển / demo HTTP)
 
 ```bash
-docker compose up -d --build
-docker compose exec api python -m alembic upgrade head
+docker compose build
+docker compose run --rm api python -m alembic upgrade head
+docker compose up -d
 docker compose exec api python -m app.seed
 docker compose exec api python -m app.content_pack
 docker compose exec api python -m app.demo_data
@@ -37,8 +38,9 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 ### 2.2 Chạy Staging HTTPS với SQLite (mặc định)
 
 ```bash
-docker compose -f docker-compose.staging.yml up -d --build
-docker compose -f docker-compose.staging.yml exec api python -m alembic upgrade head
+docker compose -f docker-compose.staging.yml build
+docker compose -f docker-compose.staging.yml run --rm api python -m alembic upgrade head
+docker compose -f docker-compose.staging.yml up -d
 docker compose -f docker-compose.staging.yml exec api python -m app.seed
 docker compose -f docker-compose.staging.yml exec api python -m app.content_pack
 ```
@@ -47,20 +49,16 @@ Truy cập: `https://localhost` (Nginx `:80` tự chuyển hướng sang `:443`)
 
 ### 2.3 Chạy Staging HTTPS với PostgreSQL 16 (khuyến nghị cho 200+ người dùng)
 
-1. Bổ sung driver PostgreSQL (`pip install "psycopg[binary]>=3.2"`) khi build ảnh hoặc trong môi trường host:
-   ```bash
-   pip install "psycopg[binary]"
-   ```
-2. Khởi chạy profile `postgres` kèm nhiều worker Uvicorn (tắt job nền trong các worker và dùng `cron` gọi job):
-   ```bash
-   DATABASE_URL="postgresql+psycopg://englishhub:englishhub123@postgres:5432/englishhub" \
-   UVICORN_WORKERS=4 DISABLE_JOBS=1 \
-   docker compose -f docker-compose.staging.yml --profile postgres up -d --build
+Ảnh backend có sẵn driver PostgreSQL và migration. Cấu hình `POSTGRES_PASSWORD`, `DATABASE_URL=postgresql+psycopg://...` trỏ đến máy `postgres`, `UVICORN_WORKERS=4` và `DISABLE_JOBS=1` trong tệp môi trường của Compose. Khi chạy nhiều worker, đặt một lịch riêng để gọi job nền với cùng CSDL và thư mục dữ liệu.
 
-   docker compose -f docker-compose.staging.yml exec api python -m alembic upgrade head
-   docker compose -f docker-compose.staging.yml exec api python -m app.seed
-   docker compose -f docker-compose.staging.yml exec api python -m app.content_pack
-   ```
+```bash
+docker compose -f docker-compose.staging.yml --profile postgres up -d --wait postgres
+docker compose -f docker-compose.staging.yml build
+docker compose -f docker-compose.staging.yml run --rm api python -m alembic upgrade head
+docker compose -f docker-compose.staging.yml --profile postgres up -d
+docker compose -f docker-compose.staging.yml exec api python -m app.seed
+docker compose -f docker-compose.staging.yml exec api python -m app.content_pack
+```
 
 ### 2.4 Kiến trúc định tuyến `nginx/nginx.conf`
 
@@ -72,7 +70,7 @@ Truy cập: `https://localhost` (Nginx `:80` tự chuyển hướng sang `:443`)
 
 ## 3. Migration cơ sở dữ liệu với Alembic
 
-Hệ thống đã tích hợp **Alembic** (`alembic.ini`, `alembic/env.py`, `alembic/versions/0001_initial_schema.py`) quản lý đủ **19 bảng** (gồm `users.extra_roles`, `users.last_login_at`, `sessions`, `audit_logs`, `video_progress`, `badges`, `student_badges`).
+Alembic quản lý **21 bảng**, gồm bộ đếm thời gian học theo ngày và trạng thái gửi báo cáo tuần.
 - Tự động bật `render_as_batch=True` khi `DATABASE_URL` là SQLite.
 - Các lệnh chuẩn:
   ```bash
@@ -81,6 +79,8 @@ Hệ thống đã tích hợp **Alembic** (`alembic.ini`, `alembic/env.py`, `ale
   python -m alembic history          # xem lịch sử migration
   ```
 - Với CSDL SQLite cũ đã tồn tại từ trước khi có Alembic, vẫn có thể dùng `python scripts/migrate_db.py` để bổ sung bảng/cột còn thiếu, hoặc đóng dấu `python -m alembic stamp head` sau khi đồng bộ.
+- Báo cáo tuần dùng tuần ISO đã kết thúc theo giờ Việt Nam. Thời gian theo tuần được tính từ dữ liệu ghi nhận theo ngày sau khi nâng cấp. Tiến độ tích lũy cũ vẫn có trong báo cáo tổng.
+- Hạn nộp mới nhập theo giờ Việt Nam rồi được lưu theo UTC. Giáo viên nên kiểm tra các bài giao cũ còn mở vì CSDL trước đây không ghi lại múi giờ nhập. Với bài giao cũ thiếu bài học, dùng nút **Gắn bài học** trên màn quản lý lớp.
 
 ---
 
@@ -126,7 +126,7 @@ python scripts/run_https.py                  # mở https://<IP-LAN>:8443
 bash scripts/install_cron.sh
 ```
 Script cài 3 tác vụ định kỳ:
-- **Thứ Hai 07:00** (`0 7 * * 1`): `python -m app.jobs.weekly_email` — gửi email báo cáo tuần cho phụ huynh và gọi `purge_old_audio()` dọn audio quá 150 ngày (BR10).
+- **Hằng giờ** (`0 * * * *`): `python -m app.jobs.weekly_email` — lập báo cáo tuần từ 07:00 thứ Hai giờ Việt Nam, thử gửi lại thư lỗi và dọn audio quá 150 ngày (BR10).
 - **Hằng giờ** (`0 * * * *`): `python -m app.jobs.weekly_email --reminders` — nhắc hạn nộp bài trước 24h (idempotent).
 - **Hằng ngày 02:30** (`30 2 * * *`): `python scripts/backup_db.py --keep 14` — sao lưu CSDL an toàn, giữ 14 bản gần nhất.
 
@@ -143,5 +143,5 @@ curl -k -s -X POST https://<domain>/api/auth/login \
      -H 'Content-Type: application/json' -H 'X-Requested-With: fetch' \
      -d '{"email":"gv.an@truong.edu.vn","password":"matkhau123"}' \
      -o /dev/null -w '%{http_code}\n'                                  # 200
-python scripts/check_backend.py                                        # đủ route & 19/19 bảng
+python scripts/check_backend.py                                        # kiểm tra route và bảng
 ```

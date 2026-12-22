@@ -13,6 +13,7 @@ from __future__ import annotations
 import http.cookiejar
 import io
 import json
+import os
 import statistics
 import time
 import urllib.error
@@ -21,8 +22,8 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-API = "http://localhost:8010"
-OUT = Path(__file__).resolve().parent.parent / "docs" / "UAT_RESULT.md"
+API = os.environ.get("API_URL", "http://localhost:8010")
+OUT = Path(os.environ.get("UAT_REPORT_PATH", str(Path(__file__).resolve().parent.parent / "docs" / "UAT_RESULT.md")))
 PASSWORD = "matkhau123"
 
 results: list[tuple[str, str, str, str]] = []   # (mã, mô tả, KQ, bằng chứng)
@@ -71,7 +72,7 @@ class Client:
         return self.request("/api/auth/login", {"email": email, "password": PASSWORD})[0]
 
 
-def main() -> None:
+def main() -> int:
     stamp = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     # ---------------------------------------------------------------- 0. hạ tầng
@@ -298,17 +299,10 @@ def main() -> None:
     st, _ = s2.request("/api/teacher/classes")
     record("SEC-03", "Học sinh không vào được API giáo viên", st == 403, f"{st}")
 
-    # Lấy id một bài của khối 10 từ CSDL (API không cho học sinh lớp 8 liệt kê khối khác).
-    import sqlite3
-
-    db_path = Path(__file__).resolve().parent.parent / "data" / "app.db"
-    grade10_lesson = None
-    if db_path.exists():
-        con = sqlite3.connect(db_path)
-        row = con.execute("""SELECT l.id FROM lessons l JOIN units u ON u.id = l.unit_id
-                             WHERE u.grade = 10 ORDER BY l.id LIMIT 1""").fetchone()
-        con.close()
-        grade10_lesson = row[0] if row else None
+    # Lấy học liệu khối 10 từ cùng backend bằng tài khoản giáo viên.
+    _, lesson_catalog = t.json("/api/teacher/lessons")
+    grade10_lesson = next((lesson["id"] for lesson in lesson_catalog.get("items", [])
+                          if lesson["grade"] == 10), None)
 
     if grade10_lesson:
         st, _ = s2.request(f"/api/lessons/{grade10_lesson}")
@@ -350,7 +344,8 @@ def main() -> None:
     ]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"\n{passed}/{total} PASS — đã ghi {OUT}")
+    return int(passed != total)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

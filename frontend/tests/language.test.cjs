@@ -129,8 +129,7 @@ test("the parent's saved weekly report switches language in the list and notific
   await selectLanguage(page, "en");
   await list.getByText(enTitle).waitFor();
   await list.getByText(/Study time: \d+ min/).waitFor();
-  await list.getByText("Scores by skill:").waitFor();
-  await list.getByText(/Writing: \d+(?:\.\d+)?\/10/).waitFor();
+  await list.getByText("No submissions were graded during the reporting week.").waitFor();
 
   await page.getByRole("button", { name: /^Notifications \(\d+ unread\)$/ }).click();
   const bell = page.getByRole("dialog");
@@ -141,4 +140,47 @@ test("the parent's saved weekly report switches language in the list and notific
   await list.getByText(viTitle).waitFor();
   await bell.getByText(viTitle).waitFor();
   await bell.getByText(/Thời gian học: \d+ phút/).waitFor();
+});
+
+test("opening an older assignment records the attempt on that assignment", { timeout: 60_000 }, async (t) => {
+  const teacher = await visit(t, "/login");
+  await logIn(teacher, demoPassword, "gv.an@truong.edu.vn");
+  await teacher.waitForURL("**/dashboard");
+  const request = teacher.context().request;
+  const classes = await (await request.get(`${apiOrigin}/api/teacher/classes`)).json();
+  const klass = classes.items.find((row) => row.join_code === "8A1X21");
+  assert.ok(klass);
+  const detail = await (await request.get(`${apiOrigin}/api/teacher/classes/${klass.id}`)).json();
+  const lesson = detail.lessons.find((row) => row.code === "U1-L1");
+  assert.ok(lesson);
+  const token = Date.now();
+  const titles = [`Bài giao thứ nhất ${token}`, `Bài giao thứ hai ${token}`];
+  const ids = [];
+  for (const title of titles) {
+    const response = await request.post(`${apiOrigin}/api/teacher/classes/${klass.id}/assignments`, {
+      headers: { "X-Requested-With": "fetch" },
+      data: { title, lesson_id: lesson.id, kind: "practice", max_attempts: 1 },
+    });
+    assert.ok(response.ok(), await response.text());
+    ids.push((await response.json()).id);
+  }
+
+  const student = await visit(t, "/login");
+  await logIn(student, demoPassword);
+  await student.waitForURL("**/dashboard");
+  await student.goto("/assignments");
+  await student.getByRole("row").filter({ hasText: titles[0] }).getByRole("link").click();
+  await student.waitForURL(`**/practice/${lesson.id}?assignment_id=${ids[0]}`);
+  await student.getByRole("radio").first().waitFor();
+  for (const question of await student.locator("fieldset").all()) {
+    await question.getByRole("radio").first().check();
+  }
+  await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
+  await student.getByRole("heading", { name: "Kết quả luyện tập" }).waitFor();
+
+  const assignments = await student.context().request.get(`${apiOrigin}/api/assignments`);
+  assert.ok(assignments.ok());
+  const { items } = await assignments.json();
+  assert.equal(items.find((item) => item.id === ids[0]).attempts_used, 1);
+  assert.equal(items.find((item) => item.id === ids[1]).attempts_used, 0);
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
+import { assignmentDeadline, assignmentHref, type AssignmentLink } from "@/lib/assignments";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, hasRole, Me } from "@/lib/api";
 
 type Any = Record<string, any>;
+type PendingAssignment = AssignmentLink & { title: string; deadline: string | null; attempts_left: number };
 type BadgeItem = { code: string; title: string; awarded_at?: string | null; description?: string; earned?: boolean };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -209,17 +211,17 @@ function StudentDash({ d }: { d: Any }) {
           <p className="muted">{t("Không có bài nào đang chờ.") + " "}<Link href="/assignments">{t("Xem tất cả")}</Link></p>
         ) : (
           <ul className="lesson-list">
-            {d.todo.map((assignment: Any) => (
-              <li key={assignment.id}>
-                {assignment.title}
-                {assignment.deadline && <span className="muted">{" " + t("· hạn") + " "}{new Date(assignment.deadline).toLocaleString(locale)}</span>}
-                <span className="skill">{t("còn") + " "}{assignment.attempts_left}{" " + t("lượt")}</span>
-                {assignment.lesson_id && (
-                  <Link href={assignment.kind === "writing" ? `/writing/${assignment.lesson_id}` : `/practice/${assignment.lesson_id}`}>
-                    {" "}{t("Làm bài →")}</Link>
-                )}
-              </li>
-            ))}
+            {d.todo.map((assignment: PendingAssignment) => {
+              const href = assignmentHref(assignment);
+              return (
+                <li key={assignment.id}>
+                  {assignment.title}
+                  {assignment.deadline && <span className="muted">{" " + t("· hạn") + " "}{assignmentDeadline(assignment.deadline, locale)}</span>}
+                  <span className="skill">{t("còn") + " "}{assignment.attempts_left}{" " + t("lượt")}</span>
+                  {href && <Link href={href}>{" "}{t("Làm bài →")}</Link>}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -6,12 +6,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session as OrmSession
 
 from app.db import get_db
-from app.models import Assignment, Class, Submission, User
+from app.models import Assignment, Class, Lesson, Submission, User
 from app.routers.api import api_user
+from app.services import assignments as asg_svc
 from app.services import classes as cls_svc
 from app.services import grading as grading_svc
 from app.services import speaking_queue as speaking_q
@@ -84,8 +86,6 @@ def create_class(payload: dict = Body(...), user: User = Depends(teacher_only),
 
 @router.get("/teacher/classes/{class_id}")
 def class_detail(class_id: int, user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    from app.services import assignments as asg_svc
-
     klass = cls_svc.owned_class(db, user, class_id)
     if klass is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp")
@@ -102,7 +102,8 @@ def class_detail(class_id: int, user: User = Depends(teacher_only), db: OrmSessi
         "lessons": [{"id": l.id, "code": l.code, "title": l.title}
                     for l in asg_svc.lessons_for_class(db, klass)],
         "assignments": [{"id": a.id, "title": a.title, "kind": a.kind,
-                         "deadline": a.deadline.isoformat() if a.deadline else None,
+                         "lesson_id": a.lesson_id,
+                         "deadline": asg_svc.deadline_iso(a.deadline),
                          "max_attempts": a.max_attempts} for a in assignments],
     }
 
@@ -129,25 +130,54 @@ def remove_student(class_id: int, student_id: int, user: User = Depends(teacher_
     return {"ok": True}
 
 
-@router.post("/teacher/classes/{class_id}/assignments")
-def create_assignment(class_id: int, payload: dict = Body(...),
-                      user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    from app.services import assignments as asg_svc
-    from app.models import Lesson
+class AssignmentCreate(BaseModel):
+    title: str = ""
+    lesson_id: int | None = None
+    deadline: str | None = None
+    max_attempts: int = 1
+    kind: str = "practice"
 
+
+@router.post("/teacher/classes/{class_id}/assignments")
+def create_assignment(class_id: int, payload: AssignmentCreate,
+                      user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
     klass = cls_svc.owned_class(db, user, class_id)
     if klass is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp")
-    lesson = db.get(Lesson, int(payload["lesson_id"])) if payload.get("lesson_id") else None
-    deadline = asg_svc.parse_deadline(payload.get("deadline") or None)
-    if payload.get("deadline") and deadline is None:
+    lesson = db.get(Lesson, payload.lesson_id) if payload.lesson_id else None
+    deadline = asg_svc.parse_deadline(payload.deadline)
+    if payload.deadline and deadline is None:
         raise HTTPException(status_code=422, detail="Hạn nộp không đúng định dạng")
-    _, error = asg_svc.create_assignment(
-        db, user, klass, lesson, str(payload.get("title", "")), deadline,
-        int(payload.get("max_attempts", 1)), str(payload.get("kind", "practice")),
-    )
+    assignment, error = asg_svc.create_assignment(
+        db, user, klass, lesson, payload.title, deadline, payload.max_attempts, payload.kind)
     if error:
         raise HTTPException(status_code=422, detail=error)
+    return {"ok": True, "id": assignment.id}
+
+
+class AssignmentLesson(BaseModel):
+    lesson_id: int
+
+
+@router.put("/teacher/classes/{class_id}/assignments/{assignment_id}/lesson")
+def attach_lesson(class_id: int, assignment_id: int, payload: AssignmentLesson,
+                  user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
+    klass = cls_svc.owned_class(db, user, class_id)
+    assignment = db.get(Assignment, assignment_id)
+    if klass is None or assignment is None or assignment.class_id != class_id:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài giao.")
+    if assignment.lesson_id is not None:
+        raise HTTPException(status_code=409, detail="Bài giao đã có bài học.")
+    lesson = db.get(Lesson, payload.lesson_id)
+    if error := asg_svc.validate_assignment_lesson(klass, lesson, assignment.kind):
+        raise HTTPException(status_code=422, detail=error)
+    attached = db.execute(update(Assignment).where(
+        Assignment.id == assignment.id, Assignment.lesson_id.is_(None),
+    ).values(lesson_id=lesson.id).returning(Assignment.id)).scalar_one_or_none()
+    if attached is None:
+        raise HTTPException(status_code=409, detail="Bài giao đã có bài học.")
+    asg_svc.attach_assignment_questions(db, assignment, lesson)
+    db.commit()
     return {"ok": True}
 
 
@@ -394,14 +424,16 @@ def submission_audio(submission_id: int, request: Request, db: OrmSession = Depe
 
 
 @router.get("/writing/{lesson_id}")
-def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db),
+                  assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    state = writing_svc.writing_state(db, user, lesson_id)
+    state = writing_svc.writing_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     return {
         "lesson": {"id": state["lesson"].id, "title": state["lesson"].title},
+        "assignment_id": state["assignment"].id, "student_id": user.id,
         "prompt": state["prompt"], "min_words": state["min_words"],
         "attempts_left": state["attempts_left"], "max_attempts": state["assignment"].max_attempts,
         "last": ({"id": state["last"].id, "text": state["last"].text_content,
@@ -412,20 +444,22 @@ def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession
 
 @router.post("/writing/{lesson_id}/submit")
 def writing_submit(lesson_id: int, payload: dict = Body(...),
-                   user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+                   user: User = Depends(api_user), db: OrmSession = Depends(get_db),
+                   assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    sub, error = writing_svc.submit_writing(db, user, lesson_id, str(payload.get("text", "")))
+    sub, error = writing_svc.submit_writing(db, user, lesson_id, str(payload.get("text", "")), assignment_id)
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "submission_id": sub.id, "status": sub.status}
 
 
 @router.get("/writing/{lesson_id}/result")
-def writing_result(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+def writing_result(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db),
+                   assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    state = writing_svc.writing_state(db, user, lesson_id)
+    state = writing_svc.writing_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     last = state["last"]
