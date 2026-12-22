@@ -33,8 +33,8 @@ async function selectLanguage(page, value) {
   await page.locator(`html[lang="${value}"]`).waitFor();
 }
 
-async function logIn(page, password) {
-  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+async function logIn(page, password, email = studentEmail) {
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel(/^(Password|Mật khẩu)$/).fill(password);
   await page.getByRole("button", { name: /^(Sign in|Đăng nhập)$/ }).click();
 }
@@ -112,4 +112,33 @@ test("saved system notifications and badge names change language together", { ti
   await list.getByText("Nhận huy hiệu mới: Hoàn thành kiểm tra đầu vào", { exact: true }).waitFor();
   await selectLanguage(page, "en");
   await list.getByText("New badge: Placement test completed", { exact: true }).waitFor();
+});
+
+test("the parent's saved weekly report switches language in the list and notification bell", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  await logIn(page, demoPassword, "phuhuynh.demo@truong.edu.vn");
+  await page.waitForURL("**/dashboard");
+  await page.goto("/notifications");
+
+  const viTitle = /^\[Học tiếng Anh\] Báo cáo tuần \d{4}-W\d{2} — Nguyễn Minh Anh$/;
+  const enTitle = /^\[Learn English\] Weekly report \d{4}-W\d{2} — Nguyễn Minh Anh$/;
+  const list = page.locator(".notice-list");
+  await list.getByText(viTitle).waitFor();
+  await list.getByText(/Thời gian học: \d+ phút/).waitFor();
+
+  await selectLanguage(page, "en");
+  await list.getByText(enTitle).waitFor();
+  await list.getByText(/Study time: \d+ min/).waitFor();
+  await list.getByText("Scores by skill:").waitFor();
+  await list.getByText(/Writing: \d+(?:\.\d+)?\/10/).waitFor();
+
+  await page.getByRole("button", { name: /^Notifications \(\d+ unread\)$/ }).click();
+  const bell = page.getByRole("dialog");
+  await bell.getByText(enTitle).waitFor();
+  await bell.getByText(/Study time: \d+ min/).waitFor();
+
+  await selectLanguage(page, "vi");
+  await list.getByText(viTitle).waitFor();
+  await bell.getByText(viTitle).waitFor();
+  await bell.getByText(/Thời gian học: \d+ phút/).waitFor();
 });

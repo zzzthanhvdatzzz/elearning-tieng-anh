@@ -66,6 +66,7 @@ jobs:
         run: |
           export DATABASE_URL="sqlite:///${RUNNER_TEMP}/language-tests.db"
           python -m app.demo_data
+          EMAIL_OUT_DIR="${RUNNER_TEMP}/language-test-weekly" python -c 'from app.jobs.weekly_email import run_weekly; run_weekly(send=False)'
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 &
           api_pid=$!
           npm --prefix frontend run start -- --hostname 127.0.0.1 &
