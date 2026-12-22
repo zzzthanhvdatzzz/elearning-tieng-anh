@@ -31,27 +31,29 @@ def _with_options(questions) -> list[dict]:
 @router.get("/practice/{lesson_id}", response_class=HTMLResponse)
 def practice_exam(lesson_id: int, request: Request,
                   user: User = Depends(role_required("student")),
-                  db: OrmSession = Depends(get_db)):
-    state = svc.practice_state(db, user, lesson_id)
+                  db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    state = svc.practice_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
 
     # Đã hết lượt và đã có bài thì đưa thẳng về trang kết quả
     if state["attempts_left"] <= 0 and state["last"] is not None:
-        return RedirectResponse(f"/practice/{lesson_id}/result", status_code=303)
+        query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
+        return RedirectResponse(f"/practice/{lesson_id}/result{query}", status_code=303)
 
     return templates.TemplateResponse(
         request, "practice_exam.html",
         {"user": user, "title": "Luyện tập", "lesson": state["lesson"],
          "items": _with_options(state["questions"]), "attempts_left": state["attempts_left"],
-         "attempt_no": state["attempts_used"] + 1, "max_attempts": state["assignment"].max_attempts},
+         "attempt_no": state["attempts_used"] + 1, "assignment": state["assignment"],
+         "max_attempts": state["assignment"].max_attempts},
     )
 
 
 @router.post("/practice/{lesson_id}/submit")
 def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(form_data),
                     user: User = Depends(role_required("student")),
-                    db: OrmSession = Depends(get_db)):
+                    db: OrmSession = Depends(get_db), assignment_id: int | None = None):
     answers: dict[int, str] = {}
     for key, value in form.multi_items():
         if key.startswith("q_") and isinstance(value, str) and value:
@@ -60,9 +62,9 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
             except ValueError:
                 continue
 
-    submission, error = svc.submit_practice(db, user, lesson_id, answers)
+    submission, error = svc.submit_practice(db, user, lesson_id, answers, assignment_id)
     if error:
-        state = svc.practice_state(db, user, lesson_id)
+        state = svc.practice_state(db, user, lesson_id, assignment_id)
         if state is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
         return templates.TemplateResponse(
@@ -70,17 +72,18 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
             {"user": user, "error": error, "lesson": state["lesson"],
              "items": _with_options(state["questions"]),
              "attempts_left": state["attempts_left"], "attempt_no": state["attempts_used"] + 1,
-             "max_attempts": state["assignment"].max_attempts},
+             "max_attempts": state["assignment"].max_attempts, "assignment": state["assignment"]},
             status_code=409,
         )
-    return RedirectResponse(f"/practice/{lesson_id}/result", status_code=303)
+    query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
+    return RedirectResponse(f"/practice/{lesson_id}/result{query}", status_code=303)
 
 
 @router.get("/practice/{lesson_id}/result", response_class=HTMLResponse)
 def practice_result(lesson_id: int, request: Request,
                     user: User = Depends(role_required("student")),
-                    db: OrmSession = Depends(get_db)):
-    state = svc.practice_state(db, user, lesson_id)
+                    db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    state = svc.practice_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
 
@@ -89,6 +92,7 @@ def practice_result(lesson_id: int, request: Request,
     return templates.TemplateResponse(
         request, "practice_result.html",
         {"user": user, "title": "Kết quả luyện tập", "lesson": state["lesson"],
-         "submission": last, "review": review, "history": svc.history(db, user, lesson_id),
+         "submission": last, "review": review, "assignment": state["assignment"],
+         "history": svc.history(db, user, lesson_id, state["assignment"].id),
          "attempts_left": state["attempts_left"]},
     )

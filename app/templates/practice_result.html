@@ -33,7 +33,7 @@
 
   <div class="card actions">
     {% if attempts_left > 0 %}
-      <a class="btn" href="/practice/{{ lesson.id }}">Làm lại (còn {{ attempts_left }} lượt)</a>
+      <a class="btn" href="/practice/{{ lesson.id }}?assignment_id={{ assignment.id }}">Làm lại (còn {{ attempts_left }} lượt)</a>
     {% else %}
       <p class="muted">Đã hết lượt làm bài. Nhờ giáo viên mở lại nếu cần (BR7).</p>
     {% endif %}
@@ -45,6 +45,6 @@
   </div>
 {% else %}
   <div class="card"><p>Bạn chưa làm bài luyện tập này.</p>
-    <p><a class="btn" href="/practice/{{ lesson.id }}">Làm bài</a></p></div>
+    <p><a class="btn" href="/practice/{{ lesson.id }}?assignment_id={{ assignment.id }}">Làm bài</a></p></div>
 {% endif %}
 {% endblock %}

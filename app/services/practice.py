@@ -23,6 +23,7 @@ from app.models import (
     User,
 )
 from app.services.learning import lesson_detail
+from app.services.assignments import assignment_for_lesson
 from app.services.placement import active_class
 from app.services.scoring import auto_score, days_late, grade_mcq, with_late_penalty
 
@@ -94,7 +95,8 @@ def assigned_practice(db: OrmSession, klass, lesson) -> Assignment | None:
     return rows[0] if rows else None
 
 
-def practice_state(db: OrmSession, student: User, lesson_id: int) -> dict | None:
+def practice_state(db: OrmSession, student: User, lesson_id: int,
+                   assignment_id: int | None = None) -> dict | None:
     """Trả None nếu bài không thuộc khối lớp của học sinh (chặn IDOR)."""
     detail = lesson_detail(db, student, lesson_id)
     if detail is None:
@@ -105,9 +107,14 @@ def practice_state(db: OrmSession, student: User, lesson_id: int) -> dict | None
     if klass is None or not questions:
         return None
 
-    assignment = assigned_practice(db, klass, lesson) or ensure_practice_assignment(
-        db, klass, lesson, questions
-    )
+    if assignment_id is None:
+        assignment = assigned_practice(db, klass, lesson) or ensure_practice_assignment(
+            db, klass, lesson, questions
+        )
+    else:
+        assignment = assignment_for_lesson(db, assignment_id, klass, lesson, "practice")
+        if assignment is None:
+            return None
     used = db.execute(
         select(func.count()).select_from(Submission).where(
             Submission.assignment_id == assignment.id, Submission.student_id == student.id
@@ -130,9 +137,10 @@ def practice_state(db: OrmSession, student: User, lesson_id: int) -> dict | None
 
 
 def submit_practice(
-    db: OrmSession, student: User, lesson_id: int, answers: dict[int, str]
+    db: OrmSession, student: User, lesson_id: int, answers: dict[int, str],
+    assignment_id: int | None = None,
 ) -> tuple[Submission | None, str | None]:
-    state = practice_state(db, student, lesson_id)
+    state = practice_state(db, student, lesson_id, assignment_id)
     if state is None:
         return None, "Không tìm thấy bài học."
     assignment = state["assignment"]
@@ -193,8 +201,9 @@ def _lesson_id_of(db: OrmSession, submission: Submission) -> int:
     return assignment.lesson_id if assignment else 0
 
 
-def history(db: OrmSession, student: User, lesson_id: int) -> list[Submission]:
-    state = practice_state(db, student, lesson_id)
+def history(db: OrmSession, student: User, lesson_id: int,
+            assignment_id: int | None = None) -> list[Submission]:
+    state = practice_state(db, student, lesson_id, assignment_id)
     if state is None:
         return []
     return list(

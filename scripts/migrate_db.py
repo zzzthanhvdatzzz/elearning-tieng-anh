@@ -23,7 +23,7 @@ from sqlalchemy import inspect  # noqa: E402
 from app.db import Base, engine  # noqa: E402
 import app.models  # noqa: E402,F401  — import để Base biết toàn bộ bảng
 
-EXPECTED = 19  # số bảng trong thiết kế hiện tại (thêm video_progress)
+EXPECTED = len(Base.metadata.tables)
 
 
 def add_missing_columns() -> list[str]:
@@ -82,7 +82,7 @@ def main() -> int:
     if missing:
         print("VẪN THIẾU: " + ", ".join(sorted(missing)))
         return 1
-    if len(after) != EXPECTED:
+    if len(after - {"alembic_version"}) != EXPECTED:
         print(f"CẢNH BÁO: thiết kế có {EXPECTED} bảng, CSDL đang có {len(after)}.")
     return 0
 

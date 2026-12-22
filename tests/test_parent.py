@@ -109,7 +109,7 @@ def test_job_bao_cao_tuan_idempotent_va_sinh_file_eml(student, db, anon_client, 
     files = list(Path(first["out_dir"]).glob("*.eml"))
     assert len(files) == 1
     content = files[0].read_text(errors="replace")
-    assert "Báo cáo tuần này" in content
+    assert "Báo cáo tuần của" in content
     assert "Học Sinh Test" in content
 
     # Chạy lại: không nhân đôi tệp, không nhân đôi thông báo

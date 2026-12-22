@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
+import { assignmentDeadline, assignmentHref } from "@/lib/assignments";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -42,22 +43,24 @@ export default function AssignmentsPage() {
             <tr><th>{t("Bài")}</th><th>{t("Hạn nộp")}</th><th>{t("Lượt")}</th><th>{t("Điểm cao nhất")}</th><th></th></tr>
           </thead>
           <tbody>
-            {items.map((assignment) => (
-              <tr key={assignment.id}>
-                <td>{assignment.title}</td>
-                <td>
-                  {assignment.deadline ? new Date(assignment.deadline).toLocaleString(locale) : <span className="muted">{t("không hạn")}</span>}
-                  {assignment.overdue && assignment.best === null && <span className="wrong">{" " + t("(quá hạn)")}</span>}
-                </td>
-                <td>{assignment.attempts_used}/{assignment.max_attempts}</td>
-                <td>{assignment.best ?? "—"}</td>
-                <td>
-                  {assignment.lesson_id && (
-                    <Link href={assignment.kind === "writing" ? `/lesson/${assignment.lesson_id}` : `/practice/${assignment.lesson_id}`}>{t("Làm bài →")}</Link>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {items.map((assignment) => {
+              const href = assignmentHref(assignment);
+              return (
+                <tr key={assignment.id}>
+                  <td>{assignment.title}</td>
+                  <td>
+                    {assignment.deadline ? assignmentDeadline(assignment.deadline, locale) : <span className="muted">{t("không hạn")}</span>}
+                    {assignment.overdue && assignment.best === null && <span className="wrong">{" " + t("(quá hạn)")}</span>}
+                  </td>
+                  <td>{assignment.attempts_used}/{assignment.max_attempts}</td>
+                  <td>{assignment.best ?? "—"}</td>
+                  <td>
+                    {href ? <Link href={href}>{t("Làm bài →")}</Link>
+                      : <span className="muted">{t("Giáo viên chưa gắn bài học")}</span>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

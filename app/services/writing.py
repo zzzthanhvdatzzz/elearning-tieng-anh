@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import Assignment, Class, Submission, User
+from app.services.assignments import assignment_for_lesson
 from app.services.grading import grade_writing  # noqa: F401  (dùng lại qua router)
 from app.services.learning import lesson_detail
 from app.services.placement import active_class
@@ -45,7 +46,8 @@ def ensure_writing_assignment(db: OrmSession, klass, lesson) -> Assignment:
     return assignment
 
 
-def writing_state(db: OrmSession, student: User, lesson_id: int) -> dict | None:
+def writing_state(db: OrmSession, student: User, lesson_id: int,
+                  assignment_id: int | None = None) -> dict | None:
     detail = lesson_detail(db, student, lesson_id)
     if detail is None:
         return None
@@ -54,7 +56,12 @@ def writing_state(db: OrmSession, student: User, lesson_id: int) -> dict | None:
     if klass is None:
         return None
 
-    assignment = ensure_writing_assignment(db, klass, lesson)
+    if assignment_id is None:
+        assignment = ensure_writing_assignment(db, klass, lesson)
+    else:
+        assignment = assignment_for_lesson(db, assignment_id, klass, lesson, "writing")
+        if assignment is None:
+            return None
     used = db.execute(
         select(func.count()).select_from(Submission).where(
             Submission.assignment_id == assignment.id, Submission.student_id == student.id
@@ -86,9 +93,9 @@ def word_count(text: str) -> int:
 
 
 def submit_writing(
-    db: OrmSession, student: User, lesson_id: int, text: str
+    db: OrmSession, student: User, lesson_id: int, text: str, assignment_id: int | None = None,
 ) -> tuple[Submission | None, str | None]:
-    state = writing_state(db, student, lesson_id)
+    state = writing_state(db, student, lesson_id, assignment_id)
     if state is None:
         return None, "Không tìm thấy bài học."
     if state["attempts_left"] <= 0:

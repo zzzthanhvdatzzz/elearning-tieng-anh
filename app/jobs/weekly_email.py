@@ -1,9 +1,8 @@
 """jobs/weekly_email.py — báo cáo tuần cho phụ huynh (F14, SC4).
 
 Chạy trong CÙNG tiến trình bằng thread nền (quyết định ở mục 3.1). Hai nguyên tắc:
-1. Idempotent: mỗi (phụ huynh, tuần ISO) chỉ tạo MỘT tệp `.eml` — chạy lại không nhân đôi.
-2. Catch-up: máy tắt lúc 7h thứ Hai thì lần chạy sau vẫn gửi, vì điều kiện là "tuần này
-   chưa có tệp", không phải "đúng 7h".
+Mỗi cặp phụ huynh và học sinh nhận một báo cáo cho tuần ISO vừa kết thúc.
+Trạng thái gửi được lưu trong CSDL để lần chạy sau gửi lại thư gặp lỗi SMTP.
 
 Chưa cấu hình SMTP thì thư được ghi ra `data/out/weekly/*.eml` (mở được bằng Outlook).
 Nói rõ: khi chưa có SMTP_HOST thì KHÔNG có email nào thực sự được gửi đi.
@@ -15,42 +14,40 @@ import os
 import smtplib
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 
+from filelock import FileLock, Timeout
 from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import Assignment, Enrollment, Notification, ParentLink, Submission, User
+from app.models import Assignment, Enrollment, Notification, ParentLink, Submission, User, WeeklyReportDelivery
 from app.services import report as report_svc
 from app.services import storage
+from app.services.assignments import VIETNAM_TIME, deadline_label
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 OUT_DIR = Path(os.getenv("EMAIL_OUT_DIR", BASE_DIR / "data" / "out" / "weekly"))
 CHECK_EVERY_SECONDS = 600  # 10 phút
 
 
-def _iso_week(now: datetime) -> str:
+def _iso_week(now: date) -> str:
     year, week, _ = now.isocalendar()
     return f"{year}-W{week:02d}"
 
 
-def build_body(parent: User, student: User) -> tuple[str, str]:
+def build_body(db, parent: User, student: User, period: date) -> tuple[str, str]:
     """Trả (subject, body) — báo cáo đọc trong dưới một phút (mục 1.2)."""
-    db = SessionLocal()
-    try:
-        report = report_svc.student_report(db, student)
-    finally:
-        db.close()
+    report = report_svc.weekly_summary(db, student.id, period)
 
     weak = report["weakest"]["label"] if report["weakest"] else "chưa đủ dữ liệu"
     lines = [
         f"Chào {parent.full_name or parent.email},",
         "",
-        f"Báo cáo tuần này của {student.full_name or student.email}:",
+        f"Báo cáo tuần của {student.full_name or student.email}:",
         f"- Thời gian học: {report['minutes']} phút",
-        f"- Số bài đã nộp: {len(report['submissions'])}",
+        f"- Số bài đã nộp: {report['submission_count']}",
         f"- Trình độ hiện tại: {student.cefr_level or 'chưa xếp'}",
         f"- Kỹ năng cần chú ý: {weak}",
         "",
@@ -60,72 +57,109 @@ def build_body(parent: User, student: User) -> tuple[str, str]:
         for s in report["skills"]:
             lines.append(f"  · {s['label']}: {s['avg']}/10 ({s['count']} bài)")
     else:
-        lines.append("Tuần này con chưa có bài nào được chấm.")
+        lines.append("Trong tuần báo cáo, con chưa có bài nào được chấm.")
     lines += ["", "Trân trọng,", "Hệ thống học tiếng Anh trực tuyến — Nhóm 05"]
 
-    subject = f"[Học tiếng Anh] Báo cáo tuần {_iso_week(datetime.utcnow())} — {student.full_name or student.email}"
+    subject = f"[Học tiếng Anh] Báo cáo tuần {_iso_week(period)} — {student.full_name or student.email}"
     return subject, "\n".join(lines)
 
 
-def run_weekly(now: datetime | None = None, send: bool = True) -> dict:
-    """Sinh báo cáo cho mọi liên kết đã duyệt. Trả thống kê để test/kiểm tra."""
-    now = now or datetime.utcnow()
-    week = _iso_week(now)
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+def _report_path(delivery: WeeklyReportDelivery) -> Path:
+    week = _iso_week(delivery.week_start)
+    return OUT_DIR / f"report-{week}-parent{delivery.parent_id}-student{delivery.student_id}.eml"
 
-    created, skipped, failed = 0, 0, []
-    db = SessionLocal()
-    try:
-        links = list(
-            db.execute(select(ParentLink).where(ParentLink.status == "approved")).scalars()
-        )
-        for link in links:
-            parent = db.get(User, link.parent_id)
-            student = db.get(User, link.student_id)
+
+def _report_message(notice: Notification, parent: User, delivery: WeeklyReportDelivery) -> EmailMessage:
+    message = EmailMessage()
+    message["Subject"] = notice.title
+    message["From"] = os.getenv("SMTP_FROM") or "no-reply@elearning.local"
+    message["To"] = parent.email
+    message.set_content(notice.body)
+    target = _report_path(delivery)
+    temporary = target.with_suffix(".tmp")
+    temporary.write_bytes(bytes(message))
+    temporary.replace(target)
+    return message
+
+
+def _send_report(message: EmailMessage, host: str) -> None:
+    smtp = smtplib.SMTP(host, int(os.getenv("SMTP_PORT") or "587"), timeout=10)
+    with smtp:
+        smtp.starttls()
+        if os.getenv("SMTP_USER"):
+            smtp.login(os.environ["SMTP_USER"], os.getenv("SMTP_PASS", ""))
+        smtp.send_message(message)
+
+
+def _generate_report(db, parent: User, student: User, period: date) -> WeeklyReportDelivery:
+    subject, body = build_body(db, parent, student, period)
+    notice = Notification(user_id=parent.id, title=" ".join(subject.splitlines())[:160], body=body)
+    db.add(notice)
+    db.flush()
+    delivery = WeeklyReportDelivery(parent_id=parent.id, student_id=student.id,
+                                    week_start=period, notification_id=notice.id)
+    db.add(delivery)
+    db.commit()
+    return delivery
+
+
+def _run_weekly(period: date, send: bool) -> dict:
+    created = skipped = sent = 0
+    failed = []
+    host = os.getenv("SMTP_HOST")
+    with SessionLocal() as db:
+        pairs = db.execute(select(ParentLink.parent_id, ParentLink.student_id)
+                           .where(ParentLink.status == "approved").distinct()).all()
+        for parent_id, student_id in pairs:
+            parent = db.get(User, parent_id)
+            student = db.get(User, student_id)
             if parent is None or student is None:
                 continue
-
-            target = OUT_DIR / f"{week}-parent{parent.id}-student{student.id}.eml"
-            if target.exists():          # idempotent theo (tuần, phụ huynh, học sinh)
+            delivery = db.get(WeeklyReportDelivery, (parent_id, student_id, period))
+            if delivery is None:
+                delivery = _generate_report(db, parent, student, period)
+                created += 1
+            else:
                 skipped += 1
+
+            if not _report_path(delivery).exists():
+                _report_message(db.get(Notification, delivery.notification_id), parent, delivery)
+            if not send or not host:
                 continue
 
-            subject, body = build_body(parent, student)
-            msg = EmailMessage()
-            msg["Subject"] = subject
-            msg["From"] = os.getenv("SMTP_FROM", "no-reply@elearning.local")
-            msg["To"] = parent.email
-            msg.set_content(body)
-            target.write_bytes(bytes(msg))
-
-            # Thông báo trong ứng dụng (bảng notifications) — idempotent theo tiêu đề
-            exists = db.execute(
-                select(Notification.id).where(Notification.user_id == parent.id,
-                                              Notification.title == subject)
-            ).first()
-            if exists is None:
-                db.add(Notification(user_id=parent.id, title=subject, body=body[:1000]))
-            db.commit()
-
-            if send and os.getenv("SMTP_HOST"):
+            pending = db.scalars(select(WeeklyReportDelivery).where(
+                WeeklyReportDelivery.parent_id == parent_id, WeeklyReportDelivery.student_id == student_id,
+                WeeklyReportDelivery.sent_at.is_(None),
+            ).order_by(WeeklyReportDelivery.week_start)).all()
+            for report in pending:
                 try:
-                    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "587")),
-                                      timeout=10) as s:
-                        s.starttls()
-                        if os.getenv("SMTP_USER"):
-                            s.login(os.environ["SMTP_USER"], os.getenv("SMTP_PASS", ""))
-                        s.send_message(msg)
-                except Exception as exc:  # noqa: BLE001
+                    message = _report_message(db.get(Notification, report.notification_id), parent, report)
+                    _send_report(message, host)
+                except (OSError, smtplib.SMTPException, ValueError) as exc:
                     failed.append({"parent": parent.email, "error": str(exc)})
-            created += 1
+                    break
+                report.sent_at = datetime.utcnow()
+                db.commit()
+                sent += 1
         retention_days = int(os.getenv("AUDIO_RETENTION_DAYS", "150"))
         purged = storage.purge_old_audio(db, days=retention_days)
-    finally:
-        db.close()
+    return {"created": created, "skipped": skipped, "sent": sent, "failed": failed,
+            "out_dir": str(OUT_DIR), "smtp": bool(host), "purged_audio": purged["removed"]}
 
-    return {"week": week, "created": created, "skipped": skipped, "failed": failed,
-            "out_dir": str(OUT_DIR), "smtp": bool(os.getenv("SMTP_HOST")),
-            "purged_audio": purged["removed"]}
+
+def run_weekly(now: datetime | None = None, send: bool = True) -> dict:
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    local_now = now.astimezone(VIETNAM_TIME)
+    # Báo cáo tuần mới có hiệu lực lúc 07:00 thứ Hai, theo giờ Việt Nam.
+    period = report_svc.week_start((local_now - timedelta(hours=7)).date()) - timedelta(weeks=1)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        with FileLock(OUT_DIR / ".weekly.lock", timeout=0):
+            return {"week": _iso_week(period), **_run_weekly(period, send)}
+    except Timeout:
+        return {"week": _iso_week(period), "busy": True, "created": 0, "sent": 0, "failed": []}
 
 
 def remind_deadlines(now: datetime | None = None) -> dict:
@@ -159,7 +193,7 @@ def remind_deadlines(now: datetime | None = None) -> dict:
             )
             title = f"Nhắc hạn nộp (#{a.id}): {a.title[:100]}"[:160]
             body = (
-                f"Bài '{a.title}' sẽ hết hạn lúc {a.deadline.strftime('%d/%m/%Y %H:%M')}. "
+                f"Bài '{a.title}' sẽ hết hạn lúc {deadline_label(a.deadline)}. "
                 "Hãy hoàn thành và nộp bài đúng hạn."
             )
             for sid in enrolled:

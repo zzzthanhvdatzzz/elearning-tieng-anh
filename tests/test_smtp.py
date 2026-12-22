@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.jobs import weekly_email
-from app.models import ParentLink
+from app.models import Notification, ParentLink
 
 
 class FakeSMTP:
@@ -92,9 +92,15 @@ def test_smtp_loi_thi_ghi_failed_chu_khong_chet(approved_parent, db, monkeypatch
     assert result["created"] == 1              # thư vẫn được ghi ra .eml
     assert len(result["failed"]) == 1
     assert "Không kết nối" in result["failed"][0]["error"]
-    # chạy lại không gửi lặp (idempotent theo tuần)
+    assert result["sent"] == 0
+    # Chạy lại gửi thư chưa gửi, không tạo thêm thông báo.
     again = weekly_email.run_weekly(send=True)
     assert again["created"] == 0 and again["skipped"] == 1
+    assert again["sent"] == 1 and again["failed"] == []
+    assert weekly_email.run_weekly(send=True)["sent"] == 0
+    assert len(FakeSMTP.sent) == 1
+    notices = db.scalars(select(Notification).where(Notification.user_id == approved_parent.id)).all()
+    assert len(notices) == 1
 
 
 def test_khong_co_smtp_thi_ghi_file_va_noi_that(approved_parent, db, monkeypatch, tmp_path):

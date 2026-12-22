@@ -15,8 +15,6 @@ services:
       AUDIO_RETENTION_DAYS: ${AUDIO_RETENTION_DAYS:-150}
     volumes:
       - ./data:/app/data
-      - ./alembic.ini:/app/alembic.ini:ro
-      - ./alembic:/app/alembic:ro
     expose:
       - "8000"
     restart: unless-stopped

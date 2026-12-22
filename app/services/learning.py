@@ -6,12 +6,15 @@ Ghi cả phần trăm VÀ số giây (quyết định ở mục 3.7): phần tr�
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import case, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session as OrmSession
 
-from app.models import Lesson, Progress, Unit, User
+from app.models import DailyStudyTime, Lesson, Progress, Unit, User
+from app.services.assignments import VIETNAM_TIME
 from app.services.placement import active_class
 
 MAX_SECONDS_PER_PING = 3600  # chặn client gửi số giây vô lý (tab ngủ 8 tiếng)
@@ -114,21 +117,24 @@ def add_progress(
     if lesson is None:
         raise ValueError("lesson_not_found")
 
-    row = db.execute(
-        select(Progress).where(Progress.student_id == student.id, Progress.lesson_id == lesson_id)
-    ).scalar_one_or_none()
-    if row is None:
-        row = Progress(student_id=student.id, lesson_id=lesson_id, percent=0, seconds=0)
-        db.add(row)
-        db.flush()
-
-    if seconds and seconds > 0:
-        row.seconds += min(int(seconds), MAX_SECONDS_PER_PING)
-    if percent is not None:
-        row.percent = max(row.percent, min(100, max(0, int(percent))))
-    if completed:
-        row.percent = 100
-    row.last_seen_at = datetime.utcnow()
+    now = datetime.utcnow()
+    delta = min(max(0, int(seconds)), MAX_SECONDS_PER_PING)
+    progress_percent = 100 if completed else max(0, min(100, int(percent or 0)))
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    progress = insert(Progress).values(
+        student_id=student.id, lesson_id=lesson_id, seconds=delta,
+        percent=progress_percent, last_seen_at=now,
+    )
+    row = db.scalars(progress.on_conflict_do_update(
+        index_elements=[Progress.student_id, Progress.lesson_id],
+        set_={"seconds": Progress.seconds + delta, "last_seen_at": now,
+              "percent": case((Progress.percent > progress_percent, Progress.percent), else_=progress_percent)},
+    ).returning(Progress), execution_options={"populate_existing": True}).one()
+    if delta:
+        day = now.replace(tzinfo=timezone.utc).astimezone(VIETNAM_TIME).date()
+        db.execute(insert(DailyStudyTime).values(student_id=student.id, day=day, seconds=delta)
+                   .on_conflict_do_update(index_elements=[DailyStudyTime.student_id, DailyStudyTime.day],
+                                          set_={"seconds": DailyStudyTime.seconds + delta}))
 
     db.commit()
     db.refresh(row)

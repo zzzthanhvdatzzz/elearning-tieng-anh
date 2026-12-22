@@ -571,7 +571,7 @@ def test_migrate_db_adds_users_extra_roles(tmp_path, monkeypatch):
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
     con.close()
     assert "extra_roles" in cols
-    assert len(tables) == 19
+    assert tables == set(mig.Base.metadata.tables)
 
 
 def test_admin_content_listing_and_validation_edges(admin_client, db):

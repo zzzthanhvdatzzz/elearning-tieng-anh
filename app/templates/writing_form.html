@@ -11,10 +11,10 @@
   <p class="muted">Tối thiểu {{ min_words }} từ. Bài tự lưu nháp trên máy này mỗi 10 giây.</p>
 </div>
 
-<form method="post" action="/writing/{{ lesson.id }}/submit" class="card form">
+<form method="post" action="/writing/{{ lesson.id }}/submit?assignment_id={{ assignment.id }}" class="card form">
   <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
   <textarea name="text" id="draft" rows="12" class="essay"
-            placeholder="Write your paragraph here...">{{ last.text_content if last and last.status != 'graded' else '' }}</textarea>
+            placeholder="Write your paragraph here...">{{ draft_text if draft_text is defined else (last.text_content if last and last.status != 'graded' else '') }}</textarea>
   <p class="muted">Số từ: <span id="wc">0</span>
     <span id="warn" class="wrong" hidden> (dưới {{ min_words }} từ, giáo viên sẽ nhắc)</span></p>
   <button type="submit">Nộp bài</button>
@@ -25,10 +25,12 @@
   const ta = document.getElementById('draft');
   const wc = document.getElementById('wc');
   const warn = document.getElementById('warn');
-  const KEY = 'draft-writing-{{ lesson.id }}';
+  const key = 'draft-writing:{{ user.id }}:{{ assignment.id }}';
 
-  const saved = localStorage.getItem(KEY);
-  if (saved && !ta.value) ta.value = saved;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved !== null && {{ 'false' if draft_text is defined else 'true' }}) ta.value = saved;
+  } catch {}
 
   function count() {
     const n = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
@@ -38,9 +40,16 @@
   }
   count();
   ta.addEventListener('input', count);
-  setInterval(() => localStorage.setItem(KEY, ta.value), 10000);  // AC8.1: tự lưu 10 giây
-  window.addEventListener('pagehide', () => localStorage.setItem(KEY, ta.value));
-  ta.form.addEventListener('submit', () => localStorage.removeItem(KEY));
+  function saveDraft() {
+    try { localStorage.setItem(key, ta.value); } catch {}
+  }
+  const timer = setInterval(saveDraft, 10000);
+  window.addEventListener('pagehide', saveDraft);
+  ta.form.addEventListener('submit', () => {
+    clearInterval(timer);
+    window.removeEventListener('pagehide', saveDraft);
+    try { localStorage.removeItem(key); } catch {}
+  });
 })();
 </script>
 {% endblock %}

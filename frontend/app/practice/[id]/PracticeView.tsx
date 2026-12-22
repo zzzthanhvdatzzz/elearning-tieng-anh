@@ -10,6 +10,7 @@ import { api, ApiError } from "@/lib/api";
 type Question = { id: number; prompt: string; options: string[] };
 type Exam = {
   lesson: { id: number; title: string };
+  assignment_id: number;
   attempts_left: number; max_attempts: number; questions: Question[];
 };
 type Result = {
@@ -20,7 +21,7 @@ type Result = {
 
 const LETTERS = ["A", "B", "C", "D"];
 
-export default function PracticeView({ lessonId }: { lessonId: string }) {
+export default function PracticeView({ lessonId, assignmentId }: { lessonId: string; assignmentId?: string }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
@@ -30,19 +31,21 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<Exam>(`/api/practice/${lessonId}`)
+    const query = assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
+    api<Exam>(`/api/practice/${lessonId}${query}`)
       .then(setExam)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) router.replace("/login");
         else setError(err instanceof ApiError ? err.message : "Lỗi tải đề");
       });
-  }, [lessonId, router]);
+  }, [lessonId, assignmentId, router]);
 
   async function submit() {
+    if (!exam) return;
     setBusy(true);
     setError("");
     try {
-      const res = await api<Result>(`/api/practice/${lessonId}/submit`, {
+      const res = await api<Result>(`/api/practice/${lessonId}/submit?assignment_id=${exam.assignment_id}`, {
         method: "POST",
         body: JSON.stringify({ answers }),
       });
@@ -83,7 +86,11 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
         </div>
         {result.attempts_left > 0 && (
           <p>
-            <button type="button" className="btn" onClick={() => { setResult(null); setAnswers({}); }}>
+            <button type="button" className="btn" onClick={() => {
+              setExam({ ...exam, attempts_left: result.attempts_left });
+              setResult(null);
+              setAnswers({});
+            }}>
               {t("Làm lại (còn {1} lượt)", result.attempts_left)}
             </button>
           </p>
@@ -122,7 +129,7 @@ export default function PracticeView({ lessonId }: { lessonId: string }) {
       ))}
 
       <button type="button" className="btn" onClick={submit}
-              disabled={busy || answered < exam.questions.length}>
+              disabled={busy || exam.attempts_left <= 0 || answered < exam.questions.length}>
         {busy ? t("Đang chấm…") : answered < exam.questions.length
           ? t("Còn {1} câu chưa chọn", exam.questions.length - answered)
           : t("Nộp bài")}

@@ -1,7 +1,7 @@
 """services/assignments.py — F11: giao bài có deadline và số lần làm cho cả lớp."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
@@ -17,16 +17,52 @@ from app.models import (
 )
 
 
+VIETNAM_TIME = timezone(timedelta(hours=7))
+
+
 def parse_deadline(value: str | None) -> datetime | None:
-    """Nhận 'YYYY-MM-DDTHH:MM' từ <input type="datetime-local"> (giờ Việt Nam, không TZ)."""
-    if not value:
+    """Giờ không kèm múi giờ là giờ Việt Nam. CSDL lưu thời điểm theo UTC."""
+    if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip().replace(" ", "T")
     try:
         dt = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return dt.replace(tzinfo=None)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=VIETNAM_TIME)
+    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def deadline_iso(deadline: datetime | None) -> str | None:
+    return deadline.replace(tzinfo=timezone.utc).isoformat() if deadline is not None else None
+
+
+def deadline_label(deadline: datetime) -> str:
+    return deadline.replace(tzinfo=timezone.utc).astimezone(VIETNAM_TIME).strftime("%d/%m/%Y %H:%M")
+
+
+def assignment_for_lesson(db: OrmSession, assignment_id: int, klass: Class, lesson: Lesson,
+                          kind: str) -> Assignment | None:
+    return db.scalar(select(Assignment).where(
+        Assignment.id == assignment_id, Assignment.class_id == klass.id,
+        Assignment.lesson_id == lesson.id, Assignment.kind == kind,
+    ))
+
+
+def validate_assignment_lesson(klass: Class, lesson: Lesson | None, kind: str) -> str | None:
+    if kind not in ("practice", "writing"):
+        return "Loại bài giao không hợp lệ."
+    if lesson is None or lesson.unit.grade != klass.grade:
+        return "Hãy chọn bài học thuộc khối của lớp."
+    if kind == "practice" and not lesson.questions:
+        return "Bài học chưa có câu hỏi luyện tập."
+    return None
+
+
+def attach_assignment_questions(db: OrmSession, assignment: Assignment, lesson: Lesson) -> None:
+    db.add_all(AssignmentQuestion(assignment_id=assignment.id, question_id=q.id, order_no=i)
+               for i, q in enumerate(lesson.questions, start=1))
 
 
 def create_assignment(
@@ -45,12 +81,14 @@ def create_assignment(
         return None, "Số lần làm phải từ 1 đến 10."
     if not title.strip():
         return None, "Cần đặt tên cho bài giao."
+    if error := validate_assignment_lesson(klass, lesson, kind):
+        return None, error
 
     assignment = Assignment(
         class_id=klass.id,
         teacher_id=teacher.id,
         kind=kind,
-        lesson_id=lesson.id if lesson else None,
+        lesson_id=lesson.id,
         title=title.strip()[:200],
         deadline=deadline,
         max_attempts=int(max_attempts),
@@ -60,9 +98,7 @@ def create_assignment(
     db.add(assignment)
     db.flush()
 
-    if lesson is not None:
-        for i, q in enumerate(lesson.questions, start=1):
-            db.add(AssignmentQuestion(assignment_id=assignment.id, question_id=q.id, order_no=i))
+    attach_assignment_questions(db, assignment, lesson)
 
     # Thông báo cho học sinh trong lớp (F11: học sinh nhận thông báo)
     from app.services import notify
@@ -73,7 +109,7 @@ def create_assignment(
                                      Enrollment.status == "active")
         ).scalars()
     ]
-    hạn = deadline.strftime("%d/%m/%Y %H:%M") if deadline else "không có hạn"
+    hạn = deadline_label(deadline) if deadline else "không có hạn"
     notify.push_many(db, student_ids, f"Bài mới: {title.strip()[:120]}",
                      f"Hạn nộp: {hạn}. Số lần làm: {max_attempts}.")
     db.commit()

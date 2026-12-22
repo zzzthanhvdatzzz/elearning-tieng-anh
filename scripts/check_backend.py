@@ -38,6 +38,7 @@ REQUIRED = [
     ("GET", "/api/parent/report/{student_id}"),
     ("GET", "/api/teacher/classes"),
     ("POST", "/api/teacher/classes"),
+    ("PUT", "/api/teacher/classes/{class_id}/assignments/{assignment_id}/lesson"),
     ("GET", "/api/teacher/classes/{class_id}/report"),
     ("GET", "/api/teacher/parent-requests"),
     ("POST", "/api/teacher/parent-requests/{link_id}"),
@@ -80,7 +81,7 @@ REQUIRED = [
 ]
 
 
-REQUIRED_TABLES = 19  # thiết kế hiện tại; thiếu bảng mới → API mới trả 500 "no such table"
+REQUIRED_TABLES = 21  # gồm bộ đếm ngày và trạng thái gửi báo cáo tuần
 
 
 def check_tables() -> list[str]:
@@ -94,7 +95,7 @@ def check_tables() -> list[str]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
         names = {r[0] for r in con.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'alembic_version'")}
     finally:
         con.close()
     problems = []

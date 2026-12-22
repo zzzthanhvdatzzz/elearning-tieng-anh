@@ -1,0 +1,88 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app.models import Assignment, Class, Lesson, Submission, Unit
+from app.seed import ensure_demo_unit
+from app.services.assignments import VIETNAM_TIME, parse_deadline
+
+
+HEADERS = {"X-Requested-With": "fetch"}
+
+
+@pytest.fixture()
+def teaching_context(db, teacher_and_class):
+    ensure_demo_unit(db)
+    klass = db.scalar(select(Class).where(Class.join_code == "TEST01"))
+    lesson = db.scalar(select(Lesson).join(Unit).where(Unit.grade == 8, Lesson.code == "U1-L1"))
+    return klass, lesson
+
+
+@pytest.mark.parametrize("kind", ["practice", "writing"])
+def test_selected_assignment_owns_submission(kind, teaching_context, teacher_client, student_client, db):
+    klass, lesson = teaching_context
+    create_url = f"/api/teacher/classes/{klass.id}/assignments"
+    assignment_ids = []
+    for title, max_attempts in (("First", 1), ("Second", 3)):
+        response = teacher_client.post(create_url, headers=HEADERS, json={
+            "title": title, "lesson_id": lesson.id, "kind": kind, "max_attempts": max_attempts,
+        })
+        assert response.status_code == 200, response.text
+        assignment_ids.append(response.json()["id"])
+
+    selected, other = assignment_ids
+    route = f"/api/{kind}/{lesson.id}"
+    query = f"?assignment_id={selected}"
+    options = student_client.get(f"{route}{query}").json()
+    assert options["assignment_id"] == selected
+    assert options["attempts_left"] == 1
+    form = student_client.get(f"/{kind}/{lesson.id}{query}")
+    assert f'/{kind}/{lesson.id}/submit{query}"' in form.text
+    payload = ({"answers": {str(q.id): q.correct_key for q in lesson.questions}}
+               if kind == "practice" else {"text": " ".join(["word"] * 25)})
+    assert student_client.post(f"{route}/submit{query}", headers=HEADERS, json=payload).status_code == 200
+    assert student_client.post(f"{route}/submit{query}", headers=HEADERS, json=payload).status_code in (409, 422)
+    assert db.scalar(select(Submission)).assignment_id == selected
+    assert student_client.get(f"{route}?assignment_id={other}").json()["attempts_left"] == 3
+    if kind == "writing":
+        assert student_client.get(f"{route}/result{query}").json()["submission"]["text"] == payload["text"]
+        assert student_client.get(f"{route}/result?assignment_id={other}").json()["submission"] is None
+
+
+def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, teacher_client, db):
+    klass, lesson = teaching_context
+    local = (datetime.now(VIETNAM_TIME) + timedelta(hours=1)).replace(second=0, microsecond=0)
+    expected = local.astimezone(timezone.utc).replace(tzinfo=None)
+    assert parse_deadline(local.isoformat()) == expected
+    assert parse_deadline(local.astimezone(timezone.utc).isoformat()) == expected
+
+    route = f"/api/teacher/classes/{klass.id}"
+    response = teacher_client.post(f"{route}/assignments", headers=HEADERS, json={
+        "title": "Time zone check", "lesson_id": lesson.id,
+        "deadline": local.strftime("%Y-%m-%dT%H:%M"),
+    })
+    assert response.status_code == 200
+    assert db.get(Assignment, response.json()["id"]).deadline == expected
+    assert teacher_client.get(route).json()["assignments"][0]["deadline"] == expected.replace(tzinfo=timezone.utc).isoformat()
+
+    past = (datetime.now(VIETNAM_TIME) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
+    response = teacher_client.post(f"{route}/assignments", headers=HEADERS, json={
+        "title": "Past deadline", "lesson_id": lesson.id, "deadline": past,
+    })
+    assert response.status_code == 422
+
+
+def test_teacher_can_repair_legacy_assignment_without_lesson(teaching_context, teacher_client, db):
+    klass, lesson = teaching_context
+    url = f"/api/teacher/classes/{klass.id}/assignments"
+    assert teacher_client.post(url, headers=HEADERS, json={"title": "Missing lesson"}).status_code == 422
+    legacy = Assignment(class_id=klass.id, teacher_id=klass.teacher_id, kind="practice",
+                        title="Legacy assignment", max_attempts=1)
+    db.add(legacy)
+    db.commit()
+    repair = f"{url}/{legacy.id}/lesson"
+    assert teacher_client.put(repair, headers=HEADERS, json={"lesson_id": lesson.id}).status_code == 200
+    assert teacher_client.put(repair, headers=HEADERS, json={"lesson_id": lesson.id}).status_code == 409
+    db.refresh(legacy)
+    assert legacy.lesson_id == lesson.id
