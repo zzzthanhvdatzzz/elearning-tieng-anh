@@ -73,7 +73,31 @@ export function localizeTimestamp(language: Language, timestamp: string): string
   return `${dateLabel}, ${time}`;
 }
 
+function translateWeeklyReportLine(line: string): string {
+  const focusSkillPrefix = "- Kỹ năng cần chú ý: ";
+  if (line.startsWith(focusSkillPrefix)) {
+    const skill = translate("en", line.slice(focusSkillPrefix.length));
+    return translate("en", "- Kỹ năng cần chú ý: {1}", skill);
+  }
+
+  const skillScore = /^  · (.+): (.+)\/10 \((\d+) bài\)$/.exec(line);
+  if (skillScore) {
+    const [, skill, score, count] = skillScore;
+    return translate("en", "  · {1}: {2}/10 ({3} bài)", translate("en", skill), score, count);
+  }
+
+  return translate("en", line);
+}
+
 export function localizeNotification(language: Language, title: string, body: string) {
+  // Weekly reports are stored as Vietnamese text, with one field per line.
+  if (language === "en" && title.startsWith("[Học tiếng Anh] Báo cáo tuần ")) {
+    return {
+      title: translate(language, title),
+      body: body.split("\n").map(translateWeeklyReportLine).join("\n"),
+    };
+  }
+
   const badge = /^Nhận huy hiệu mới: (.+)$/.exec(title);
   if (badge) {
     const name = translate(language, badge[1]);

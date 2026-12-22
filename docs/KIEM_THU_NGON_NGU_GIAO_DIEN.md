@@ -17,7 +17,7 @@ Phạm vi là giao diện và thông báo hệ thống trên Next.js cho khách,
 ## Chạy lại khi phát triển
 
 - `npm run test:messages` trong thư mục `frontend` chạy Unit Test.
-- Để chạy System Test, dùng cơ sở dữ liệu thử có dữ liệu từ `python -m app.demo_data`, API ở cổng `8010` và Next.js ở cổng `3000`. Trong `frontend`, chạy `npx playwright install chromium` một lần rồi chạy `npm run test:language`. GitHub Actions tự chuẩn bị cơ sở dữ liệu thử riêng.
+- Để chạy System Test, đặt `DATABASE_URL` trỏ đến cơ sở dữ liệu thử rồi chạy `python -m app.demo_data` ở thư mục gốc. Tạo thông báo tuần bằng `EMAIL_OUT_DIR="$(mktemp -d)" python -c 'from app.jobs.weekly_email import run_weekly; run_weekly(send=False)'`. Chạy API ở cổng `8010` với cùng cơ sở dữ liệu thử và Next.js ở cổng `3000`. Trong `frontend`, chạy `npx playwright install chromium` một lần rồi chạy `npm run test:language`. GitHub Actions tự chuẩn bị dữ liệu thử.
 - Bản dựng production và kiểm tra kiểu đã đạt. Khi dựng trong sandbox Windows, dùng bản sao kiểm thử với cấu hình Next.js chạy worker bằng luồng để thay cho tiến trình con. Cấu hình ứng dụng trong repo dùng quy trình build hiện có.
 - Lần chạy `npm.cmd run test:language` trong PowerShell ngoài sandbox đạt 4/4 ca Playwright. Bộ test đã được thêm vào CI và kết quả CI đang chờ.
 
