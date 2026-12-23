@@ -17,7 +17,7 @@ from app.models import Session as LoginSession
 from app.models import User
 
 COOKIE_NAME = "sid"
-SECURE_COOKIES = os.getenv("SECURE_COOKIES") == "1"
+SECURE_COOKIES = (os.getenv("SECURE_COOKIES") == "1" or bool(os.getenv("VERCEL")))
 SESSION_HOURS = 8  # F1: phiên hết hạn sau 8 giờ
 BCRYPT_COST = 12  # NFR3: cost >= 12
 

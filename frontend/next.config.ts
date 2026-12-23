@@ -14,8 +14,13 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_BUILD_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
+  ...((backend || process.env.VERCEL) && {
+    env: {
+      NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "",
+      NEXT_PUBLIC_DIRECT_MEDIA_UPLOAD: process.env.AWS_ENDPOINT_URL_S3 ? "1" : "0",
+    },
+  }),
   ...(backend && {
-    env: { NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "" },
     async rewrites() {
       return ["api", "audio", "static"].map((prefix) => ({
         source: `/${prefix}/:path*`,

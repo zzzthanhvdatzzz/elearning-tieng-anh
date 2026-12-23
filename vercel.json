@@ -1,0 +1,63 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "services": {
+    "api": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "app.main:app",
+      "functions": {
+        "app/main.py": {
+          "excludeFiles": "{frontend/**,tests/**,docs/**}",
+          "maxDuration": 120
+        }
+      },
+      "buildCommand": "python -m app.prepare_cloud"
+    },
+    "web": {
+      "root": "frontend",
+      "framework": "nextjs"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/audio/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/static/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ],
+  "schedules": {
+    "elearning-hourly": {
+      "schedule": "0 * * * *",
+      "path": "/api/jobs/hourly",
+      "requestMethod": "GET"
+    }
+  }
+}

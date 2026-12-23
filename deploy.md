@@ -144,7 +144,17 @@ Trên backend mới, chạy `python -m alembic upgrade head` rồi `python -m ap
 
 Kiểm tra đăng nhập, tải lại trang, tải lên và nghe lại audio, cùng quyền truy cập theo vai trò qua URL HTTPS của frontend.
 
-## 8. Checklist nghiệm thu (dán vào biên bản bàn giao)
+## 8. Vercel Hobby với Neon Free
+
+Đặt Root Directory của dự án tại gốc repo. `vercel.json` định tuyến Next.js và FastAPI cùng một tên miền HTTPS, với runtime tại Singapore. Kết nối một dự án Neon Free hỗ trợ Object Storage vào môi trường Production. Kết nối cần cấp `DATABASE_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY`.
+
+- Thêm `CRON_SECRET` kiểu Secret để Vercel Schedules chạy nhắc hạn nộp và báo cáo tuần mỗi giờ.
+- Cho lần triển khai đầu, đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` trong Production. Gỡ hai biến sau khi xác nhận đăng nhập quản trị thành công. Không dùng `app.demo_data` hoặc `app.seed` để tạo tài khoản trên Production.
+- Build production tạo bucket riêng tư `uploads`, thêm CORS cho tên miền production, chạy Alembic và khởi tạo học liệu trên cơ sở dữ liệu mới.
+- Audio và video tải trực tiếp vào Object Storage. Các đường dẫn mở tệp yêu cầu quyền với bài học hoặc bài nộp và cấp URL tạm thời. Kiểm tra dung lượng còn lại của Neon trước khi sử dụng nhiều video.
+- Báo cáo tuần hiển thị trong thông báo. Gửi email cần cấu hình SMTP có thể kết nối từ Vercel.
+
+## 9. Checklist nghiệm thu (dán vào biên bản bàn giao)
 
 ```bash
 curl -k -s https://<domain>/health                                     # {"status":"ok","db":"ok"}

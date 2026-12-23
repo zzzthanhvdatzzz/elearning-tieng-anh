@@ -4,9 +4,10 @@ Sprint 0 (tuần 2, mốc M2): đăng nhập chạy được, tạo lớp chạy
 Mỗi nhóm chức năng mới sẽ là một router riêng trong app/routers/.
 """
 import os
+import secrets
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
@@ -78,7 +79,7 @@ app.add_middleware(
 @app.on_event("startup")
 def _start_background_jobs() -> None:
     """Worker báo cáo tuần chạy trong cùng tiến trình (mục 3.1) — tắt được bằng DISABLE_JOBS=1."""
-    if os.getenv("DISABLE_JOBS") == "1":
+    if os.getenv("DISABLE_JOBS") == "1" or os.getenv("VERCEL"):
         return
     from app.jobs import weekly_email
 
@@ -90,6 +91,30 @@ def health():
     with db_engine().connect() as conn:
         conn.execute(text("SELECT 1"))
     return {"status": "ok", "db": "ok"}
+
+
+@app.get("/api/jobs/hourly")
+def scheduled_jobs(request: Request):
+    secret = os.getenv("CRON_SECRET")
+    if not secret or not secrets.compare_digest(
+        request.headers.get("authorization", "").encode(), f"Bearer {secret}".encode(),
+    ):
+        raise HTTPException(401, "Unauthorized")
+
+    from app.jobs import weekly_email
+    from app.services import object_storage
+
+    with db_engine().begin() as connection:
+        if connection.dialect.name == "postgresql" and not connection.scalar(
+            text("SELECT pg_try_advisory_xact_lock(54027701)")
+        ):
+            return {"busy": True}
+        reminders = weekly_email.remind_deadlines()
+        weekly = weekly_email.run_weekly()
+        if object_storage.enabled():
+            object_storage.cleanup_abandoned()
+    return {"reminders": reminders, "weekly_created": weekly["created"],
+            "email_failures": len(weekly["failed"])}
 
 
 def db_engine():

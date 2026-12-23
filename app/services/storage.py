@@ -8,6 +8,7 @@ import secrets
 from pathlib import Path
 
 from app.db import BASE_DIR
+from app.services import object_storage
 
 UPLOAD_DIR = Path(BASE_DIR) / "data" / "uploads" / "speaking"
 MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -50,11 +51,13 @@ def purge_old_audio(db, days: int = 150) -> dict:
                                  Submission.submitted_at < cutoff)
     ).scalars()
     for sub in rows:
-        path = audio_response_path(sub.audio_path)
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        if object_storage.remote(sub.audio_path):
+            object_storage.delete(sub.audio_path)
+        else:
+            try:
+                audio_response_path(sub.audio_path).unlink(missing_ok=True)
+            except OSError:
+                pass
         sub.audio_path = None
         removed += 1
     db.commit()
