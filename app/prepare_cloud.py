@@ -1,20 +1,19 @@
 """Initialize a dedicated PostgreSQL database and its private upload bucket for Vercel."""
 import os
 
-from alembic import command
-from alembic.config import Config
-from botocore.exceptions import ClientError
-from sqlalchemy import select, text
-
-from app import content_pack
-from app.db import SessionLocal, engine
-from app.models import Unit, User
-from app.seed import ensure_placement_content
-from app.services.admin import create_user
-from app.services import object_storage
-
-
 def main() -> None:
+    from alembic import command
+    from alembic.config import Config
+    from botocore.exceptions import ClientError
+    from sqlalchemy import select, text
+
+    from app import content_pack
+    from app.db import SessionLocal, engine
+    from app.models import Unit, User
+    from app.seed import ensure_placement_content
+    from app.services.admin import create_user
+    from app.services import object_storage
+
     if not object_storage.enabled() or engine.dialect.name != "postgresql":
         raise SystemExit("Vercel requires a dedicated PostgreSQL database and Neon Object Storage")
     if len(os.getenv("CRON_SECRET", "")) < 16:
