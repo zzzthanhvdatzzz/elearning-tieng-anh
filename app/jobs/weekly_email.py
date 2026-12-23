@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import smtplib
+import ssl
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -86,7 +87,7 @@ def _report_message(notice: Notification, parent: User, delivery: WeeklyReportDe
 def _send_report(message: EmailMessage, host: str) -> None:
     smtp = smtplib.SMTP(host, int(os.getenv("SMTP_PORT") or "587"), timeout=10)
     with smtp:
-        smtp.starttls()
+        smtp.starttls(context=ssl.create_default_context())
         if os.getenv("SMTP_USER"):
             smtp.login(os.environ["SMTP_USER"], os.getenv("SMTP_PASS", ""))
         smtp.send_message(message)
@@ -108,6 +109,8 @@ def _run_weekly(period: date, send: bool) -> dict:
     created = skipped = sent = 0
     failed = []
     host = os.getenv("SMTP_HOST")
+    excluded = {email.strip().casefold() for email in os.getenv("SMTP_EXCLUDE_RECIPIENTS", "").split(",")
+                if email.strip()}
     with SessionLocal() as db:
         pairs = db.execute(select(ParentLink.parent_id, ParentLink.student_id)
                            .where(ParentLink.status == "approved").distinct()).all()
@@ -125,7 +128,7 @@ def _run_weekly(period: date, send: bool) -> dict:
 
             if not os.getenv("VERCEL") and not _report_path(delivery).exists():
                 _report_message(db.get(Notification, delivery.notification_id), parent, delivery)
-            if not send or not host:
+            if not send or not host or parent.email.strip().casefold() in excluded:
                 continue
 
             pending = db.scalars(select(WeeklyReportDelivery).where(

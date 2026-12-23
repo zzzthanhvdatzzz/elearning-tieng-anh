@@ -114,7 +114,7 @@ python scripts/run_https.py                  # mở https://<IP-LAN>:8443
 |---|---|---|
 | `DATABASE_URL` | API / Alembic | Mặc định `sqlite:///data/app.db`; đổi sang `postgresql+psycopg://...` khi triển khai nhiều lớp |
 | `NEXT_PUBLIC_API_URL` | Web | **Nhúng lúc build**; đặt `""` sau Nginx HTTPS hoặc `http://localhost:8010` khi chạy rời |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | API | Chưa cấu hình thì báo cáo tuần ghi `.eml` vào `data/out/weekly/` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | API | SMTP với STARTTLS. Trên máy cục bộ, bản sao thư ghi vào `data/out/weekly/` |
 | `AUDIO_RETENTION_DAYS` | API / Job | Số ngày giữ file ghi âm bài nói trước khi `purge_old_audio()` xoá (mặc định `150` ngày — BR10) |
 | `DISABLE_JOBS` | API | `1` để tắt thread nền (bắt buộc khi chạy nhiều worker Uvicorn hoặc khi chạy test) |
 
@@ -152,7 +152,7 @@ Kiểm tra đăng nhập, tải lại trang, tải lên và nghe lại audio, c�
 - Cho lần triển khai đầu, đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` trong Production. Gỡ hai biến sau khi xác nhận đăng nhập quản trị thành công. Không dùng `app.demo_data` hoặc `app.seed` để tạo tài khoản trên Production.
 - Build production tạo bucket riêng tư `uploads`, thêm CORS cho tên miền production, chạy Alembic và khởi tạo học liệu trên cơ sở dữ liệu mới.
 - Audio và video tải trực tiếp vào Object Storage. Các đường dẫn mở tệp yêu cầu quyền với bài học hoặc bài nộp và cấp URL tạm thời. Kiểm tra dung lượng còn lại của Neon trước khi sử dụng nhiều video.
-- Báo cáo tuần hiển thị trong thông báo. Gửi email cần cấu hình SMTP có thể kết nối từ Vercel.
+- Báo cáo tuần hiển thị trong thông báo. Với Gmail, đặt `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER` và `SMTP_FROM` theo địa chỉ Gmail, rồi lưu mật khẩu ứng dụng ở biến Secret `SMTP_PASS`. Đặt `SMTP_EXCLUDE_RECIPIENTS` thành danh sách email mẫu phân tách bằng dấu phẩy để giữ thông báo trong ứng dụng và bỏ gửi thư đến các địa chỉ đó.
 
 ## 9. Checklist nghiệm thu (dán vào biên bản bàn giao)
 
