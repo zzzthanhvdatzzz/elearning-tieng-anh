@@ -13,6 +13,7 @@ from app.db import get_db
 from app.deps import current_user, role_required
 from app.models import Assignment, Class, Submission, User
 from app.services import speaking as svc
+from app.services import object_storage
 from app.services.security import has_role
 from app.services.storage import ALLOWED_EXT, MAX_AUDIO_BYTES, audio_response_path
 from app.templating import templates
@@ -96,6 +97,8 @@ def audio(submission_id: int, user: User = Depends(current_user),
     if not submission.audio_path:
         raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi")
 
+    if object_storage.remote(submission.audio_path):
+        return object_storage.redirect(submission.audio_path)
     path = audio_response_path(submission.audio_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="File đã bị xoá theo chính sách lưu trữ")

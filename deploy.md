@@ -132,7 +132,29 @@ Script cài 3 tác vụ định kỳ:
 
 ---
 
-## 7. Checklist nghiệm thu (dán vào biên bản bàn giao)
+## 7. Frontend trên Vercel và backend Docker
+
+Trong Vercel, import repo GitHub với **Framework Preset** là **Next.js**, **Root Directory** là `frontend` và **Production Branch** là `main`.
+
+- Dùng URL `*.vercel.app` thì đặt `BACKEND_URL` thành origin HTTPS của backend. Next.js chuyển tiếp `/api/*`, `/audio/*`, `/static/*` qua cùng origin với frontend để giữ cookie phiên. Backend dùng biến `SECURE_COOKIES=1`. Kiểm tra giới hạn upload qua proxy với dữ liệu của môi trường triển khai.
+- Với hai tên miền con như `hoc.example.org` và `api.example.org`, đặt `NEXT_PUBLIC_API_URL=https://api.example.org`, bỏ cấu hình `BACKEND_URL` và đặt `FRONTEND_ORIGIN=https://hoc.example.org` cùng `SECURE_COOKIES=1` ở backend. Trình duyệt tải video và audio trực tiếp lên backend.
+- Gắn ổ đĩa bền vững vào `/app/data` cho audio và video. Với PostgreSQL, đặt `DATABASE_URL` theo địa chỉ của dịch vụ CSDL. Docker image nhận cổng từ biến `PORT`, mặc định là `8000`.
+
+Trên backend mới, chạy `python -m alembic upgrade head` rồi `python -m app.content_pack`. Tạo quản trị viên bằng `python -m app.bootstrap_admin --email <email>`. Lệnh hỏi mật khẩu trực tiếp. Với lệnh khởi tạo không tương tác, dùng secret `BOOTSTRAP_ADMIN_PASSWORD` cho lần khởi tạo và gỡ secret sau khi hoàn tất.
+
+Kiểm tra đăng nhập, tải lại trang, tải lên và nghe lại audio, cùng quyền truy cập theo vai trò qua URL HTTPS của frontend.
+
+## 8. Vercel Hobby với Neon Free
+
+Đặt Root Directory của dự án tại gốc repo. `vercel.json` định tuyến Next.js và FastAPI cùng một tên miền HTTPS, với runtime tại Singapore. Kết nối một dự án Neon Free hỗ trợ Object Storage vào môi trường Production. Kết nối cần cấp `DATABASE_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY`.
+
+- Thêm `CRON_SECRET` kiểu Secret để Vercel Schedules chạy nhắc hạn nộp và báo cáo tuần mỗi giờ.
+- Cho lần triển khai đầu, đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` trong Production. Gỡ hai biến sau khi xác nhận đăng nhập quản trị thành công. Không dùng `app.demo_data` hoặc `app.seed` để tạo tài khoản trên Production.
+- Build production tạo bucket riêng tư `uploads`, thêm CORS cho tên miền production, chạy Alembic và khởi tạo học liệu trên cơ sở dữ liệu mới.
+- Audio và video tải trực tiếp vào Object Storage. Các đường dẫn mở tệp yêu cầu quyền với bài học hoặc bài nộp và cấp URL tạm thời. Kiểm tra dung lượng còn lại của Neon trước khi sử dụng nhiều video.
+- Báo cáo tuần hiển thị trong thông báo. Gửi email cần cấu hình SMTP có thể kết nối từ Vercel.
+
+## 9. Checklist nghiệm thu (dán vào biên bản bàn giao)
 
 ```bash
 curl -k -s https://<domain>/health                                     # {"status":"ok","db":"ok"}

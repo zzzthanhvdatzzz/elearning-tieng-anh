@@ -5,6 +5,7 @@ Tách file để api.py không vượt 500 dòng (NFR5).
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -13,11 +14,12 @@ from app.models import Lesson, Submission, User
 from app.routers.api import api_user
 from app.services import admin as admin_svc
 from app.services import badges as badges_svc
+from app.services import object_storage
 from app.services import parent as parent_svc
 from app.services import report as report_svc
 from app.services import speaking as speaking_svc
 from app.services.security import has_role, parse_extra_roles
-from app.services.storage import MAX_AUDIO_BYTES
+from app.services.storage import ALLOWED_EXT, MAX_AUDIO_BYTES
 
 router = APIRouter(prefix="/api", tags=["api-misc"])
 
@@ -55,6 +57,8 @@ def speaking_state(lesson_id: int, user: User = Depends(role_only("student")),
 def speaking_upload(lesson_id: int, file: UploadFile | None = File(None),
                     user: User = Depends(role_only("student")),
                     db: OrmSession = Depends(get_db)):
+    if object_storage.enabled():
+        raise HTTPException(409, "Dùng luồng tải trực tiếp cho bản triển khai cloud")
     if file is None:
         raise HTTPException(status_code=422, detail="Chưa chọn file ghi âm")
     data = file.file.read(MAX_AUDIO_BYTES + 1)
@@ -63,6 +67,58 @@ def speaking_upload(lesson_id: int, file: UploadFile | None = File(None),
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "submission_id": sub.id}
+
+
+class UploadDetails(BaseModel):
+    filename: str
+    size: int
+
+
+class UploadedMedia(BaseModel):
+    key: str
+    title: str = ""
+
+
+def speaking_upload_state(db: OrmSession, user: User, lesson_id: int) -> dict:
+    state = speaking_svc.speaking_state(db, user, lesson_id)
+    if state is None:
+        raise HTTPException(404, "Không tìm thấy bài nói")
+    return state
+
+
+@router.post("/speaking/{lesson_id}/upload/prepare")
+def prepare_speaking_upload(lesson_id: int, details: UploadDetails,
+                            user: User = Depends(role_only("student")),
+                            db: OrmSession = Depends(get_db)):
+    if not object_storage.enabled():
+        raise HTTPException(404)
+    state = speaking_upload_state(db, user, lesson_id)
+    if state["attempts_left"] <= 0:
+        raise HTTPException(422, "Bạn đã hết lượt nộp bài nói này.")
+    return object_storage.prepare(f"speaking/{user.id}/{lesson_id}", details.filename,
+                                  details.size, ALLOWED_EXT, MAX_AUDIO_BYTES)
+
+
+@router.post("/speaking/{lesson_id}/upload/complete")
+def complete_speaking_upload(lesson_id: int, upload: UploadedMedia,
+                             user: User = Depends(role_only("student")),
+                             db: OrmSession = Depends(get_db)):
+    if not object_storage.enabled():
+        raise HTTPException(404)
+    db.get(User, user.id, with_for_update=True)
+    state = speaking_upload_state(db, user, lesson_id)
+    path = object_storage.final_key(f"speaking/{user.id}/{lesson_id}", upload.key, ALLOWED_EXT)
+    existing = db.scalar(select(Submission).where(
+        Submission.assignment_id == state["assignment"].id,
+        Submission.student_id == user.id, Submission.audio_path == path,
+    ))
+    if existing is not None:
+        return {"ok": True, "submission_id": existing.id}
+    if state["attempts_left"] <= 0:
+        raise HTTPException(422, "Bạn đã hết lượt nộp bài nói này.")
+    object_storage.promote(upload.key, path, MAX_AUDIO_BYTES)
+    submission = speaking_svc.save_submission(db, user.id, state, path)
+    return {"ok": True, "submission_id": submission.id}
 
 
 @router.delete("/speaking/submissions/{submission_id}/audio")

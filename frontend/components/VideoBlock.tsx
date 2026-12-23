@@ -4,6 +4,7 @@ import { useLanguage } from "@/lib/language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API, api, ApiError } from "@/lib/api";
+import { uploadMedia } from "@/lib/upload";
 
 type Progress = {
   watched_seconds: number; duration_seconds: number; position: number;
@@ -151,16 +152,8 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
     const file = e.target.files?.[0];
     if (!file) return;
     setError(""); setFlash(""); setBusy(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("title", title || file.name);
     try {
-      const res = await fetch(`${API}/api/teacher/lessons/${lessonId}/video/upload`, {
-        method: "POST", body: fd, credentials: "include",
-        headers: { "X-Requested-With": "fetch" },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new ApiError(res.status, data?.detail ?? "Tải video thất bại");
+      await uploadMedia(`/api/teacher/lessons/${lessonId}/video/upload`, file, file.name, title || file.name);
       setFlash("Đã tải video lên.");
       onChanged?.();
       setTitle(""); setOpenForm(false);

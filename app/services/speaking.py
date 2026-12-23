@@ -10,7 +10,8 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.models import Assignment, Class, Submission, User
+from app.models import Assignment, Submission, User
+from app.services import object_storage
 from app.services.learning import lesson_detail
 from app.services.placement import active_class
 from app.services.storage import audio_response_path, save_audio
@@ -77,9 +78,13 @@ def submit_speaking(db: OrmSession, student: User, lesson_id: int, filename: str
     if error:
         return None, error
 
+    return save_submission(db, student.id, state, path), None
+
+
+def save_submission(db: OrmSession, student_id: int, state: dict, path: str) -> Submission:
     submission = Submission(
         assignment_id=state["assignment"].id,
-        student_id=student.id,
+        student_id=student_id,
         attempt_no=state["attempts_used"] + 1,
         status="awaiting_teacher",
         audio_path=path,
@@ -88,7 +93,7 @@ def submit_speaking(db: OrmSession, student: User, lesson_id: int, filename: str
     db.add(submission)
     db.commit()
     db.refresh(submission)
-    return submission, None
+    return submission
 
 
 def delete_student_audio(db: OrmSession, student: User, submission_id: int) -> tuple[bool, str | None]:
@@ -101,11 +106,13 @@ def delete_student_audio(db: OrmSession, student: User, submission_id: int) -> t
     if not sub.audio_path:
         return False, "Bài nộp không có file ghi âm."
 
-    path = audio_response_path(sub.audio_path)
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        pass
+    if object_storage.remote(sub.audio_path):
+        object_storage.delete(sub.audio_path)
+    else:
+        try:
+            audio_response_path(sub.audio_path).unlink(missing_ok=True)
+        except OSError:
+            pass
     sub.audio_path = None
     from app.services import audit
 

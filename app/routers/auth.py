@@ -11,6 +11,7 @@ from app.db import get_db
 from app.models import Class, Enrollment, User
 from app.services.security import (
     COOKIE_NAME,
+    SECURE_COOKIES,
     SESSION_HOURS,
     create_session,
     hash_password,
@@ -53,7 +54,8 @@ def login(
     target = next_path if next_path.startswith("/") and not next_path.startswith("//") else "/me"
     resp = RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
-        COOKIE_NAME, token, httponly=True, samesite="lax", max_age=SESSION_HOURS * 3600, path="/"
+        COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
+        max_age=SESSION_HOURS * 3600, path="/"
     )
     return resp
 
@@ -106,7 +108,8 @@ def register(
     # AC1.3 — đăng ký xong vào thẳng bài kiểm tra đầu vào (S3)
     resp = RedirectResponse("/placement", status_code=status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
-        COOKIE_NAME, token, httponly=True, samesite="lax", max_age=SESSION_HOURS * 3600, path="/"
+        COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
+        max_age=SESSION_HOURS * 3600, path="/"
     )
     return resp
 
@@ -138,7 +141,7 @@ def register_parent(request: Request,
 
     token = create_session(db, parent)
     resp = RedirectResponse("/parent", status_code=status.HTTP_303_SEE_OTHER)
-    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
+    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
                     max_age=SESSION_HOURS * 3600, path="/")
     return resp
 
@@ -147,5 +150,5 @@ def register_parent(request: Request,
 def logout(request: Request, db: OrmSession = Depends(get_db)):
     revoke_session(db, request.cookies.get(COOKIE_NAME))
     resp = RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
-    resp.delete_cookie(COOKIE_NAME, path="/")
+    resp.delete_cookie(COOKIE_NAME, path="/", secure=SECURE_COOKIES, httponly=True, samesite="lax")
     return resp

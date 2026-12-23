@@ -5,6 +5,8 @@ Hai đường: link YouTube/Drive (nhúng iframe) hoặc file giáo viên tự q
 """
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as OrmSession
@@ -12,11 +14,14 @@ from sqlalchemy.orm import Session as OrmSession
 from app.db import get_db
 from app.models import Lesson, User
 from app.routers.api import api_user
+from app.routers.api_misc import UploadDetails, UploadedMedia
 from app.routers.api_teacher import teacher_only
+from app.services import object_storage
 from app.services import video as video_svc
 from app.services.security import has_role
 
 router = APIRouter(prefix="/api", tags=["video"])
+logger = logging.getLogger(__name__)
 
 
 def _lesson_or_404(db: OrmSession, lesson_id: int) -> Lesson:
@@ -118,6 +123,8 @@ def lesson_video_stream(lesson_id: int, user: User = Depends(api_user),
     lesson = _lesson_or_404(db, lesson_id)
     if not video_svc.can_view(db, user, lesson):
         raise HTTPException(status_code=403, detail="Không có quyền xem video này")
+    if object_storage.remote(lesson.video_path):
+        return object_storage.redirect(lesson.video_path)
     path = video_svc.video_path_of(lesson.video_path)
     if path is None or not path.exists():
         raise HTTPException(status_code=404, detail="Bài học chưa có video tải lên")
@@ -135,11 +142,59 @@ def set_video_link(lesson_id: int, payload: dict, user: User = Depends(teacher_o
     if error:
         raise HTTPException(status_code=422, detail=error)
 
+    old = lesson.video_path
     lesson.video_url = url
     lesson.video_path = None            # một bài chỉ có một video: link thay thế file
     lesson.video_title = str(payload.get("title", "")).strip()[:200] or None
     lesson.video_by = user.id
     db.commit()
+    _remove_video(old)
+    return {"ok": True, **video_svc.info(lesson)}
+
+
+def _remove_video(path: str | None) -> None:
+    if not path:
+        return
+    try:
+        if object_storage.remote(path):
+            object_storage.delete(path)
+        else:
+            video_svc.video_path_of(path).unlink(missing_ok=True)
+    except Exception:
+        logger.exception("Could not remove superseded video")
+
+
+@router.post("/teacher/lessons/{lesson_id}/video/upload/prepare")
+def prepare_video_upload(lesson_id: int, details: UploadDetails, user: User = Depends(teacher_only),
+                         db: OrmSession = Depends(get_db)):
+    if not object_storage.enabled():
+        raise HTTPException(404)
+    _manage_or_403(db, user, _lesson_or_404(db, lesson_id))
+    return object_storage.prepare(f"video/{user.id}/{lesson_id}", details.filename, details.size,
+                                  video_svc.ALLOWED_VIDEO_EXT, video_svc.MAX_VIDEO_BYTES)
+
+
+@router.post("/teacher/lessons/{lesson_id}/video/upload/complete")
+def complete_video_upload(lesson_id: int, upload: UploadedMedia, user: User = Depends(teacher_only),
+                          db: OrmSession = Depends(get_db)):
+    if not object_storage.enabled():
+        raise HTTPException(404)
+    lesson = db.get(Lesson, lesson_id, with_for_update=True)
+    if lesson is None:
+        raise HTTPException(404, "Không tìm thấy bài học")
+    _manage_or_403(db, user, lesson)
+    path = object_storage.final_key(f"video/{user.id}/{lesson_id}", upload.key,
+                                    video_svc.ALLOWED_VIDEO_EXT)
+    if lesson.video_path == path:
+        return {"ok": True, **video_svc.info(lesson)}
+    object_storage.promote(upload.key, path, video_svc.MAX_VIDEO_BYTES)
+    old = lesson.video_path
+    lesson.video_path = path
+    lesson.video_url = None
+    lesson.video_title = upload.title.strip()[:200] or None
+    lesson.video_by = user.id
+    db.commit()
+    _remove_video(old)
     return {"ok": True, **video_svc.info(lesson)}
 
 
@@ -150,24 +205,22 @@ async def upload_video(lesson_id: int, request: Request, file: UploadFile = File
     lesson = _lesson_or_404(db, lesson_id)
     _manage_or_403(db, user, lesson)
 
-    data = await file.read()
+    if object_storage.enabled():
+        raise HTTPException(409, "Dùng luồng tải trực tiếp cho bản triển khai cloud")
+    data = await file.read(video_svc.MAX_VIDEO_BYTES + 1)
     path, error = video_svc.save_video(lesson.id, file.filename or "", data)
     if error:
         raise HTTPException(status_code=422, detail=error)
 
-    old = video_svc.video_path_of(lesson.video_path)
+    old = lesson.video_path
     lesson.video_path = path
     lesson.video_url = None
     lesson.video_title = (title or file.filename or "")[:200] or None
     lesson.video_by = user.id
     db.commit()
 
-    # Xoá tệp cũ sau khi đã ghi tệp mới (không xoá trước kẻo mất cả hai)
-    if old and old.exists() and old != video_svc.video_path_of(path):
-        try:
-            old.unlink()
-        except OSError:
-            pass
+    if old != path:
+        _remove_video(old)
     return {"ok": True, **video_svc.info(lesson)}
 
 
@@ -176,15 +229,11 @@ def delete_video(lesson_id: int, user: User = Depends(teacher_only),
                  db: OrmSession = Depends(get_db)):
     lesson = _lesson_or_404(db, lesson_id)
     _manage_or_403(db, user, lesson)
-    old = video_svc.video_path_of(lesson.video_path)
+    old = lesson.video_path
     lesson.video_url = None
     lesson.video_path = None
     lesson.video_title = None
     lesson.video_by = None
     db.commit()
-    if old and old.exists():
-        try:
-            old.unlink()
-        except OSError:
-            pass
+    _remove_video(old)
     return {"ok": True}

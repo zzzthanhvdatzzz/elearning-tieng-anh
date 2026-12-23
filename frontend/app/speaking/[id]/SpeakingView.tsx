@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, API } from "@/lib/api";
+import { uploadMedia } from "@/lib/upload";
 
 type State = {
   lesson: { id: number; title: string }; prompt: string;
@@ -70,20 +71,11 @@ export default function SpeakingView({ lessonId }: { lessonId: string }) {
   }
 
   async function send(b: Blob) {
-    const fd = new FormData();
-    fd.append("file", b, "bai-noi.webm");
+    const filename = b instanceof File ? b.name : "bai-noi.webm";
     setStatus("Đang nộp…");
     setBusy(true);
     try {
-      // FormData: KHÔNG đặt Content-Type thủ công để trình duyệt tự thêm boundary.
-      const res = await fetch(`${API}/api/speaking/${lessonId}/upload`, {
-        method: "POST", body: fd, credentials: "include",
-        headers: { "X-Requested-With": "fetch" },
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({ detail: `Lỗi ${res.status}` }));
-        throw new Error(d.detail ?? `Lỗi ${res.status}`);
-      }
+      await uploadMedia(`/api/speaking/${lessonId}/upload`, b, filename);
       setStatus("Đã nộp. Đang chờ giáo viên chấm.");
       setBlob(null);
       setPreviewUrl("");

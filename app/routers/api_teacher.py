@@ -18,6 +18,7 @@ from app.services import classes as cls_svc
 from app.services import grading as grading_svc
 from app.services import speaking_queue as speaking_q
 from app.services import writing as writing_svc
+from app.services import object_storage
 from app.services.security import get_session_user, has_role
 from app.services.storage import audio_response_path
 
@@ -414,6 +415,8 @@ def submission_audio(submission_id: int, request: Request, db: OrmSession = Depe
     if not sub.audio_path:
         raise HTTPException(status_code=404, detail="Không có file ghi âm")
 
+    if object_storage.remote(sub.audio_path):
+        return object_storage.redirect(sub.audio_path)
     path = audio_response_path(sub.audio_path)
     if not path.exists():
         raise HTTPException(status_code=410, detail="File ghi âm đã bị xoá theo quy định lưu trữ")

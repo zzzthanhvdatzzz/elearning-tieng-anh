@@ -75,10 +75,11 @@ def _report_message(notice: Notification, parent: User, delivery: WeeklyReportDe
     message["From"] = os.getenv("SMTP_FROM") or "no-reply@elearning.local"
     message["To"] = parent.email
     message.set_content(notice.body)
-    target = _report_path(delivery)
-    temporary = target.with_suffix(".tmp")
-    temporary.write_bytes(bytes(message))
-    temporary.replace(target)
+    if not os.getenv("VERCEL"):
+        target = _report_path(delivery)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(bytes(message))
+        temporary.replace(target)
     return message
 
 
@@ -122,7 +123,7 @@ def _run_weekly(period: date, send: bool) -> dict:
             else:
                 skipped += 1
 
-            if not _report_path(delivery).exists():
+            if not os.getenv("VERCEL") and not _report_path(delivery).exists():
                 _report_message(db.get(Notification, delivery.notification_id), parent, delivery)
             if not send or not host:
                 continue
@@ -154,6 +155,8 @@ def run_weekly(now: datetime | None = None, send: bool = True) -> dict:
     local_now = now.astimezone(VIETNAM_TIME)
     # Báo cáo tuần mới có hiệu lực lúc 07:00 thứ Hai, theo giờ Việt Nam.
     period = report_svc.week_start((local_now - timedelta(hours=7)).date()) - timedelta(weeks=1)
+    if os.getenv("VERCEL"):
+        return {"week": _iso_week(period), **_run_weekly(period, send)}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(OUT_DIR / ".weekly.lock", timeout=0):
