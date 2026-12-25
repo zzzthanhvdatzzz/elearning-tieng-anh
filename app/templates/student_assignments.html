@@ -19,13 +19,20 @@
           <td>{{ t.attempts_used }}/{{ t.assignment.max_attempts }}</td>
           <td>{{ t.best if t.best is not none else "—" }}</td>
           <td>
-            {% if t.assignment.lesson_id %}
+            {% if t.attempts_left <= 0 %}
+              <span class="wrong">Hết lượt làm bài</span>
+            {% elif t.assignment.lesson_id %}
               {% if t.assignment.kind == "writing" %}
-                <a href="/writing/{{ t.assignment.lesson_id }}?assignment_id={{ t.assignment.id }}">Viết bài →</a>
+                {% set href = "/writing/" ~ t.assignment.lesson_id ~ "?assignment_id=" ~ t.assignment.id %}
               {% elif t.assignment.kind == "speaking" %}
-                <a href="/speaking/{{ t.assignment.lesson_id }}">Luyện nói →</a>
+                {% set href = "/speaking/" ~ t.assignment.lesson_id %}
               {% else %}
-                <a href="/practice/{{ t.assignment.lesson_id }}?assignment_id={{ t.assignment.id }}">Làm bài →</a>
+                {% set href = "/practice/" ~ t.assignment.lesson_id ~ "?assignment_id=" ~ t.assignment.id %}
+              {% endif %}
+              {% if t.attempts_used > 0 %}
+                <a class="btn" href="{{ href }}">Làm lại</a>
+              {% else %}
+                <a href="{{ href }}">Làm bài →</a>
               {% endif %}
             {% else %}
               <span class="muted">Giáo viên chưa gắn bài học</span>
