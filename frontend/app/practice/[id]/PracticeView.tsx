@@ -5,11 +5,17 @@ import { useLanguage } from "@/lib/language";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, mediaUrl } from "@/lib/api";
 
 type Question = { id: number; prompt: string; options: string[] };
 type Exam = {
   lesson: { id: number; title: string };
+  materials?: {
+    audio_url: string | null;
+    listening_questions: number[];
+    reading: string | null;
+    reading_questions: number[];
+  };
   assignment_id: number;
   attempts_left: number; max_attempts: number; questions: Question[];
 };
@@ -100,6 +106,7 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
   }
 
   const answered = Object.keys(answers).length;
+  const materials = exam.materials;
 
   return (
     <>
@@ -109,6 +116,21 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
         {t("{1} câu · đã chọn {2}/{1} · còn {3} lượt", exam.questions.length, answered, exam.attempts_left)}
       </p>
       {error && <div className="alert alert-error">{t(error)}</div>}
+
+      {materials?.audio_url && (
+        <section className="card" aria-labelledby="practice-listening">
+          <h2 id="practice-listening">{t("Phần nghe")}</h2>
+          <p className="muted">{t("Nghe đoạn âm thanh này để trả lời câu {1}.", materials.listening_questions.join(", "))}</p>
+          <audio controls preload="none" src={mediaUrl(materials.audio_url)} aria-labelledby="practice-listening" />
+        </section>
+      )}
+      {materials?.reading && (
+        <section className="card" aria-labelledby="practice-reading">
+          <h2 id="practice-reading">{t("Bài đọc")}</h2>
+          <p className="muted">{t("Đọc đoạn văn này để trả lời câu {1}.", materials.reading_questions.join(", "))}</p>
+          <p lang="en" style={{ whiteSpace: "pre-line" }}>{materials.reading}</p>
+        </section>
+      )}
 
       {exam.questions.map((q, i) => (
         <fieldset className="q card" key={q.id}>
