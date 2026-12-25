@@ -4,6 +4,7 @@ Chỉ nghiệp vụ, không biết HTTP: router gọi vào đây.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime
 
 from sqlalchemy import delete, func, select
@@ -55,6 +56,17 @@ def active_class(db: OrmSession, student_id: int) -> Class | None:
 
 def placement_lesson(db: OrmSession) -> Lesson | None:
     return db.execute(select(Lesson).where(Lesson.code == PLACEMENT_LESSON_CODE)).scalar_one_or_none()
+
+
+def placement_passage(lesson: Lesson | None) -> str | None:
+    if lesson is None or not lesson.content:
+        return None
+    try:
+        content = json.loads(lesson.content)
+    except ValueError:
+        return None
+    passage = content.get("reading") if isinstance(content, dict) else None
+    return passage if isinstance(passage, str) else None
 
 
 def placement_questions(db: OrmSession) -> list[Question]:

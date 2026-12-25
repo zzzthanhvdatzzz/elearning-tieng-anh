@@ -120,6 +120,7 @@ def get_placement(user: User = Depends(student_only), db: OrmSession = Depends(g
         "reopened_reason": reopened_reason,
         "klass": {"id": klass.id, "name": klass.name, "grade": klass.grade},
         "audio_url": lesson.audio_url if lesson else None,
+        "reading": svc.placement_passage(lesson),
         "groups": groups,
         "total_questions": len(questions),
     }

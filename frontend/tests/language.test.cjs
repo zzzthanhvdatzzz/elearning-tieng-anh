@@ -207,3 +207,43 @@ test("invitation practice displays Track 4 and its passage before the correspond
   await page.getByRole("region", { name: "Reading passage" }).waitFor();
   await page.getByText(/In dialogue 1 \(Track 4\)/).waitFor();
 });
+
+test("grade 10 placement and practice show the reading and listening materials", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  const request = page.context().request;
+  const registered = await request.post(`${apiOrigin}/api/auth/register`, {
+    headers: { "X-Requested-With": "fetch" },
+    data: {
+      email: `curriculum-${Date.now()}@example.invalid`,
+      full_name: "Curriculum Test Student",
+      password: demoPassword,
+      join_code: "10A1X2",
+    },
+  });
+  assert.ok(registered.ok(), await registered.text());
+
+  await page.goto("/placement");
+  await page.getByText(/^Duong Lam is an ancient village/).waitFor();
+  await page.getByText("What is the main topic of the passage?", { exact: false }).waitFor();
+  await page.locator('audio[src$="/placement-listening.mp3"]').waitFor();
+  assert.equal(await page.getByRole("radio").count(), 100);
+
+  const units = await request.get(`${apiOrigin}/api/units`);
+  assert.ok(units.ok());
+  const plan = await units.json();
+  const lessons = plan.units.flatMap((unit) => unit.lessons);
+  for (const [code, passage, question] of [
+    ["10-U1-L4", "Should children help at home?", "According to the discussion, why should children help with housework?"],
+    ["10-U2-L6", "Small choices at home", "According to the passage, how can buying organic food help?"],
+  ]) {
+    const lesson = lessons.find((item) => item.code === code);
+    assert.ok(lesson);
+    await page.goto(`/practice/${lesson.id}`);
+    await page.getByRole("region", { name: "Bài đọc" }).getByText(passage, { exact: false }).waitFor();
+    await page.getByText(question, { exact: false }).waitFor();
+    assert.equal(await page.getByRole("radio").count(), 40);
+    if (code === "10-U1-L4") {
+      await page.getByRole("region", { name: "Phần nghe" }).locator('audio[src$="/g10-u1-track09.mp3"]').waitFor();
+    }
+  }
+});

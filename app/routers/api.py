@@ -230,20 +230,10 @@ def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession 
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
     lesson = state["lesson"]
     questions = state["questions"]
-    listening_numbers = [
-        i for i, question in enumerate(questions, 1)
-        if question.skill == "listening" or question.prompt.lstrip().startswith("[Audio]")
-    ]
-    reading_numbers = [i for i, question in enumerate(questions, 1) if question.skill == "reading"]
     # The listening transcript and answer keys are omitted from the quiz.
     return {
         "lesson": {"id": lesson.id, "title": lesson.title},
-        "materials": {
-            "audio_url": lesson.audio_url if listening_numbers else None,
-            "listening_questions": listening_numbers,
-            "reading": state["reading"] if reading_numbers else None,
-            "reading_questions": reading_numbers,
-        },
+        "materials": practice_svc.practice_materials(state),
         "assignment_id": state["assignment"].id,
         "attempts_left": state["attempts_left"], "max_attempts": state["assignment"].max_attempts,
         "questions": [{"id": q.id, "prompt": q.prompt, "options": json.loads(q.options or "[]")}

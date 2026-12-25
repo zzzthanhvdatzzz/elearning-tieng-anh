@@ -137,6 +137,21 @@ def practice_state(db: OrmSession, student: User, lesson_id: int,
     }
 
 
+def practice_materials(state: dict) -> dict:
+    questions = state["questions"]
+    listening_numbers = [
+        i for i, question in enumerate(questions, 1)
+        if question.skill == "listening" or question.prompt.lstrip().startswith("[Audio]")
+    ]
+    reading_numbers = [i for i, question in enumerate(questions, 1) if question.skill == "reading"]
+    return {
+        "audio_url": state["lesson"].audio_url if listening_numbers else None,
+        "listening_questions": listening_numbers,
+        "reading": state["reading"] if reading_numbers else None,
+        "reading_questions": reading_numbers,
+    }
+
+
 def submit_practice(
     db: OrmSession, student: User, lesson_id: int, answers: dict[int, str],
     assignment_id: int | None = None,

@@ -8,9 +8,14 @@ trình độ CEFR sẽ được giáo viên xác nhận.</p>
 <form method="post" action="/placement/submit" class="exam">
   <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
 
-  {% for label, items in groups %}
+  {% for skill, label, items in groups %}
     <section class="card">
       <h2>{{ label }}</h2>
+      {% if skill == "reading" and reading %}
+        <p class="reading" lang="en">{{ reading }}</p>
+      {% elif skill == "listening" and audio_url %}
+        <audio controls preload="none" src="{{ audio_url }}"></audio>
+      {% endif %}
       {% for item in items %}
         <fieldset class="q">
           <legend><span class="qno">{{ loop.index }}.</span> {{ item.q.prompt }}</legend>
@@ -27,7 +32,7 @@ trình độ CEFR sẽ được giáo viên xác nhận.</p>
 
   <section class="card">
     <h2>Phần 4 — Bài viết (khoảng 80 từ)</h2>
-    <p>Viết về nơi bạn đang sống: có gì đáng tự hào, có gì cần cải thiện?</p>
+    <p>Write about where you live or what you do in your free time. What are you proud of, and what would you like to improve?</p>
     <textarea name="essay" id="essay" rows="8" class="essay"
               placeholder="Write about your neighbourhood..."></textarea>
     <p class="muted">Số từ: <span id="wc">0</span> / 80</p>

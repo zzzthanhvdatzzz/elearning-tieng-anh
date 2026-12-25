@@ -5,6 +5,21 @@
 <h1>Luyện tập: {{ lesson.title }}</h1>
 <p class="muted">{{ items|length }} câu · lượt {{ attempt_no }}/{{ max_attempts }} · còn {{ attempts_left }} lượt</p>
 
+{% if materials.audio_url %}
+  <section class="card" aria-labelledby="practice-listening">
+    <h2 id="practice-listening">Phần nghe</h2>
+    <p>Nghe để trả lời câu {{ materials.listening_questions | join(", ") }}.</p>
+    <audio controls preload="none" src="{{ materials.audio_url }}"></audio>
+  </section>
+{% endif %}
+{% if materials.reading %}
+  <section class="card" aria-labelledby="practice-reading">
+    <h2 id="practice-reading">Bài đọc</h2>
+    <p>Đọc đoạn văn này để trả lời câu {{ materials.reading_questions | join(", ") }}.</p>
+    <p class="reading" lang="en">{{ materials.reading }}</p>
+  </section>
+{% endif %}
+
 <form method="post" action="/practice/{{ lesson.id }}/submit?assignment_id={{ assignment.id }}" class="exam">
   <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
   {% for item in items %}

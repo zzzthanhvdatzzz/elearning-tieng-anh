@@ -28,7 +28,7 @@ async def form_data(request: Request) -> FormData:
     return await request.form()
 
 
-def _grouped_questions(questions: list[Question]) -> list[tuple[str, list[dict]]]:
+def _grouped_questions(questions: list[Question]) -> list[tuple[str, str, list[dict]]]:
     labels = {"grammar": "Phần 1 — Ngữ pháp (10 câu)",
               "reading": "Phần 2 — Đọc hiểu (8 câu)",
               "listening": "Phần 3 — Nghe (7 câu)"}
@@ -36,7 +36,7 @@ def _grouped_questions(questions: list[Question]) -> list[tuple[str, list[dict]]
     groups: dict[str, list[dict]] = {}
     for q in questions:
         groups.setdefault(q.skill, []).append({"q": q, "options": json.loads(q.options or "[]")})
-    return [(labels.get(k, k), groups[k]) for k in order if k in groups]
+    return [(k, labels[k], groups[k]) for k in order if k in groups]
 
 
 @router.get("/placement", response_class=HTMLResponse)
@@ -63,10 +63,12 @@ def placement_exam(request: Request, user: User = Depends(role_required("student
         return RedirectResponse("/placement/result", status_code=status.HTTP_303_SEE_OTHER)
 
     questions = svc.placement_questions(db)
+    lesson = svc.placement_lesson(db)
     return templates.TemplateResponse(
         request, "placement_exam.html",
         {"user": user, "title": "Kiểm tra đầu vào", "groups": _grouped_questions(questions),
-         "total": len(questions), "klass": klass},
+         "total": len(questions), "klass": klass, "reading": svc.placement_passage(lesson),
+         "audio_url": lesson.audio_url if lesson else None},
     )
 
 

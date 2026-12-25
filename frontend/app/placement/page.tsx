@@ -40,6 +40,7 @@ type PlacementState = {
   reopened_reason?: string | null;
   klass?: { id: number; name: string; grade: number };
   audio_url?: string | null;
+  reading?: string | null;
   groups?: Group[];
   result?: PlacementResult | null;
 };
@@ -203,6 +204,9 @@ export default function PlacementPage() {
         {(data.groups ?? []).map((g) => (
           <section className="card" key={g.key}>
             <h2>{t(g.label)}</h2>
+            {g.key === "reading" && data.reading && (
+              <p lang="en" style={{ whiteSpace: "pre-line" }}>{data.reading}</p>
+            )}
             {g.key === "listening" && data.audio_url && (
               <div style={{ margin: ".5rem 0 1rem" }}>
                 <audio controls preload="none" src={mediaUrl(data.audio_url)} style={{ width: "100%" }}>{t("Trình duyệt không hỗ trợ phát audio.")}</audio>
@@ -230,7 +234,7 @@ export default function PlacementPage() {
 
         <section className="card form">
           <h2>{t("Phần 4 — Bài viết (khoảng 80 từ)")}</h2>
-          <p>Viết về nơi bạn đang sống hoặc sở thích hằng ngày: có gì đáng tự hào và có gì muốn cải thiện?</p>
+          <p lang="en">Write about where you live or what you do in your free time. What are you proud of, and what would you like to improve?</p>
           <textarea
             rows={8}
             value={essay}
