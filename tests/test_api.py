@@ -71,3 +71,20 @@ def test_api_luyen_tap_khong_lo_dap_an_va_cham_dung(student, anon_client, db):
     assert body["total"] == 10
     assert body["score"] is not None
     assert all("correct_key" in item for item in body["review"])  # chỉ lộ sau khi nộp
+
+
+def test_api_luyen_tap_communication_co_audio_va_bai_doc(student, student_client, db):
+    from app.content_pack import ensure_content
+
+    ensure_content(db)
+    lesson = db.scalar(select(Lesson).join(Unit).where(Unit.grade == 8, Lesson.code == "U1-L4"))
+    response = student_client.get(f"/api/practice/{lesson.id}")
+    assert response.status_code == 200
+    exam = response.json()
+    assert "transcript" not in response.text and "correct_key" not in response.text
+    assert exam["materials"]["audio_url"] == "/static/audio/g8-u1-track04.mp3"
+    assert exam["materials"]["listening_questions"] == [1, 2]
+    assert exam["materials"]["reading_questions"] == [5, 6, 7, 8, 9, 10]
+    assert "Sakura" in exam["materials"]["reading"]
+    assert exam["questions"][0]["prompt"].startswith("[Audio] In dialogue 1")
+    assert student_client.get(exam["materials"]["audio_url"]).status_code == 200

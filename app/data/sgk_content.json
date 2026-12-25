@@ -617,7 +617,7 @@
           "questions": [
             {
               "skill": "listening",
-              "prompt": "[Audio] Trong hội thoại 1 (Track 4), Trang mời Ann làm gì vào Chủ nhật?",
+              "prompt": "[Audio] In dialogue 1 (Track 4), what does Trang invite Ann to do on Sunday?",
               "options": [
                 "go for a walk",
                 "play badminton",
@@ -629,7 +629,7 @@
             },
             {
               "skill": "listening",
-              "prompt": "[Audio] Trong hội thoại 2 (Track 4), Mark đáp lại lời rủ 'Do you fancy going for a walk?' như thế nào?",
+              "prompt": "[Audio] In dialogue 2 (Track 4), how does Mark reply to 'Do you fancy going for a walk?'",
               "options": [
                 "I'd love to, but I'm busy.",
                 "No, I hate walking.",
@@ -641,7 +641,7 @@
             },
             {
               "skill": "grammar",
-              "prompt": "Câu mời nào sau đây đúng ngữ pháp?",
+              "prompt": "Which invitation is grammatically correct?",
               "options": [
                 "Do you fancy playing badminton after school?",
                 "Do you fancy to play badminton after school?",
@@ -653,7 +653,7 @@
             },
             {
               "skill": "grammar",
-              "prompt": "Khi bạn bè mời 'Would you like to try my home-made pizza?', câu nhận lời lịch sự nhất là:",
+              "prompt": "A friend asks, 'Would you like to try my home-made pizza?' Which is the most polite way to accept?",
               "options": [
                 "Yes, I fancy to try.",
                 "I'd love to. Thanks!",
@@ -665,7 +665,7 @@
             },
             {
               "skill": "reading",
-              "prompt": "Theo bài đọc, Sakura đến từ đâu và thích hoạt động nào?",
+              "prompt": "In the reading passage, where is Sakura from and what activity does she enjoy?",
               "options": [
                 "Tokyo, Japan — making dollhouses",
                 "St. Gallen, Switzerland — origami",
@@ -677,19 +677,19 @@
             },
             {
               "skill": "reading",
-              "prompt": "Sakura làm origami cùng với ai?",
+              "prompt": "Who does Sakura do origami with?",
               "options": [
                 "With her parents",
                 "With her best friend",
                 "With her classmates",
-                "On her own (một mình)"
+                "On her own"
               ],
               "explanation": "Sakura viết: 'I love doing it on my own in my free time.'",
               "correct_key": "D"
             },
             {
               "skill": "reading",
-              "prompt": "Eric thường đi trượt ván tuyết (snowboarding) cùng ai và vào lúc nào?",
+              "prompt": "Who does Eric usually go snowboarding with, and when?",
               "options": [
                 "With his parents at weekends",
                 "Alone every afternoon",
@@ -701,7 +701,7 @@
             },
             {
               "skill": "reading",
-              "prompt": "Theo Eric, môn snowboarding mang lại lợi ích gì?",
+              "prompt": "According to Eric, what are the benefits of snowboarding?",
               "options": [
                 "Helps him make paper flowers",
                 "Improves his overall health and balance",
@@ -713,7 +713,7 @@
             },
             {
               "skill": "reading",
-              "prompt": "Lan chơi cầu lông gần như mỗi buổi chiều cùng với ai?",
+              "prompt": "Who does Lan play badminton with almost every afternoon?",
               "options": [
                 "Her parents",
                 "Her cousin",
@@ -725,7 +725,7 @@
             },
             {
               "skill": "reading",
-              "prompt": "Ngoài việc là môn thể thao dễ chơi, cầu lông giúp Lan điều gì?",
+              "prompt": "Besides being easy to play, how does badminton help Lan?",
               "options": [
                 "Improves memory and IT skills",
                 "Improves balance on snow",

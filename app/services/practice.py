@@ -128,6 +128,7 @@ def practice_state(db: OrmSession, student: User, lesson_id: int,
 
     return {
         "lesson": lesson,
+        "reading": detail["content"].get("reading"),
         "questions": questions,
         "assignment": assignment,
         "attempts_used": used,

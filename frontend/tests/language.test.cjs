@@ -184,3 +184,26 @@ test("opening an older assignment records the attempt on that assignment", { tim
   assert.equal(items.find((item) => item.id === ids[0]).attempts_used, 1);
   assert.equal(items.find((item) => item.id === ids[1]).attempts_used, 0);
 });
+
+test("invitation practice displays Track 4 and its passage before the corresponding English questions", { timeout: 60_000 }, async (t) => {
+  const page = await visit(t, "/login");
+  await logIn(page, demoPassword);
+  await page.waitForURL("**/dashboard");
+
+  const units = await page.context().request.get(`${apiOrigin}/api/units`);
+  assert.ok(units.ok());
+  const plan = await units.json();
+  const lesson = plan.units.flatMap((unit) => unit.lessons).find((item) => item.code === "U1-L4");
+  assert.ok(lesson);
+
+  await page.goto(`/practice/${lesson.id}`);
+  const listening = page.getByRole("region", { name: "Phần nghe" });
+  const reading = page.getByRole("region", { name: "Bài đọc" });
+  await listening.getByText("Nghe đoạn âm thanh này để trả lời câu 1, 2.").waitFor();
+  await reading.getByText(/Sakura/).waitFor();
+  assert.match(await listening.locator("audio[controls]").getAttribute("src"), /g8-u1-track04\.mp3$/);
+  await page.getByText(/In dialogue 1 \(Track 4\)/).waitFor();
+  await selectLanguage(page, "en");
+  await page.getByRole("region", { name: "Reading passage" }).waitFor();
+  await page.getByText(/In dialogue 1 \(Track 4\)/).waitFor();
+});
