@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.models import Assignment, Submission, User
 from app.services import object_storage
+from app.services.assignments import assignment_for_lesson
 from app.services.learning import lesson_detail
 from app.services.placement import active_class
 from app.services.storage import audio_response_path, save_audio
@@ -37,7 +38,8 @@ def ensure_speaking_assignment(db: OrmSession, klass, lesson) -> Assignment:
     return assignment
 
 
-def speaking_state(db: OrmSession, student: User, lesson_id: int) -> dict | None:
+def speaking_state(db: OrmSession, student: User, lesson_id: int,
+                   assignment_id: int | None = None) -> dict | None:
     detail = lesson_detail(db, student, lesson_id)
     if detail is None:
         return None
@@ -45,7 +47,12 @@ def speaking_state(db: OrmSession, student: User, lesson_id: int) -> dict | None
     klass = active_class(db, student.id)
     if klass is None:
         return None
-    assignment = ensure_speaking_assignment(db, klass, lesson)
+    if assignment_id is None:
+        assignment = ensure_speaking_assignment(db, klass, lesson)
+    else:
+        assignment = assignment_for_lesson(db, assignment_id, klass, lesson, "speaking")
+        if assignment is None:
+            return None
 
     used = db.execute(
         select(func.count()).select_from(Submission).where(

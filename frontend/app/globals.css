@@ -181,6 +181,9 @@ a.btn { color: #fff; }
 .table td { font-size: 1.02rem; color: #05080d; font-weight: 500; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover td { background: transparent; }
+.assignment-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+a.btn.assignment-result { background: var(--blue-soft); color: var(--blue-dark); box-shadow: none; }
+
 .overdue td { background: #fff7f6; }
 
 /* ---------------------------------------------------------------- dashboard pieces */

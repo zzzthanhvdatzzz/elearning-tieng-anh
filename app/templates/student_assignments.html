@@ -37,6 +37,10 @@
             {% else %}
               <span class="muted">Giáo viên chưa gắn bài học</span>
             {% endif %}
+            {% if t.last and t.assignment.lesson_id %}
+              {% set route = t.assignment.kind if t.assignment.kind in ("writing", "speaking") else "practice" %}
+              <a class="btn" href="/{{ route }}/{{ t.assignment.lesson_id }}/result?assignment_id={{ t.assignment.id }}">Xem kết quả</a>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}

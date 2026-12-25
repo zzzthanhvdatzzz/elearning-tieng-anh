@@ -14,8 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.db import get_db
-from app.models import Assignment, Class, Enrollment, User
+from app.models import Assignment, Class, Enrollment, Submission, User
 from app.services import assignments as asg_svc
+from app.services import grading as grading_svc
 from app.services import learning as learning_svc
 from app.services import placement as placement_svc
 from app.services import practice as practice_svc
@@ -217,6 +218,59 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
     ]}
 
 
+def _practice_result(db: OrmSession, submission: Submission, attempts_left: int) -> dict:
+    review = practice_svc.submission_review(db, submission)
+    return {
+        "submission_id": submission.id,
+        "score": submission.final_score,
+        "correct": sum(1 for row in review if row["is_correct"]),
+        "total": len(review),
+        "review": [
+            {
+                "question_id": row["question"].id,
+                "prompt": row["question"].prompt,
+                "options": json.loads(row["question"].options or "[]"),
+                "chosen": row["choice"],
+                "correct_key": row["question"].correct_key,
+                "is_correct": row["is_correct"],
+                "explanation": row["question"].explanation,
+            }
+            for row in review
+        ],
+        "attempts_left": attempts_left,
+    }
+
+
+@router.get("/assignments/{assignment_id}/result")
+def api_assignment_result(assignment_id: int, user: User = Depends(api_user),
+                          db: OrmSession = Depends(get_db)) -> JSONResponse:
+    if not has_role(user, "student"):
+        raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
+    latest = asg_svc.latest_student_submission(db, user, assignment_id)
+    if latest is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp.")
+    assignment, submission = latest
+    result = {
+        "title": assignment.title,
+        "kind": assignment.kind,
+        "attempt_no": submission.attempt_no,
+        "score": submission.final_score,
+    }
+    if assignment.kind == "practice":
+        result.update(_practice_result(db, submission, max(0, assignment.max_attempts - submission.attempt_no)))
+    else:
+        graded = submission.status == "graded"
+        _, labels = grading_svc.criteria_for(assignment.kind)
+        result.update(
+            text=submission.text_content if assignment.kind == "writing" else "",
+            audio_url=f"/audio/{submission.id}" if assignment.kind == "speaking" and submission.audio_path else None,
+            rubric=grading_svc.rubric_of(db, submission.id) if graded else {},
+            feedback=grading_svc.feedback_of(db, submission.id) if graded else "",
+            labels=labels,
+        )
+    return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
+
+
 # ------------------------------------------------------------------ luyện tập
 
 
@@ -259,17 +313,5 @@ def api_practice_submit(lesson_id: int, payload: dict = Body(...),
     if error:
         raise HTTPException(status_code=409, detail=error)
 
-    review = practice_svc.submission_review(db, submission)
-    left = max(0, (db.get(Assignment, submission.assignment_id).max_attempts
-                   - submission.attempt_no))
-    return {
-        "submission_id": submission.id,
-        "score": submission.final_score,
-        "correct": sum(1 for r in review if r["is_correct"]),
-        "total": len(review),
-        "review": [{"question_id": r["question"].id, "prompt": r["question"].prompt,
-                    "chosen": r["choice"], "correct_key": r["question"].correct_key,
-                    "is_correct": r["is_correct"], "explanation": r["question"].explanation}
-                   for r in review],
-        "attempts_left": left,
-    }
+    assignment = db.get(Assignment, submission.assignment_id)
+    return _practice_result(db, submission, max(0, assignment.max_attempts - submission.attempt_no))
