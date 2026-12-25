@@ -55,8 +55,15 @@ export default function AssignmentsPage() {
                   <td>{assignment.attempts_used}/{assignment.max_attempts}</td>
                   <td>{assignment.best ?? "—"}</td>
                   <td>
-                    {href ? <Link href={href}>{t("Làm bài →")}</Link>
-                      : <span className="muted">{t("Giáo viên chưa gắn bài học")}</span>}
+                    {assignment.attempts_left <= 0 ? (
+                      <span className="wrong">{t("Hết lượt làm bài")}</span>
+                    ) : href ? (
+                      <Link href={href} className={assignment.attempts_used > 0 ? "btn" : undefined}>
+                        {t(assignment.attempts_used > 0 ? "Làm lại" : "Làm bài →")}
+                      </Link>
+                    ) : (
+                      <span className="muted">{t("Giáo viên chưa gắn bài học")}</span>
+                    )}
                   </td>
                 </tr>
               );

@@ -142,7 +142,7 @@ test("the parent's saved weekly report switches language in the list and notific
   await bell.getByText(/Thời gian học: \d+ phút/).waitFor();
 });
 
-test("opening an older assignment records the attempt on that assignment", { timeout: 60_000 }, async (t) => {
+test("assignment actions follow the attempt count on the selected assignment", { timeout: 60_000 }, async (t) => {
   const teacher = await visit(t, "/login");
   await logIn(teacher, demoPassword, "gv.an@truong.edu.vn");
   await teacher.waitForURL("**/dashboard");
@@ -159,7 +159,7 @@ test("opening an older assignment records the attempt on that assignment", { tim
   for (const title of titles) {
     const response = await request.post(`${apiOrigin}/api/teacher/classes/${klass.id}/assignments`, {
       headers: { "X-Requested-With": "fetch" },
-      data: { title, lesson_id: lesson.id, kind: "practice", max_attempts: 1 },
+      data: { title, lesson_id: lesson.id, kind: "practice", max_attempts: 2 },
     });
     assert.ok(response.ok(), await response.text());
     ids.push((await response.json()).id);
@@ -168,20 +168,46 @@ test("opening an older assignment records the attempt on that assignment", { tim
   const student = await visit(t, "/login");
   await logIn(student, demoPassword);
   await student.waitForURL("**/dashboard");
-  await student.goto("/assignments");
-  await student.getByRole("row").filter({ hasText: titles[0] }).getByRole("link").click();
-  await student.waitForURL(`**/practice/${lesson.id}?assignment_id=${ids[0]}`);
-  await student.getByRole("radio").first().waitFor();
-  for (const question of await student.locator("fieldset").all()) {
-    await question.getByRole("radio").first().check();
+  const row = student.getByRole("row").filter({ hasText: titles[0] });
+  const other = student.getByRole("row").filter({ hasText: titles[1] });
+  const examPath = `**/practice/${lesson.id}?assignment_id=${ids[0]}`;
+  async function submitAttempt() {
+    await student.waitForURL(examPath);
+    await student.getByRole("radio").first().waitFor();
+    for (const question of await student.locator("fieldset").all()) {
+      await question.getByRole("radio").first().check();
+    }
+    await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
+    await student.getByRole("heading", { name: "Kết quả luyện tập" }).waitFor();
+    await student.getByRole("link", { name: "Bài được giao", exact: true }).click();
+    await student.waitForURL("**/assignments");
   }
-  await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
-  await student.getByRole("heading", { name: "Kết quả luyện tập" }).waitFor();
+
+  await student.goto("/assignments");
+  await row.getByRole("cell", { name: "0/2", exact: true }).waitFor();
+  await row.getByRole("link", { name: "Làm bài →", exact: true }).click();
+  await submitAttempt();
+
+  await row.getByRole("cell", { name: "1/2", exact: true }).waitFor();
+  await row.locator("a.btn").filter({ hasText: /^Làm lại$/ }).waitFor();
+  await selectLanguage(student, "en");
+  await row.getByRole("link", { name: "Try again", exact: true }).waitFor();
+  await selectLanguage(student, "vi");
+  await row.getByRole("link", { name: "Làm lại", exact: true }).click();
+  await submitAttempt();
+
+  await row.getByRole("cell", { name: "2/2", exact: true }).waitFor();
+  await row.locator(".wrong").filter({ hasText: /^Hết lượt làm bài$/ }).waitFor();
+  assert.equal(await row.getByRole("link").count(), 0);
+  await selectLanguage(student, "en");
+  await row.getByText("No attempts left", { exact: true }).waitFor();
+  await other.getByRole("cell", { name: "0/2", exact: true }).waitFor();
+  await other.getByRole("link", { name: "Start →", exact: true }).waitFor();
 
   const assignments = await student.context().request.get(`${apiOrigin}/api/assignments`);
   assert.ok(assignments.ok());
   const { items } = await assignments.json();
-  assert.equal(items.find((item) => item.id === ids[0]).attempts_used, 1);
+  assert.equal(items.find((item) => item.id === ids[0]).attempts_used, 2);
   assert.equal(items.find((item) => item.id === ids[1]).attempts_used, 0);
 });
 
