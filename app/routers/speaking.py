@@ -67,8 +67,8 @@ def _error_page(request, db, user, lesson_id, message, code):
 @router.get("/speaking/{lesson_id}/result", response_class=HTMLResponse)
 def speaking_result(lesson_id: int, request: Request,
                     user: User = Depends(role_required("student")),
-                    db: OrmSession = Depends(get_db)):
-    state = svc.speaking_state(db, user, lesson_id)
+                    db: OrmSession = Depends(get_db), assignment_id: int | None = None):
+    state = svc.speaking_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài nói")
     return templates.TemplateResponse(

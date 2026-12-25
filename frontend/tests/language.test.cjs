@@ -171,11 +171,11 @@ test("assignment actions follow the attempt count on the selected assignment", {
   const row = student.getByRole("row").filter({ hasText: titles[0] });
   const other = student.getByRole("row").filter({ hasText: titles[1] });
   const examPath = `**/practice/${lesson.id}?assignment_id=${ids[0]}`;
-  async function submitAttempt() {
+  async function submitAttempt(choiceIndex) {
     await student.waitForURL(examPath);
     await student.getByRole("radio").first().waitFor();
     for (const question of await student.locator("fieldset").all()) {
-      await question.getByRole("radio").first().check();
+      await question.getByRole("radio").nth(choiceIndex).check();
     }
     await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
     await student.getByRole("heading", { name: "Kết quả luyện tập" }).waitFor();
@@ -186,7 +186,12 @@ test("assignment actions follow the attempt count on the selected assignment", {
   await student.goto("/assignments");
   await row.getByRole("cell", { name: "0/2", exact: true }).waitFor();
   await row.getByRole("link", { name: "Làm bài →", exact: true }).click();
-  await submitAttempt();
+  await submitAttempt(0);
+
+  await row.getByRole("link", { name: "Xem kết quả", exact: true }).click();
+  await student.getByText("Lượt làm gần nhất: 1", { exact: true }).waitFor();
+  assert.match(await student.locator(".review").first().textContent(), /Bạn chọn: A\./);
+  await student.getByRole("link", { name: "← Về bài được giao", exact: true }).click();
 
   await row.getByRole("cell", { name: "1/2", exact: true }).waitFor();
   await row.locator("a.btn").filter({ hasText: /^Làm lại$/ }).waitFor();
@@ -194,15 +199,23 @@ test("assignment actions follow the attempt count on the selected assignment", {
   await row.getByRole("link", { name: "Try again", exact: true }).waitFor();
   await selectLanguage(student, "vi");
   await row.getByRole("link", { name: "Làm lại", exact: true }).click();
-  await submitAttempt();
+  await submitAttempt(1);
 
   await row.getByRole("cell", { name: "2/2", exact: true }).waitFor();
   await row.locator(".wrong").filter({ hasText: /^Hết lượt làm bài$/ }).waitFor();
-  assert.equal(await row.getByRole("link").count(), 0);
+  assert.equal(await row.getByRole("link", { name: "Làm lại", exact: true }).count(), 0);
   await selectLanguage(student, "en");
   await row.getByText("No attempts left", { exact: true }).waitFor();
   await other.getByRole("cell", { name: "0/2", exact: true }).waitFor();
   await other.getByRole("link", { name: "Start →", exact: true }).waitFor();
+  assert.equal(await other.getByRole("link", { name: "View result", exact: true }).count(), 0);
+  await row.getByRole("link", { name: "View result", exact: true }).click();
+  await student.waitForURL(`**/assignments/${ids[0]}/result`);
+  await student.getByText("Latest attempt: 2", { exact: true }).waitFor();
+  await student.reload();
+  await student.getByRole("heading", { name: "Assignment result", exact: true }).waitFor();
+  await student.getByText("Latest attempt: 2", { exact: true }).waitFor();
+  await student.locator(".review").first().locator(".muted b").first().filter({ hasText: /^B\. / }).waitFor();
 
   const assignments = await student.context().request.get(`${apiOrigin}/api/assignments`);
   assert.ok(assignments.ok());

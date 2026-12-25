@@ -50,6 +50,13 @@ def test_nop_file_tao_ban_ghi_va_cho_giao_vien_cham(student, db, student_client)
     assert sub.audio_path and sub.audio_path.startswith("speaking/")
     assert sub.text_content == ""
 
+    result = student_client.get(f"/api/assignments/{sub.assignment_id}/result")
+    assert result.status_code == 200
+    assert result.json()["audio_url"] == f"/audio/{sub.id}"
+    assert result.json()["attempt_no"] == 1
+    assert result.json()["score"] is None
+    assert f'/speaking/{lesson.id}/result?assignment_id={sub.assignment_id}"' in student_client.get("/assignments").text
+
 
 def test_chan_file_qua_lon(student, db, student_client):
     lesson = _setup(db)

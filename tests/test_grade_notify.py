@@ -50,6 +50,13 @@ def test_cham_bai_qua_api_giao_vien_thi_hoc_sinh_nhan_thong_bao(student, db, stu
     assert res["submission"]["status"] == "graded"
     assert res["feedback"] == "Bài tốt, cần thêm ví dụ."
 
+    latest = student_client.get(f"/api/assignments/{sub.assignment_id}/result").json()
+    assert latest["kind"] == "writing"
+    assert latest["score"] == 8.0
+    assert latest["text"] == essay
+    assert latest["rubric"] == {"task": 2, "grammar": 2, "vocab": 2, "coherence": 2}
+    assert latest["feedback"] == res["feedback"]
+
 
 def test_cham_lai_bi_chan_va_khong_sinh_them_thong_bao(student, db, student_client, teacher_client):
     """Quy tắc: mỗi bài chỉ chấm một lần (muốn chấm lại phải mở lại kèm lý do)."""

@@ -129,6 +129,24 @@ def lessons_for_class(db: OrmSession, klass: Class) -> list[Lesson]:
     )
 
 
+def latest_student_submission(db: OrmSession, student: User, assignment_id: int) -> tuple[Assignment, Submission] | None:
+    row = db.execute(
+        select(Assignment, Submission)
+        .join(Submission, Submission.assignment_id == Assignment.id)
+        .join(Enrollment, Enrollment.class_id == Assignment.class_id)
+        .where(
+            Assignment.id == assignment_id,
+            Assignment.kind.in_(("practice", "writing", "speaking")),
+            Enrollment.student_id == student.id,
+            Enrollment.status == "active",
+            Submission.student_id == student.id,
+        )
+        .order_by(Submission.attempt_no.desc())
+        .limit(1)
+    ).first()
+    return (row[0], row[1]) if row is not None else None
+
+
 def student_todo(db: OrmSession, student: User) -> list[dict]:
     """Bài được giao cho lớp của học sinh, kèm trạng thái làm bài của chính em đó."""
     enrollment = db.execute(

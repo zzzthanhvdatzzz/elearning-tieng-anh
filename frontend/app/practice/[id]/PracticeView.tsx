@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
+import PracticeResultCard, { type PracticeResult } from "@/components/PracticeResultCard";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -19,19 +20,13 @@ type Exam = {
   assignment_id: number;
   attempts_left: number; max_attempts: number; questions: Question[];
 };
-type Result = {
-  score: number; correct: number; total: number; attempts_left: number;
-  review: { question_id: number; prompt: string; chosen: string; correct_key: string;
-            is_correct: boolean; explanation: string }[];
-};
-
 const LETTERS = ["A", "B", "C", "D"];
 
 export default function PracticeView({ lessonId, assignmentId }: { lessonId: string; assignmentId?: string }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<PracticeResult | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,7 +46,7 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
     setBusy(true);
     setError("");
     try {
-      const res = await api<Result>(`/api/practice/${lessonId}/submit?assignment_id=${exam.assignment_id}`, {
+      const res = await api<PracticeResult>(`/api/practice/${lessonId}/submit?assignment_id=${exam.assignment_id}`, {
         method: "POST",
         body: JSON.stringify({ answers }),
       });
@@ -71,25 +66,7 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
       <>
         <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
         <h1>{t("Kết quả luyện tập")}</h1>
-        <div className="card score-card">
-          <p className="score">{result.score}<span>/10</span></p>
-          <p className="muted">
-            {t("Đúng {1}/{2} câu · còn {3} lượt", result.correct, result.total, result.attempts_left)}
-          </p>
-        </div>
-        <div className="card">
-          <h2>{t("Xem lại từng câu")}</h2>
-          {result.review.map((r, i) => (
-            <div key={r.question_id} className={`q review ${r.is_correct ? "ok" : "bad"}`}>
-              <p><b>{i + 1}.</b> {r.prompt}</p>
-              <p className="muted">{t("Bạn chọn:") + " "}<b>{r.chosen || "—"}</b>{" " + t("· Đáp án đúng:") + " "}<b className="done">{r.correct_key}</b>
-                {r.is_correct ? <span className="done">{" " + t("✓ đúng")}</span>
-                  : <span className="wrong">{" " + t("✗ sai")}</span>}
-              </p>
-              {r.explanation && <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>}
-            </div>
-          ))}
-        </div>
+        <PracticeResultCard result={result} />
         {result.attempts_left > 0 && (
           <p>
             <button type="button" className="btn" onClick={() => {

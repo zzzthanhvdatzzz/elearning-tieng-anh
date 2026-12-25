@@ -3,9 +3,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select
 
-from app.models import Assignment, Class, Lesson, Submission, Unit
+from app.models import Assignment, Class, Enrollment, Lesson, Submission, Unit, User
 from app.seed import ensure_demo_unit
 from app.services.assignments import VIETNAM_TIME, parse_deadline
+from app.services.security import hash_password
+from conftest import PASSWORD, client_for
 
 
 HEADERS = {"X-Requested-With": "fetch"}
@@ -44,10 +46,57 @@ def test_selected_assignment_owns_submission(kind, teaching_context, teacher_cli
     assert student_client.post(f"{route}/submit{query}", headers=HEADERS, json=payload).status_code == 200
     assert student_client.post(f"{route}/submit{query}", headers=HEADERS, json=payload).status_code in (409, 422)
     assert db.scalar(select(Submission)).assignment_id == selected
+    result = student_client.get(f"/api/assignments/{selected}/result")
+    assert result.status_code == 200
+    assert result.json()["attempt_no"] == 1
+    assert student_client.get(f"/api/assignments/{other}/result").status_code == 404
+    assert f'/{kind}/{lesson.id}/result{query}"' in student_client.get("/assignments").text
     assert student_client.get(f"{route}?assignment_id={other}").json()["attempts_left"] == 3
     if kind == "writing":
+        assert result.json()["text"] == payload["text"] and result.json()["score"] is None
         assert student_client.get(f"{route}/result{query}").json()["submission"]["text"] == payload["text"]
         assert student_client.get(f"{route}/result?assignment_id={other}").json()["submission"] is None
+
+
+def test_review_shows_latest_attempt_and_requires_submission_ownership(
+    teaching_context, teacher_client, student_client, anon_client, db,
+):
+    klass, lesson = teaching_context
+    created = teacher_client.post(f"/api/teacher/classes/{klass.id}/assignments", headers=HEADERS, json={
+        "title": "Practice to review", "lesson_id": lesson.id, "kind": "practice", "max_attempts": 2,
+    })
+    assignment_id = created.json()["id"]
+    result_url = f"/api/assignments/{assignment_id}/result"
+    submit_url = f"/api/practice/{lesson.id}/submit?assignment_id={assignment_id}"
+    assert student_client.get(result_url).status_code == 404
+    assert anon_client.get(result_url).status_code == 401
+    assert teacher_client.get(result_url).status_code == 403
+
+    answers = {str(q.id): q.correct_key for q in lesson.questions}
+    first = student_client.post(submit_url, headers=HEADERS, json={"answers": answers}).json()
+    assert first["score"] == 10
+    second_answers = {key: "B" if correct == "A" else "A" for key, correct in answers.items()}
+    second = student_client.post(submit_url, headers=HEADERS, json={"answers": second_answers}).json()
+    assert second["score"] == 0 and second["attempts_left"] == 0
+
+    response = student_client.get(result_url)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    saved = response.json()
+    assert saved["submission_id"] == second["submission_id"]
+    assert saved["attempt_no"] == 2 and saved["score"] == 0
+    assert saved["review"] == second["review"]
+    assert all(q["chosen"] == second_answers[str(q["question_id"])] for q in saved["review"])
+    assert all(q["options"] and q["correct_key"] and q["explanation"] for q in saved["review"])
+    assert student_client.get(f"/api/practice/{lesson.id}?assignment_id={assignment_id}").json()["attempts_left"] == 0
+
+    other = User(email="other-student@example.invalid", password_hash=hash_password(PASSWORD),
+                 full_name="Other student", role="student")
+    db.add(other)
+    db.flush()
+    db.add(Enrollment(class_id=klass.id, student_id=other.id))
+    db.commit()
+    assert client_for(other.email).get(result_url).status_code == 404
 
 
 def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, teacher_client, db):
