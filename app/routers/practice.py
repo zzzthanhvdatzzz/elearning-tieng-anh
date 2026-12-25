@@ -44,6 +44,7 @@ def practice_exam(lesson_id: int, request: Request,
     return templates.TemplateResponse(
         request, "practice_exam.html",
         {"user": user, "title": "Luyện tập", "lesson": state["lesson"],
+         "materials": svc.practice_materials(state),
          "items": _with_options(state["questions"]), "attempts_left": state["attempts_left"],
          "attempt_no": state["attempts_used"] + 1, "assignment": state["assignment"],
          "max_attempts": state["assignment"].max_attempts},
@@ -70,6 +71,7 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
         return templates.TemplateResponse(
             request, "practice_exam.html",
             {"user": user, "error": error, "lesson": state["lesson"],
+             "materials": svc.practice_materials(state),
              "items": _with_options(state["questions"]),
              "attempts_left": state["attempts_left"], "attempt_no": state["attempts_used"] + 1,
              "max_attempts": state["assignment"].max_attempts, "assignment": state["assignment"]},

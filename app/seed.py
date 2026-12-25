@@ -12,6 +12,7 @@ import string
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
+from app.content_pack import load_sgk_data
 from app.db import Base, SessionLocal, engine
 from app.models import Class, Lesson, Question, Unit, User
 from app.services.placement import PLACEMENT_LESSON_CODE, PLACEMENT_UNIT_CODE
@@ -40,71 +41,6 @@ GRAMMAR = [
      "'Would you mind + V-ing'."),
     ("This is ______ most beautiful temple in the region.", ["the", "a", "an", "Ø"], "A",
      "So sánh nhất cần mạo từ xác định 'the'."),
-]
-
-READING = [
-    ("Đọc đoạn văn sau:\n“Duong Lam is an ancient village about 50 km from Hanoi. "
-     "It is famous for its old houses made of laterite, its village gates and its traditional "
-     "soy sauce. Visitors can walk or cycle around the village. Many families still live there "
-     "and open their doors to tourists.”\n\nĐoạn văn chủ yếu nói về điều gì?",
-     ["Một ngôi làng cổ nổi tiếng", "Một thành phố lớn", "Một khu chợ đêm", "Một bãi biển"], "A",
-     "Câu đầu nêu chủ đề: làng cổ Duong Lam."),
-    ("Theo đoạn văn, Duong Lam nổi tiếng vì:",
-     ["nhà cổ bằng đá ong", "nhà cao tầng", "công viên nước", "sân bay"], "A",
-     "'old houses made of laterite' = nhà cổ bằng đá ong."),
-    ("Duong Lam cách Hà Nội khoảng bao xa?",
-     ["50 km", "5 km", "500 km", "15 km"], "A", "Đoạn văn ghi 'about 50 km from Hanoi'."),
-    ("Khách du lịch có thể làm gì ở làng?",
-     ["Đi bộ hoặc đạp xe", "Chỉ ngồi trong xe", "Không được vào làng", "Chỉ mua vé"], "A",
-     "'walk or cycle around the village'."),
-    ("Từ 'laterite' trong đoạn gần nghĩa nhất với từ nào?",
-     ["đá ong", "gỗ quý", "xi măng", "kính"], "A", "laterite là đá ong — vật liệu làm nhà cổ."),
-    ("Ai còn sống trong làng?",
-     ["Nhiều gia đình địa phương", "Chỉ khách du lịch", "Không ai", "Chỉ học sinh"], "A",
-     "'Many families still live there'."),
-    ("Đoạn văn nhắc đến sản phẩm truyền thống nào?",
-     ["Nước tương", "Cà phê", "Trà sữa", "Bánh mì"], "A", "'traditional soy sauce' = nước tương."),
-    ("Thái độ của tác giả với ngôi làng là:",
-     ["Trân trọng, giới thiệu", "Chê bai", "Lo lắng", "Không quan tâm"], "A",
-     "Tác giả mô tả tích cực và mời khách tham quan."),
-]
-
-PLACEMENT_AUDIO_URL = "/static/audio/placement-listening.mp3"
-PLACEMENT_TRANSCRIPT = (
-    "Mai: How's life in the city, Tom?\n"
-    "Tom: It's quite convenient. There are many places for entertainment, like cinemas, "
-    "theatres, and amusement parks. There are also good schools and universities.\n"
-    "Mai: Sounds great! I guess it is very convenient to get around in big cities.\n"
-    "Tom: Right. There are various means of public transport like buses, trams, and undergrounds.\n"
-    "Mai: So I don't think you would like living here in the countryside.\n"
-    "Tom: Why not? It's peaceful and spacious. I love nature, green fields and orchards. "
-    "I also like riding a bike to school like the children here do.\n"
-    "Mai: Yes, things here are simple and lovely. The people in my village are kind and hospitable.\n"
-    "Tom: Yes, I have noticed that, Mai."
-)
-
-LISTENING = [
-    ("[Audio] Nghe đoạn hội thoại giữa Tom và Mai: hai bạn đang trò chuyện về chủ đề gì?",
-     ["Cuộc sống ở thành phố và ở nông thôn", "Kỳ thi cuối học kỳ ở trường", "Chuyến du lịch nước ngoài", "Thói quen mua sắm trực tuyến"],
-     "A", "Tom và Mai so sánh cuộc sống tiện nghi ở thành phố với cuộc sống yên bình ở nông thôn."),
-    ("[Audio] Theo Tom, những địa điểm giải trí nào có ở thành phố?",
-     ["Rạp chiếu phim, nhà hát và công viên giải trí", "Bảo tàng, thư viện và sân vận động", "Chợ đêm, bến cảng và hồ bơi", "Vườn bách thảo và sở thú"],
-     "A", "Tom nói: 'like cinemas, theatres, and amusement parks'."),
-    ("[Audio] Tom nhắc đến những phương tiện giao thông công cộng nào ở thành phố lớn?",
-     ["Xe buýt, xe điện mặt đất và tàu điện ngầm", "Xe đạp, xích lô và phà", "Tàu hoả, máy bay và xe khách", "Xe máy, taxi và thuyền"],
-     "A", "Tom nêu: 'buses, trams, and undergrounds'."),
-    ("[Audio] Thái độ của Tom đối với việc sống ở nông thôn như thế nào?",
-     ["Cậu ấy sẵn sàng và thích sống ở nông thôn", "Cậu ấy không bao giờ muốn sống ở nông thôn", "Cậu ấy thấy nông thôn quá chật chội", "Cậu ấy chưa từng đến vùng quê nào"],
-     "A", "Khi Mai nghĩ Tom không thích sống ở nông thôn, Tom đáp: 'Why not? It's peaceful and spacious.'"),
-    ("[Audio] Tom thích những cảnh vật thiên nhiên nào ở vùng nông thôn?",
-     ["Thiên nhiên, những cánh đồng xanh và vườn cây ăn quả", "Những bãi biển cát trắng và rặng san hô", "Những dãy núi tuyết và rừng thông", "Những con thác lớn và hang động"],
-     "A", "Tom nói: 'I love nature, green fields and orchards.'"),
-    ("[Audio] Nếu sống ở quê, Tom thích đi học bằng phương tiện gì?",
-     ["Đi xe đạp", "Đi xe buýt công cộng", "Đi tàu điện ngầm", "Đi bộ một mình"],
-     "A", "Tom nói: 'I also like riding a bike to school like the children here do.'"),
-    ("[Audio] Mai mô tả người dân trong làng của mình như thế nào?",
-     ["Tốt bụng và hiếu khách", "Nghiêm khắc và ít nói", "Bận rộn và vội vã", "Rụt rè và khép kín"],
-     "A", "Mai nói: 'The people in my village are kind and hospitable.'"),
 ]
 
 
@@ -136,28 +72,34 @@ def ensure_placement_content(db: OrmSession) -> None:
     unit = Unit(grade=0, code=PLACEMENT_UNIT_CODE, title="Bài kiểm tra đầu vào", order_no=0)
     db.add(unit)
     db.flush()
-    lesson = Lesson(unit_id=unit.id, code=PLACEMENT_LESSON_CODE,
-                    title="Placement 25 câu + bài viết", skill="mixed",
-                    content=json.dumps({"note": "Ngân hàng câu hỏi dùng chung cho mọi lớp"}, ensure_ascii=False),
-                    audio_url=PLACEMENT_AUDIO_URL,
-                    transcript=PLACEMENT_TRANSCRIPT,
-                    order_no=0)
+    placement = load_sgk_data()["placement"]
+    lesson = Lesson(
+        unit_id=unit.id,
+        code=PLACEMENT_LESSON_CODE,
+        title="Placement 25 câu + bài viết",
+        skill="mixed",
+        content=json.dumps({"reading": placement["reading"]}),
+        audio_url=placement["audio_url"],
+        transcript=placement["transcript"],
+        order_no=0,
+    )
     db.add(lesson)
     db.flush()
 
-    order = 0
-    for skill, bank in (("grammar", GRAMMAR), ("reading", READING), ("listening", LISTENING)):
-        for i, (prompt, options, key, explain) in enumerate(bank):
-            order += 1
-            # Trong ngân hàng trên, đáp án đúng luôn ở vị trí đầu; xoay vị trí để đáp án
-            # đúng nằm rải ở A/B/C/D — tránh học sinh đoán "toàn A".
-            correct_text = options[0]
-            rest = options[1:]
-            pos = (order - 1) % 4
-            rotated = rest[:pos] + [correct_text] + rest[pos:]
-            db.add(Question(lesson_id=lesson.id, qtype="mcq", skill=skill, order_no=order,
-                            prompt=prompt, options=json.dumps(rotated),
-                            correct_key="ABCD"[pos], explanation=explain))
+    for order, (prompt, options, _, explanation) in enumerate(GRAMMAR, start=1):
+        # Grammar answers in the source bank are in slot A. Rotate the correct slot per question.
+        pos = (order - 1) % 4
+        rotated = options[1:pos + 1] + options[:1] + options[pos + 1:]
+        db.add(Question(lesson_id=lesson.id, qtype="mcq", skill="grammar", order_no=order,
+                        prompt=prompt, options=json.dumps(rotated), correct_key="ABCD"[pos],
+                        explanation=explanation))
+
+    bank = placement["reading_questions"] + placement["listening_questions"]
+    for order, qdata in enumerate(bank, start=len(GRAMMAR) + 1):
+        db.add(Question(lesson_id=lesson.id, qtype="mcq", order_no=order,
+                        skill=qdata["skill"], prompt=qdata["prompt"],
+                        options=json.dumps(qdata["options"], ensure_ascii=False),
+                        correct_key=qdata["correct_key"], explanation=qdata["explanation"]))
     db.commit()
 
 
@@ -212,7 +154,7 @@ def ensure_demo_unit(db: OrmSession) -> None:
         if code == "U1-L1":
             for i in range(1, 11):
                 db.add(Question(lesson_id=lesson.id, qtype="mcq", skill="grammar", order_no=i,
-                                prompt=f"Câu mẫu {i}: My village ______ famous for its handicraft.",
+                                prompt=f"Practice question {i}: My village ______ famous for its handicraft.",
                                 options=json.dumps(["is", "are", "be", "been"]), correct_key="A",
                                 explanation="Chủ ngữ số ít 'My village' → dùng 'is'."))
     db.commit()

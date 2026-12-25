@@ -59,6 +59,9 @@ def _upgrade_placement(db: OrmSession, pl_data: dict) -> int:
         return 0
     pl.audio_url = pl_data["audio_url"]
     pl.transcript = pl_data["transcript"]
+    content = json.loads(pl.content or "{}")
+    content["reading"] = pl_data["reading"]
+    pl.content = json.dumps(content, ensure_ascii=False)
 
     rows = db.execute(
         select(Question).where(Question.lesson_id == pl.id).order_by(Question.order_no, Question.id)

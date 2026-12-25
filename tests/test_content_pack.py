@@ -1,7 +1,9 @@
 """Test M3 — SGK Global Success content pack, audio integration, and idempotent upgrade."""
 import json
+import re
 from collections import Counter
 
+import pytest
 from sqlalchemy import select
 
 from app.content_pack import ensure_content, load_sgk_data
@@ -127,7 +129,7 @@ def test_placement_listening_upgraded_and_api_returns_audio_url(db, student, ano
     qs = placement_questions(db)
     listening = [q for q in qs if q.skill == "listening"]
     assert len(listening) == 7
-    assert all("Tom" in q.prompt or "thành phố" in q.prompt or "nông thôn" in q.prompt or "quê" in q.prompt or "Mai" in q.prompt for q in listening)
+    assert all(q.prompt.startswith("[Audio] ") for q in listening)
 
     r_login = anon_client.post(
         "/api/auth/login",
@@ -137,7 +139,15 @@ def test_placement_listening_upgraded_and_api_returns_audio_url(db, student, ano
     assert r_login.status_code == 200
     r = anon_client.get("/api/placement")
     assert r.status_code == 200
-    assert r.json()["audio_url"] == "/static/audio/placement-listening.mp3"
+    payload = r.json()
+    assert payload["audio_url"] == "/static/audio/placement-listening.mp3"
+    assert payload["reading"].startswith("Duong Lam is an ancient village")
+    assert [len(group["questions"]) for group in payload["groups"]] == [10, 8, 7]
+    assert payload["groups"][1]["questions"][0]["prompt"] == "What is the main topic of the passage?"
+    for group in payload["groups"]:
+        for question in group["questions"]:
+            assert not VIETNAMESE.search(" ".join([question["prompt"], *question["options"]]))
+    assert "transcript" not in payload
 
 
 def test_sgk_json_matches_expected_grammar_topics():
@@ -147,3 +157,50 @@ def test_sgk_json_matches_expected_grammar_topics():
     assert "Present Simple vs. Present Continuous" in g10_u1_l3["title"]
     g10_u2_l3 = next(l for l in by_code["10-U2"]["lessons"] if l["code"] == "10-U2-L3")
     assert "Will" in g10_u2_l3["title"] and "Passive Voice" in g10_u2_l3["title"]
+
+
+VIETNAMESE = re.compile(r"[À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]|\bSG[KV]\b")
+
+
+@pytest.mark.parametrize("grade", (8, 10))
+def test_all_practice_questions_have_their_materials(db, student_client, grade):
+    ensure_content(db)
+    klass = db.scalar(select(Class).where(Class.join_code == "TEST01"))
+    klass.grade = grade
+    db.commit()
+    lessons = {
+        lesson["code"]: lesson["id"]
+        for unit in student_client.get("/api/units").json()["units"]
+        for lesson in unit["lessons"]
+    }
+    assert len(lessons) == 12
+
+    for unit in load_sgk_data()["units"]:
+        if unit["grade"] != grade:
+            continue
+        for lesson in unit["lessons"]:
+            path = f'/api/practice/{lessons[lesson["code"]]}'
+            response = student_client.get(path)
+            assert response.status_code == 200, path
+            quiz = response.json()
+            materials = quiz["materials"]
+            assert len(quiz["questions"]) == 10
+            for question in quiz["questions"]:
+                assert not VIETNAMESE.search(" ".join([question["prompt"], *question["options"]]))
+                assert "correct_key" not in question
+            assert "transcript" not in materials
+            expected_listening = [
+                i for i, question in enumerate(lesson["questions"], 1)
+                if question["skill"] == "listening" or question["prompt"].startswith("[Audio]")
+            ]
+            expected_reading = [
+                i for i, question in enumerate(lesson["questions"], 1) if question["skill"] == "reading"
+            ]
+            assert materials["listening_questions"] == expected_listening, path
+            assert materials["reading_questions"] == expected_reading, path
+            assert bool(materials["audio_url"]) == bool(expected_listening), path
+            assert bool(materials["reading"]) == bool(expected_reading), path
+            if expected_listening:
+                audio = student_client.get(materials["audio_url"], headers={"Range": "bytes=0-31"})
+                assert audio.status_code == 206, materials["audio_url"]
+                assert audio.headers["content-type"] == "audio/mpeg"
