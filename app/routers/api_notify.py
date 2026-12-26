@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["notifications"])
 def _row(n) -> dict:
     return {
         "id": n.id,
-        "title": n.title,
+        "title": n.title, "assignment_id": n.assignment_id,
         "body": n.body or "",
         "is_read": bool(n.is_read),
         "at": n.created_at.strftime("%d/%m/%Y %H:%M"),

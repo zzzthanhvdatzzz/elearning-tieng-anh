@@ -56,11 +56,11 @@ function PlacementGradeInner() {
   const router = useRouter();
 
   const [d, setD] = useState<PlacementDetail | null>(null);
-  const [scores, setScores] = useState<Record<string, number>>({
-    task: 2,
-    grammar: 2,
-    vocab: 2,
-    coherence: 2,
+  const [scores, setScores] = useState<Record<string, string>>({
+    task: "",
+    grammar: "",
+    vocab: "",
+    coherence: "",
   });
   const [override, setOverride] = useState(0);
   const [comment, setComment] = useState("");
@@ -75,9 +75,9 @@ function PlacementGradeInner() {
     api<PlacementDetail>(`/api/teacher/placement/${submissionId}`)
       .then((data) => {
         setD(data);
-        const init: Record<string, number> = {};
+        const init: Record<string, string> = {};
         for (const c of data.criteria) {
-          init[c] = data.rubric?.[c] ?? 2;
+          init[c] = data.rubric?.[c] !== undefined ? String(data.rubric[c]) : "";
         }
         setScores(init);
         setComment(data.feedback ?? "");
@@ -91,11 +91,23 @@ function PlacementGradeInner() {
 
   useEffect(() => { load(); }, [load]);
 
-  const writingTotal = Object.values(scores).reduce((a, b) => a + (Number(b) || 0), 0);
+  const parsedEntries = (d?.criteria ?? []).map((c) => {
+    const raw = (scores[c] ?? "").trim();
+    const num = raw === "" ? null : Number(raw);
+    return [c, num !== null && Number.isFinite(num) && num >= 0 && num <= 2.5 ? num : null] as const;
+  });
+  const allEntered = Boolean(d) && parsedEntries.every(([, v]) => v !== null);
+  const writingTotal = allEntered
+    ? Math.round(parsedEntries.reduce((a, [, b]) => a + (b ?? 0), 0) * 10) / 10
+    : null;
 
   async function submitGrade(e: React.FormEvent) {
     e.preventDefault();
     if (!d) return;
+    if (!allEntered || writingTotal === null) {
+      setError("Cần nhập điểm hợp lệ (0–2,5) cho đủ bốn tiêu chí.");
+      return;
+    }
     if (writingTotal < 5.0 && !comment.trim()) {
       setError("Điểm bài viết dưới 5,0 nên bắt buộc nhập nhận xét.");
       return;
@@ -104,11 +116,12 @@ function PlacementGradeInner() {
     setFlash("");
     setBusy(true);
     try {
+      const numeric = Object.fromEntries(parsedEntries.map(([c, v]) => [c, v as number]));
       const res = await api<{ ok: boolean; cefr: string; final_score: number }>(
         `/api/teacher/placement/${submissionId}/grade`,
         {
           method: "POST",
-          body: JSON.stringify({ ...scores, level_override: override, comment }),
+          body: JSON.stringify({ ...numeric, level_override: override, comment }),
         }
       );
       setFlash(`Đã xác nhận điểm ${res.final_score}/10 · CEFR ${res.cefr}.`);
@@ -213,7 +226,7 @@ function PlacementGradeInner() {
 
       {d.status === "awaiting_teacher" ? (
         <form className="card form" onSubmit={submitGrade}>
-          <h2>{t("Rubric bài viết — 4 tiêu chí (0–2,5 mỗi tiêu chí)")}</h2>
+          <h2>{t("Chấm bài viết theo 4 tiêu chí (0–2,5 mỗi tiêu chí)")}</h2>
           {d.criteria.map((c) => (
             <label key={c}>
               {t(d.labels[c] ?? c)}
@@ -221,14 +234,19 @@ function PlacementGradeInner() {
                 type="number"
                 min={0}
                 max={2.5}
-                step={0.5}
+                step={0.25}
                 required
-                value={scores[c] ?? 2}
-                onChange={(e) => setScores((s) => ({ ...s, [c]: Number(e.target.value) }))}
+                placeholder="0 – 2,5"
+                value={scores[c] ?? ""}
+                onChange={(e) => setScores((s) => ({ ...s, [c]: e.target.value }))}
               />
             </label>
           ))}
-          <p className="muted">{t("Tổng điểm viết tạm tính:") + " "}<b>{writingTotal.toFixed(1)}</b> / 10</p>
+          <p className="muted">
+            {writingTotal !== null
+              ? <>{t("Tổng điểm viết tạm tính:") + " "}<b>{writingTotal.toFixed(1)}</b> / 10</>
+              : t("Nhập đủ 4 tiêu chí để xem tổng điểm viết.")}
+          </p>
 
           <label>{t("Điều chỉnh trình độ CEFR (±1 bậc)")}<select value={override} onChange={(e) => setOverride(Number(e.target.value))}>
               <option value={0}>{t("Giữ nguyên mức hệ thống đề xuất")}</option>
@@ -237,11 +255,11 @@ function PlacementGradeInner() {
             </select>
           </label>
 
-          <label>{t("Nhận xét") + " "}{writingTotal < 5.0 ? <span className="wrong">{t("(bắt buộc vì điểm viết < 5,0)")}</span> : t("(tuỳ chọn)")}
+          <label>{t("Nhận xét") + " "}{writingTotal !== null && writingTotal < 5.0 ? <span className="wrong">{t("(bắt buộc vì điểm viết < 5,0)")}</span> : t("(tuỳ chọn)")}
             <textarea rows={4} value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
 
-          <button type="submit" disabled={busy}>
+          <button type="submit" disabled={busy || !allEntered}>
             {busy ? t("Đang lưu…") : t("Lưu điểm & xác nhận CEFR")}
           </button>
         </form>

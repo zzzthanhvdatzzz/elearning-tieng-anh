@@ -3,6 +3,9 @@
 {% block content %}
 <p class="muted"><a href="/teacher/classes/{{ report.klass.id }}">← Về lớp</a></p>
 <h1>Báo cáo lớp {{ report.klass.name }}</h1>
+<details><summary>Tỉ lệ hoàn thành theo bài</summary><ul>{% for l in report.lesson_completion %}
+<li>{{ l.title }}: {{ l.done }}/{{ l.total }} · {{ l.percent if l.percent is not none else '—' }}{% if l.percent is not none %}%{% endif %}</li>
+{% endfor %}</ul></details>
 <p>{{ report.students }} học sinh · điểm trung bình lớp
   <b>{{ report.class_avg if report.class_avg is not none else "—" }}</b> / 10 ·
   <a href="/reports/class/{{ report.klass.id }}/export.csv">Xuất CSV</a></p>

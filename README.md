@@ -44,7 +44,7 @@ Kịch bản kiểm thử và biên bản UAT: `docs/UAT.md`. Biểu mẫu câu 
 | Phụ huynh | `/parent` | gửi yêu cầu liên kết, xem báo cáo của con sau khi giáo viên duyệt |
 | Quản trị | `/admin/users`, `/admin/import` | tạo/khoá tài khoản, đặt lại mật khẩu, import câu hỏi từ Excel |
 
-## Frontend Next.js (nhánh chuyển đổi, đang làm)
+## Frontend Next.js (giao diện chính, song song với Jinja2)
 
 Giao diện cũ bằng Jinja2 vẫn chạy đủ 15 màn hình ở cổng 8010. Bản Next.js nằm trong `frontend/`
 và gọi FastAPI qua lớp JSON `/api/*`.
@@ -55,12 +55,11 @@ và gọi FastAPI qua lớp JSON `/api/*`.
 
 # cửa sổ 2 — frontend
 cd frontend
-npm install            # lần đầu
+npm ci                 # cài theo package-lock.json
 npm run dev            # http://localhost:3000
 ```
 
-Đã chuyển: `/` (điều hướng theo vai trò), `/login`, `/units`, `/lesson/[id]`.
-Còn lại: register, assignments, practice, writing, speaking, giáo viên (5 màn), phụ huynh, quản trị (2 màn).
+Đã có luồng học sinh (đăng ký, xếp trình độ, lộ trình, luyện tập, viết/nói), lớp và chấm bài của giáo viên, báo cáo phụ huynh, quản trị tài khoản/nội dung. Trên dashboard học sinh, chọn **Mời hoặc huỷ liên kết phụ huynh**. Trang **Lớp của tôi** hỗ trợ danh sách email, chọn từng câu và tăng tổng lượt làm của cả lớp. Danh mục route trong log build và ma trận `docs/RELEASE_SCOPE.md` phân biệt các chức năng đã thử với điều kiện nghiệm thu thực địa.
 
 Ba điểm kỹ thuật bắt buộc khi nối Next.js với FastAPI:
 - `credentials: "include"` trong mọi `fetch` — không có thì cookie phiên không đi kèm.

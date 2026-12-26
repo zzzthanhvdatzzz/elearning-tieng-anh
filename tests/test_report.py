@@ -62,14 +62,20 @@ def test_giao_vien_lop_khac_bi_chan(student, db, student_client, other_teacher):
 
 
 def test_bao_cao_lop_liet_ke_hoc_sinh_can_can_thiep(student, db, student_client, teacher_client):
+    from app.models import Class
+    from app.services import assignments as asg_svc
+
     lesson = _l1(db)
-    _submit_all_wrong(student_client, db, lesson)   # 0.0 điểm → dưới ngưỡng 5.0
+    klass = db.execute(select(Class).where(Class.join_code == "TEST01")).scalar_one()
+    teacher = db.get(User, klass.teacher_id)
+    asg, err = asg_svc.create_assignment(db, teacher, klass, lesson, "Bài kiểm tra U1", None, 2, kind="practice")
+    assert err is None
+    data = {f"q_{q.id}": ("B" if q.correct_key != "B" else "A") for q in lesson.questions}
+    data["_csrf"] = csrf_of(student_client)
+    student_client.post(f"/practice/{lesson.id}/submit?assignment_id={asg.id}", data=data, follow_redirects=False)
 
     r = teacher_client.get("/teacher/classes")
     assert r.status_code == 200
-    from app.models import Class
-
-    klass = db.execute(select(Class).where(Class.join_code == "TEST01")).scalar_one()
 
     page = teacher_client.get(f"/reports/class/{klass.id}")
     assert page.status_code == 200

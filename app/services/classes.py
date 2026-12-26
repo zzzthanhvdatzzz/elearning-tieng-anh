@@ -4,10 +4,11 @@ from __future__ import annotations
 import secrets
 import string
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
-from app.models import Class, Enrollment, User
+from app.models import Assignment, Class, Enrollment, ParentLink, Submission, User
 
 CODE_ALPHABET = string.ascii_uppercase + string.digits
 
@@ -58,7 +59,7 @@ def roster(db: OrmSession, klass: Class) -> list[dict]:
     return [{"enrollment": e, "student": u} for e, u in rows]
 
 
-def add_student_by_email(db: OrmSession, klass: Class, email: str) -> tuple[User | None, str | None]:
+def add_student_by_email(db: OrmSession, klass: Class, email: str, *, commit: bool = True) -> tuple[User | None, str | None]:
     """BR2: học sinh chỉ thuộc tối đa MỘT lớp đang hoạt động cho mỗi môn trong học kỳ."""
     email = email.strip().lower()
     student = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
@@ -75,18 +76,49 @@ def add_student_by_email(db: OrmSession, klass: Class, email: str) -> tuple[User
             return None, "Học sinh đã ở trong lớp này rồi."
         return None, "Học sinh đang thuộc một lớp khác (BR2: mỗi môn một lớp mỗi học kỳ)."
 
-    db.add(Enrollment(class_id=klass.id, student_id=student.id))
-    db.commit()
+    # The class/student pair is unique even after a soft removal. Preserve its identity.
+    old = db.scalar(select(Enrollment).where(
+        Enrollment.class_id == klass.id, Enrollment.student_id == student.id,
+    ))
+    try:
+        with db.begin_nested():
+            if old is None:
+                db.add(Enrollment(class_id=klass.id, student_id=student.id))
+            else:
+                old.status = "active"
+            db.flush()
+    except IntegrityError:
+        return None, "Học sinh đang thuộc một lớp khác (BR2: mỗi môn một lớp mỗi học kỳ)."
+    if commit:
+        db.commit()
     return student, None
 
 
+def pending_grades(db: OrmSession, klass: Class, student_id: int) -> list[str]:
+    from app.services.placement import configured_term
+
+    rows = db.execute(select(Submission.id, Assignment.title).join(
+        Assignment, Assignment.id == Submission.assignment_id
+    ).where(
+        Assignment.class_id == klass.id, Submission.student_id == student_id,
+        Submission.status == "awaiting_teacher",
+        (Assignment.kind != "placement") | (Assignment.placement_term == configured_term()),
+    ).order_by(Submission.submitted_at, Submission.id))
+    return [f"{title} (#{sid})" for sid, title in rows]
+
+
 def remove_student(db: OrmSession, klass: Class, student_id: int) -> bool:
+    # Cùng khóa với lúc nộp/mở lại để không bỏ sót bài chờ khi chuyển lớp.
+    db.execute(update(User).where(User.id == student_id).values(id=User.id))
     row = db.execute(
         select(Enrollment).where(Enrollment.class_id == klass.id, Enrollment.student_id == student_id,
                                  Enrollment.status == "active")
     ).scalar_one_or_none()
-    if row is None:
+    if row is None or pending_grades(db, klass, student_id):
+        db.rollback()
         return False
-    row.status = "removed"   # giữ lịch sử, không xoá dòng
+    row.status = "removed"
+    db.execute(update(ParentLink).where(ParentLink.student_id==student_id,ParentLink.status=="approved")
+        .values(status="pending",approved_by=None))
     db.commit()
     return True

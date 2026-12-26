@@ -75,7 +75,10 @@ def final_key(prefix: str, key: str, extensions) -> str:
 
 
 def promote(source: str, target: str, maximum: int) -> None:
-    from botocore.exceptions import ClientError
+    try:
+        from botocore.exceptions import ClientError
+    except ModuleNotFoundError:
+        ClientError = ()  # type: ignore[assignment]
 
     storage = client()
     try:

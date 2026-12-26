@@ -31,14 +31,12 @@ def teacher_only(user: User = Depends(api_user)) -> User:
     return user
 
 
-def _owned(db: OrmSession, teacher: User, submission_id: int) -> Submission:
+def _owned(db: OrmSession, teacher: User, submission_id: int, kinds=None) -> Submission:
+    from app.services.ownership import owns_submission
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp")
-    allowed = db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
-        Assignment.id == submission.assignment_id, Class.teacher_id == teacher.id
-    ).first()
-    if allowed is None:
+    if not owns_submission(db, teacher, submission, kinds):
         raise HTTPException(status_code=403, detail="Bài nộp không thuộc lớp bạn phụ trách")
     return submission
 
@@ -63,7 +61,9 @@ def decide_parent(link_id: int, payload: dict = Body(...),
                   user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
     from app.services import parent as parent_svc
 
-    ok, error = parent_svc.decide(db, user, link_id, bool(payload.get("approve")))
+    if type(payload.get("approve")) is not bool:
+        raise HTTPException(422, "approve must be a boolean")
+    ok, error = parent_svc.decide(db, user, link_id, payload["approve"])
     if not ok:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True}
@@ -87,14 +87,13 @@ def create_class(payload: dict = Body(...), user: User = Depends(teacher_only),
 
 @router.get("/teacher/classes/{class_id}")
 def class_detail(class_id: int, user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
+    from app.services import classwork as cw_svc
+
     klass = cls_svc.owned_class(db, user, class_id)
     if klass is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp")
-    assignments = db.execute(
-        select(Assignment).where(Assignment.class_id == klass.id)
-        .order_by(Assignment.created_at.desc())
-    ).scalars().all()
     return {
+        "teacher_id": user.id,
         "klass": {"id": klass.id, "name": klass.name, "grade": klass.grade,
                   "join_code": klass.join_code},
         "roster": [{"id": r["student"].id, "name": r["student"].full_name or r["student"].email,
@@ -102,10 +101,7 @@ def class_detail(class_id: int, user: User = Depends(teacher_only), db: OrmSessi
                    for r in cls_svc.roster(db, klass)],
         "lessons": [{"id": l.id, "code": l.code, "title": l.title}
                     for l in asg_svc.lessons_for_class(db, klass)],
-        "assignments": [{"id": a.id, "title": a.title, "kind": a.kind,
-                         "lesson_id": a.lesson_id,
-                         "deadline": asg_svc.deadline_iso(a.deadline),
-                         "max_attempts": a.max_attempts} for a in assignments],
+        "assignments": cw_svc.class_assignments_overview(db, klass),
     }
 
 
@@ -127,7 +123,11 @@ def remove_student(class_id: int, student_id: int, user: User = Depends(teacher_
     klass = cls_svc.owned_class(db, user, class_id)
     if klass is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp")
-    cls_svc.remove_student(db, klass, student_id)
+    if not cls_svc.remove_student(db, klass, student_id):
+        pending = cls_svc.pending_grades(db, klass, student_id)
+        if pending:
+            raise HTTPException(409, "Cần xử lý bài chờ trước khi chuyển lớp: " + ", ".join(pending))
+        raise HTTPException(404, "Học sinh không thuộc lớp này.")
     return {"ok": True}
 
 
@@ -137,6 +137,13 @@ class AssignmentCreate(BaseModel):
     deadline: str | None = None
     max_attempts: int = 1
     kind: str = "practice"
+    question_ids: list[int] | None = None
+    student_ids: list[int] | None = None
+    policy: str = "best"
+    instructions: str = ""
+    hide_answers: bool = False
+    request_id: str | None = None
+    lesson_revision: str | None = None
 
 
 @router.post("/teacher/classes/{class_id}/assignments")
@@ -150,7 +157,12 @@ def create_assignment(class_id: int, payload: AssignmentCreate,
     if payload.deadline and deadline is None:
         raise HTTPException(status_code=422, detail="Hạn nộp không đúng định dạng")
     assignment, error = asg_svc.create_assignment(
-        db, user, klass, lesson, payload.title, deadline, payload.max_attempts, payload.kind)
+        db, user, klass, lesson, payload.title, deadline, payload.max_attempts,
+        payload.kind, payload.question_ids,
+        student_ids=payload.student_ids, policy=payload.policy,
+        instructions=payload.instructions, hide_answers=payload.hide_answers,
+        request_id=payload.request_id, lesson_revision=payload.lesson_revision,
+    )
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "id": assignment.id}
@@ -182,60 +194,6 @@ def attach_lesson(class_id: int, assignment_id: int, payload: AssignmentLesson,
     return {"ok": True}
 
 
-@router.get("/teacher/classes/{class_id}/report.xlsx")
-def class_report_xlsx(class_id: int, user: User = Depends(teacher_only),
-                      db: OrmSession = Depends(get_db)):
-    """Xuất bảng điểm lớp ra Excel — để in/gửi phụ huynh hoặc nộp kèm báo cáo."""
-    import io
-
-    from fastapi.responses import StreamingResponse
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-
-    from app.services import report as report_svc
-
-    klass = cls_svc.owned_class(db, user, class_id)
-    if klass is None:
-        raise HTTPException(status_code=404, detail="Không tìm thấy lớp")
-    r = report_svc.class_report(db, klass)
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Bang diem"
-    head = ["Học sinh", "Email", "CEFR", "Số bài đã nộp", "Điểm trung bình", "Phút học", "Cần hỗ trợ"]
-    ws.append(head)
-    for cell in ws[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="35664B")
-        cell.alignment = Alignment(horizontal="center")
-
-    for row in r["rows"]:
-        student = row["student"]
-        ws.append([
-            student.full_name or student.email, student.email, student.cefr_level or "",
-            row["attempts"], row["avg"], row["minutes"], "Có" if row["needs_help"] else "",
-        ])
-    widths = [28, 30, 8, 14, 16, 12, 12]
-    for i, w in enumerate(widths, start=1):
-        ws.column_dimensions[chr(64 + i)].width = w
-    ws.append([])
-    ws.append(["Điểm trung bình lớp", "", "", "", r["class_avg"], "", ""])
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    # Tên tệp có dấu tiếng Việt không được đặt thẳng vào header (latin-1) → dùng RFC 5987
-    from urllib.parse import quote
-
-    ascii_name = f"bang-diem-lop-{klass.id}.xlsx"
-    pretty = f"bang-diem-{klass.name.replace(' ', '-')}.xlsx"
-    return StreamingResponse(
-        buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition":
-                 f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(pretty)}"},
-    )
-
-
 @router.get("/teacher/classes/{class_id}/report")
 def class_report(class_id: int, user: User = Depends(teacher_only),
                  db: OrmSession = Depends(get_db)):
@@ -248,9 +206,13 @@ def class_report(class_id: int, user: User = Depends(teacher_only),
     return {
         "klass": {"id": klass.id, "name": klass.name},
         "students": r["students"], "class_avg": r["class_avg"],
+        "lesson_completion": r["lesson_completion"],
+        "assignment_summary": r["assignment_summary"],
         "rows": [{"id": row["student"].id, "name": row["student"].full_name or row["student"].email,
-                  "attempts": row["attempts"], "avg": row["avg"],
-                  "minutes": row["minutes"], "needs_help": row["needs_help"]}
+                  "submitted_assignments": row["submitted_assignments"],
+                  "attempts": row["attempts"], "overdue_missing": row["overdue_missing"],
+                  "avg": row["avg"], "minutes": row["minutes"],
+                  "reasons": row["reasons"], "needs_help": row["needs_help"]}
                  for row in r["rows"]],
     }
 
@@ -312,7 +274,8 @@ def teacher_queue(kind: str = "writing", q: str = "", class_id: int | None = Non
             "kind": assignment.kind if assignment else "",
             "words": writing_svc.word_count(s.text_content or ""),
             "has_audio": bool(s.audio_path),
-            "submitted_at": s.submitted_at.isoformat(),
+            "submitted_at": asg_svc.deadline_iso(s.submitted_at), "wait_hours": grading_svc.wait_hours(s),
+            "attempt_no": s.attempt_no, "is_self": assignment.source == "self",
         })
     return {"items": rows}
 
@@ -320,12 +283,14 @@ def teacher_queue(kind: str = "writing", q: str = "", class_id: int | None = Non
 @router.get("/teacher/submissions/{submission_id}")
 def submission_detail(submission_id: int, user: User = Depends(teacher_only),
                       db: OrmSession = Depends(get_db)):
-    sub = _owned(db, user, submission_id)
+    sub = _owned(db, user, submission_id, ("writing",))
     assignment = db.get(Assignment, sub.assignment_id)
     student = db.get(User, sub.student_id)
     return {
         "id": sub.id, "kind": assignment.kind if assignment else "",
-        "title": assignment.title if assignment else "",
+        **grading_svc.grading_context(db, sub),
+        "score": sub.final_score, "feedback": grading_svc.feedback_of(db, sub.id),
+        "rubric": grading_svc.rubric_of(db, sub.id),
         "student": (student.full_name or student.email) if student else "",
         "text": sub.text_content or "", "has_audio": bool(sub.audio_path),
         "words": writing_svc.word_count(sub.text_content or ""),
@@ -337,9 +302,9 @@ def submission_detail(submission_id: int, user: User = Depends(teacher_only),
 @router.post("/teacher/submissions/{submission_id}/grade")
 def grade(submission_id: int, payload: dict = Body(...),
           user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    sub = _owned(db, user, submission_id)
-    rubric = {c: float(payload[c]) for c in grading_svc.RUBRIC_CRITERIA if c in payload}
-    graded, error = grading_svc.grade_writing(db, sub, rubric, user, str(payload.get("comment", "")))
+    sub = _owned(db, user, submission_id, ("writing",))
+    rubric = {c: payload[c] for c in grading_svc.RUBRIC_CRITERIA if c in payload}
+    graded, error = grading_svc.grade_writing(db, sub, rubric, user, payload.get("comment", ""))
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "final_score": graded.final_score, "teacher_score": graded.teacher_score}
@@ -371,12 +336,12 @@ def speaking_detail(submission_id: int, user: User = Depends(teacher_only),
 @router.post("/teacher/speaking/{submission_id}/grade")
 def speaking_grade(submission_id: int, payload: dict = Body(...),
                    user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    sub = _owned(db, user, submission_id)
+    sub = _owned(db, user, submission_id, ("speaking",))
     # Chỉ lấy tiêu chí giáo viên thực sự gửi lên: thiếu tiêu chí phải bị từ chối,
     # KHÔNG tự điền 0 (nếu điền 0 thì bài bị trừ điểm mà không ai biết vì sao).
-    rubric = {c: float(payload[c]) for c in grading_svc.SPEAKING_CRITERIA if c in payload}
+    rubric = {c: payload[c] for c in grading_svc.SPEAKING_CRITERIA if c in payload}
     graded, error = grading_svc.grade_speaking(db, sub, rubric, user,
-                                               str(payload.get("comment", "")))
+                                               payload.get("comment", ""))
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {"ok": True, "final_score": graded.final_score, "teacher_score": graded.teacher_score}
@@ -385,7 +350,7 @@ def speaking_grade(submission_id: int, payload: dict = Body(...),
 @router.post("/teacher/submissions/{submission_id}/reopen")
 def reopen_submission(submission_id: int, payload: dict = Body(...),
                       user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    sub = _owned(db, user, submission_id)
+    sub = _owned(db, user, submission_id, ("writing", "speaking"))
     ok, error = grading_svc.reopen(db, sub, user, str(payload.get("reason", "")))
     if not ok:
         raise HTTPException(status_code=422, detail=error)
@@ -403,11 +368,8 @@ def submission_audio(submission_id: int, request: Request, db: OrmSession = Depe
     if sub is None:
         raise HTTPException(status_code=404, detail="Không có file ghi âm")
 
-    is_class_teacher = has_role(user, "teacher") and (
-        db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
-            Assignment.id == sub.assignment_id, Class.teacher_id == user.id
-        ).first() is not None
-    )
+    from app.services.ownership import owns_submission
+    is_class_teacher = owns_submission(db, user, sub, ("speaking",))
     allowed = sub.student_id == user.id or is_class_teacher
     if not allowed:
         raise HTTPException(status_code=403, detail="Bạn không có quyền nghe bài này")
@@ -434,13 +396,18 @@ def writing_state(lesson_id: int, user: User = Depends(api_user), db: OrmSession
     state = writing_svc.writing_state(db, user, lesson_id, assignment_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
+    a = state["assignment"]
     return {
         "lesson": {"id": state["lesson"].id, "title": state["lesson"].title},
-        "assignment_id": state["assignment"].id, "student_id": user.id,
-        "prompt": state["prompt"], "min_words": state["min_words"],
-        "attempts_left": state["attempts_left"], "max_attempts": state["assignment"].max_attempts,
+        "assignment_id": a.id if a is not None else None, "is_self": state["is_self"],
+        "student_id": user.id, "title": a.title if a is not None else f"Tự luyện viết — {state['lesson'].title}",
+        "policy": state["policy"], "deadline": asg_svc.deadline_iso(state["deadline"]),
+        "prompt": state["prompt"], "min_words": state["min_words"], "hard_min_words": state["hard_min_words"],
+        "attempts_left": state["attempts_left"], "max_attempts": state["max_attempts"],
         "last": ({"id": state["last"].id, "text": state["last"].text_content,
-                  "status": state["last"].status, "score": state["last"].final_score}
+                  "status": state["last"].status, "score": state["last"].final_score,
+                  "attempt_no": state["last"].attempt_no, "late_days": state["last"].late_days,
+                  "submitted_at": asg_svc.deadline_iso(state["last"].submitted_at)}
                  if state["last"] else None),
     }
 
@@ -451,10 +418,17 @@ def writing_submit(lesson_id: int, payload: dict = Body(...),
                    assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    sub, error = writing_svc.submit_writing(db, user, lesson_id, str(payload.get("text", "")), assignment_id)
+    sub, error = writing_svc.submit_writing(
+        db, user, lesson_id, str(payload.get("text", "")), assignment_id,
+        request_id=payload.get("request_id"),
+    )
     if error:
         raise HTTPException(status_code=422, detail=error)
-    return {"ok": True, "submission_id": sub.id, "status": sub.status}
+    return {
+        "ok": True, "submission_id": sub.id, "assignment_id": sub.assignment_id,
+        "attempt_no": sub.attempt_no, "status": sub.status, "late_days": sub.late_days,
+        "submitted_at": asg_svc.deadline_iso(sub.submitted_at),
+    }
 
 
 @router.get("/writing/{lesson_id}/result")
@@ -462,7 +436,7 @@ def writing_result(lesson_id: int, user: User = Depends(api_user), db: OrmSessio
                    assignment_id: int | None = None):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    state = writing_svc.writing_state(db, user, lesson_id, assignment_id)
+    state = writing_svc.writing_state(db, user, lesson_id, assignment_id, allow_withdrawn=True)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     last = state["last"]
@@ -471,7 +445,9 @@ def writing_result(lesson_id: int, user: User = Depends(api_user), db: OrmSessio
     rubric = grading_svc.rubric_of(db, last.id) if last.status == "graded" else {}
     return {
         "submission": {"id": last.id, "text": last.text_content, "status": last.status,
-                       "score": last.final_score, "attempt_no": last.attempt_no},
+                       "score": last.final_score, "raw_score": last.teacher_score,
+                       "late_days": last.late_days, "attempt_no": last.attempt_no,
+                       "submitted_at": asg_svc.deadline_iso(last.submitted_at)},
         "rubric": rubric, "feedback": grading_svc.feedback_of(db, last.id),
         "labels": grading_svc.RUBRIC_LABELS, "attempts_left": state["attempts_left"],
     }

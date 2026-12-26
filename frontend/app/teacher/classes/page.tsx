@@ -1,7 +1,9 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
-import { assignmentDeadline } from "@/lib/assignments";
+import Composer from "./composer";
+import Assignments from "./assignments";
+import styles from "./classes.module.css";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -9,11 +11,13 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
 type Klass = { id: number; name: string; grade: number; join_code: string; students: number };
-type Detail = {
+export type Detail = {
+  teacher_id: number;
   klass: { id: number; name: string; grade: number; join_code: string };
   roster: { id: number; name: string; email: string; cefr: string | null }[];
   lessons: { id: number; code: string; title: string }[];
-  assignments: { id: number; title: string; kind: string; lesson_id: number | null; deadline: string | null; max_attempts: number }[];
+  assignments: { id: number; title: string; kind: string; lesson_id: number | null; deadline: string | null; max_attempts: number;
+    status: string; policy: string; instructions: string; assigned_count: number; submitted_count: number }[];
 };
 
 export default function TeacherClassesPage() {
@@ -22,8 +26,14 @@ export default function TeacherClassesPage() {
   const [items, setItems] = useState<Klass[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [form, setForm] = useState({ name: "", grade: "8" });
+  const [panel, setPanel] = useState("compose");
+  const [assignmentId, setAssignmentId] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [batchEmails, setBatchEmails] = useState("");
+  const [batchResult, setBatchResult] = useState<{ added: number; errors: {row: number; message: string}[] } | null>(null);
   const [studentEmail, setStudentEmail] = useState("");
-  const [asg, setAsg] = useState({ title: "", lesson_id: "", deadline: "", max_attempts: "3", kind: "practice" });
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
 
@@ -38,17 +48,54 @@ export default function TeacherClassesPage() {
       setItems(d.items);
     } catch (err) { handle(err, "Lỗi tải danh sách lớp"); }
   }
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function open(id: number) {
-    setError(""); setFlash("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = Number(params.get("class_id"));
+    if (Number.isSafeInteger(id) && id > 0) {
+      const assignment = Number(params.get("assignment_id"));
+      if (assignment > 0) { setPanel("published"); setAssignmentId(assignment); }
+      open(id, assignment);
+    } else load();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function open(id: number, assignment = 0) {
+    setBusy(true);
+    setError("");
     try {
       const d = await api<Detail>(`/api/teacher/classes/${id}`);
       setDetail(d);
-      setAsg((a) => ({ ...a, lesson_id: d.lessons[0] ? String(d.lessons[0].id) : "" }));
-    } catch (err) { handle(err, "Lỗi mở lớp"); }
+      if (!detail) {
+        setFlash("");
+        window.history.replaceState(null, "", `?class_id=${id}${assignment > 0 ? "&assignment_id=" + assignment : ""}`);
+      }
+    } catch (err) {
+      handle(err, "Lỗi mở lớp");
+      if (!detail) load();
+    } finally { setBusy(false); }
   }
 
+  function show(panel: string, assignment = 0) {
+    setPanel(panel);
+    setAssignmentId(assignment);
+    setError("");
+    setFlash("");
+    window.history.replaceState(null, "", detail && panel !== "list"
+      ? `?class_id=${detail.klass.id}${assignment ? "&assignment_id=" + assignment : ""}` : location.pathname);
+  }
+
+  function back() {
+    if (dirty && !confirm(t("Bạn đang soạn bài cho lớp này. Về danh sách lớp?"))) return;
+    show("list");
+    setPanel("compose");
+    setDetail(null);
+    setDirty(false);
+    setAdded(false);
+    setBatchEmails("");
+    setStudentEmail("");
+    setBatchResult(null);
+    load();
+  }
   async function createClass(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setFlash("");
@@ -63,63 +110,56 @@ export default function TeacherClassesPage() {
   async function addStudent(e: React.FormEvent) {
     e.preventDefault();
     if (!detail) return;
-    setError(""); setFlash("");
+    setError(""); setFlash(""); setBusy(true);
     try {
       await api(`/api/teacher/classes/${detail.klass.id}/students`,
         { method: "POST", body: JSON.stringify({ email: studentEmail }) });
       setFlash("Đã thêm học sinh vào lớp.");
       setStudentEmail("");
-      open(detail.klass.id);
+      setAdded(true);
+      await open(detail.klass.id);
     } catch (err) { handle(err, "Thêm học sinh thất bại"); }
+    finally { setBusy(false); }
+  }
+
+  async function addBatch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    const emails = batchEmails.trim().split(/\r?\n/).map(line => line.trim());
+    setBatchResult(null); setError(""); setFlash(""); setBusy(true);
+    try {
+      const r = await api<{added: number; errors: {row: number; message: string}[]}>(
+        `/api/teacher/classes/${detail.klass.id}/students/bulk`, { method: "POST", body: JSON.stringify({ emails }) });
+      await open(detail.klass.id);
+      setBatchResult(r);
+      setAdded(r.added > 0);
+      if (!r.errors.length) setBatchEmails("");
+    } catch (err) { handle(err, "Không thể ghi danh danh sách."); }
+    finally { setBusy(false); }
   }
 
   async function removeStudent(id: number) {
     if (!detail) return;
-    await api(`/api/teacher/classes/${detail.klass.id}/students/${id}`, { method: "DELETE" });
-    open(detail.klass.id);
-  }
-
-  async function createAssignment(e: React.FormEvent) {
-    e.preventDefault();
-    if (!detail) return;
+    if (!confirm(t("Xoá {1} khỏi lớp?", detail.roster.find(s => s.id === id)?.name))) return;
+    setBusy(true);
     setError(""); setFlash("");
     try {
-      await api(`/api/teacher/classes/${detail.klass.id}/assignments`, {
-        method: "POST",
-        body: JSON.stringify({ ...asg, max_attempts: Number(asg.max_attempts) }),
-      });
-      setFlash("Đã giao bài cho lớp.");
-      setAsg((a) => ({ ...a, title: "", deadline: "" }));
-      open(detail.klass.id);
-    } catch (err) { handle(err, "Giao bài thất bại"); }
-  }
-
-  async function attachLesson(e: React.FormEvent<HTMLFormElement>, assignmentId: number) {
-    e.preventDefault();
-    if (!detail) return;
-    const lessonId = Number(new FormData(e.currentTarget).get("lesson_id"));
-    setError("");
-    setFlash("");
-    try {
-      await api(`/api/teacher/classes/${detail.klass.id}/assignments/${assignmentId}/lesson`, {
-        method: "PUT",
-        body: JSON.stringify({ lesson_id: lessonId }),
-      });
-      setFlash("Đã gắn bài học.");
-      open(detail.klass.id);
-    } catch (err) { handle(err, "Gắn bài học thất bại"); }
+      await api(`/api/teacher/classes/${detail.klass.id}/students/${id}`, { method: "DELETE" });
+      await open(detail.klass.id);
+      setFlash("Đã xoá học sinh khỏi lớp.");
+    } catch (err) { handle(err, "Không thể xoá học sinh."); }
+    finally { setBusy(false); }
   }
 
   return (
-    <>
-      <h1>{t("Lớp của tôi")}</h1>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
-      {error && <div className="alert alert-error">{t(error)}</div>}
+    <div className={styles.workspace}>
+      {!detail && <h1>{t("Lớp của tôi")}</h1>}
+      {flash && <p className={styles.note} role="status">{t(flash)}</p>}
+      {error && <p className="alert alert-error" role="alert">{t(error)}</p>}
 
       {!detail && (
         <>
-          <div className="card form">
-            <h2>{t("Tạo lớp mới")}</h2>
+          <details className="card form"><summary>{t("Tạo lớp mới")}</summary>
             <form onSubmit={createClass}>
               <label>{t("Tên lớp")}<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                        required placeholder={t("VD: 8A3 — Tiếng Anh")} />
@@ -131,37 +171,50 @@ export default function TeacherClassesPage() {
               </label>
               <button type="submit">{t("Tạo lớp và sinh mã")}</button>
             </form>
-          </div>
+          </details>
 
           {items && items.length === 0 && <div className="card"><p>{t("Bạn chưa có lớp nào.")}</p></div>}
-          {items && items.length > 0 && (
-            <table className="table">
-              <thead><tr><th>{t("Lớp")}</th><th>{t("Khối")}</th><th>{t("Mã tham gia")}</th><th>{t("Học sinh")}</th><th></th></tr></thead>
-              <tbody>
-                {items.map((k) => (
-                  <tr key={k.id}>
-                    <td>{k.name}</td><td>{k.grade}</td>
-                    <td><code>{k.join_code}</code></td><td>{k.students}</td>
-                    <td><button type="button" className="link" onClick={() => open(k.id)}>{t("Quản lý →")}</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {items?.map(k => <section className={`card ${styles.row}`} key={k.id}>
+            <div><h2>{k.name}</h2>
+              {t("Khối")} {k.grade} · {t("Học sinh")} {k.students} · {t("Mã tham gia:")} <code>{k.join_code}</code>
+            </div>
+            <button type="button" className="btn" disabled={busy} onClick={() => open(k.id)}>{t("Quản lý →")}</button>
+          </section>)}
         </>
       )}
 
-      {detail && (
-        <>
-          <p>
-            <button type="button" className="link"
-                    onClick={() => { setDetail(null); load(); }}>{t("← Về danh sách lớp")}</button>
-          </p>
-          <h2>{detail.klass.name}</h2>
-          <p>{t("Mã tham gia:") + " "}<code>{detail.klass.join_code}</code>{" "}
-            <span className="muted">{t("— học sinh tự đăng ký bằng mã này")}</span></p>
-          <p><Link className="btn" href={`/teacher/classes/${detail.klass.id}/report`}>{t("Xem báo cáo lớp →")}</Link></p>
-
+      {detail && <>
+        <div className={styles.row}>
+          <button type="button" className="link" disabled={busy} onClick={back}>{t("← Về danh sách lớp")}</button>
+          <Link href={`/teacher/classes/${detail.klass.id}/report`}>{t("Xem báo cáo lớp →")}</Link>
+        </div>
+        <div className={styles.row}>
+          <h1>{detail.klass.name}</h1>
+          <span>{t("Mã tham gia:")} <code>{detail.klass.join_code}</code></span>
+        </div>
+        <div className={styles.tabs}>
+          {[
+            ["compose", t("Giao bài")],
+            ["published", t("Bài đã giao") + " (" + detail.assignments.length + ")"],
+            ["roster", t("Học sinh") + " (" + detail.roster.length + ")"],
+          ].map(([key, name]) => <button key={key} disabled={busy} type="button"
+            aria-pressed={panel === key} onClick={() => show(key)}>{name}</button>)}
+        </div>
+        <div hidden={panel !== "compose"}>
+          <Composer key={detail.klass.id} detail={detail} onDirty={setDirty}
+            onRoster={() => show("roster")} onPublished={async (id, summary) => {
+              show("published", id);
+              setFlash(summary);
+              await open(detail.klass.id);
+            }} />
+        </div>
+        {panel === "published" && <Assignments detail={detail} current={assignmentId}
+          select={id => show("published", id)} refresh={() => open(detail.klass.id)} />}
+        {panel === "roster" && <fieldset className={styles.plain} disabled={busy}>
+          {added && detail.assignments.some(a => a.status === "published") && <div className={styles.note}>
+            <p>{t("Học sinh mới chưa nhận bài cũ. Chọn bài và đặt hạn giao bù nếu cần.")}</p>
+            <button className="btn" type="button" onClick={() => show("published")}>{t("Chọn bài giao bù")}</button>
+          </div>}
           <div className="card form">
             <h2>{t("Thêm học sinh")}</h2>
             <form onSubmit={addStudent}>
@@ -170,88 +223,28 @@ export default function TeacherClassesPage() {
               </label>
               <button type="submit">{t("Thêm vào lớp")}</button>
             </form>
+            <form onSubmit={addBatch}>
+              <label>{t("Ghi danh theo danh sách: mỗi dòng một email đã đăng ký (tối đa 200 dòng).")}
+                <textarea required rows={4} value={batchEmails} onChange={e => setBatchEmails(e.target.value)} /></label>
+              <button type="submit">{t("Ghi danh danh sách")}</button>
+            </form>
+            {batchResult && <div role="status"><p>{t("Số học sinh đã thêm: {1}", batchResult.added)}</p>
+              {batchResult.errors.map(row => <p key={row.row}>{t("Dòng {1}: {2}", row.row, t(row.message))}</p>)}</div>}
           </div>
 
           <div className="card">
             <h2>{t("Danh sách (")}{detail.roster.length})</h2>
             {detail.roster.length === 0 ? <p className="muted">{t("Chưa có học sinh nào.")}</p> : (
-              <table className="table">
-                <thead><tr><th>{t("Họ tên")}</th><th>Email</th><th>CEFR</th><th></th></tr></thead>
-                <tbody>
-                  {detail.roster.map((r) => (
-                    <tr key={r.id}>
-                      <td>{r.name}</td><td>{r.email}</td><td>{r.cefr ?? t("chưa xếp")}</td>
-                      <td>
-                        <button type="button" className="link"
-                                onClick={() => removeStudent(r.id)}>{t("Xoá khỏi lớp")}</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              detail.roster.map(r => <div className={styles.item} key={r.id}>
+                <div className={styles.row}>
+                  <div><strong>{r.name}</strong> · {r.cefr ?? t("chưa xếp")}<br />{r.email}</div>
+                  <button type="button" className="link" onClick={() => removeStudent(r.id)}>{t("Xoá khỏi lớp")}</button>
+                </div>
+              </div>)
             )}
           </div>
-
-          <div className="card form">
-            <h2>{t("Giao bài")}</h2>
-            <form onSubmit={createAssignment}>
-              <label>{t("Tên bài giao")}<input value={asg.title} onChange={(e) => setAsg((a) => ({ ...a, title: e.target.value }))}
-                       required placeholder={t("VD: Luyện tập Unit 1 — L1")} />
-              </label>
-              <label>{t("Bài học")}<select required value={asg.lesson_id} onChange={(e) => setAsg((a) => ({ ...a, lesson_id: e.target.value }))}>
-                  <option value="">{t("Chọn bài học")}</option>
-                  {detail.lessons.map((l) => (
-                    <option key={l.id} value={l.id}>{l.code} — {l.title}</option>
-                  ))}
-                </select>
-              </label>
-              <label>{t("Loại")}<select value={asg.kind} onChange={(e) => setAsg((a) => ({ ...a, kind: e.target.value }))}>
-                  <option value="practice">{t("Trắc nghiệm (chấm tự động)")}</option>
-                  <option value="writing">{t("Bài viết (giáo viên chấm rubric)")}</option>
-                </select>
-              </label>
-              <label>{t("Hạn nộp (giờ Việt Nam)")}<input type="datetime-local" value={asg.deadline}
-                       onChange={(e) => setAsg((a) => ({ ...a, deadline: e.target.value }))} />
-              </label>
-              <label>{t("Số lần làm tối đa")}<input type="number" min={1} max={10} value={asg.max_attempts}
-                       onChange={(e) => setAsg((a) => ({ ...a, max_attempts: e.target.value }))} />
-              </label>
-              <button type="submit">{t("Giao bài cho lớp")}</button>
-            </form>
-          </div>
-
-          <div className="card">
-            <h2>{t("Bài đã giao (")}{detail.assignments.length})</h2>
-            {detail.assignments.length === 0 ? <p className="muted">{t("Chưa giao bài nào.")}</p> : (
-              <table className="table">
-                <thead><tr><th>{t("Bài")}</th><th>{t("Loại")}</th><th>{t("Hạn")}</th><th>{t("Lượt")}</th></tr></thead>
-                <tbody>
-                  {detail.assignments.map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.title}
-                        {!a.lesson_id && (a.kind === "practice" || a.kind === "writing") && (
-                          <form onSubmit={(event) => attachLesson(event, a.id)}>
-                            <select name="lesson_id" aria-label={t("Bài học")} required defaultValue="">
-                              <option value="">{t("Chọn bài học")}</option>
-                              {detail.lessons.map((lesson) => (
-                                <option key={lesson.id} value={lesson.id}>{lesson.code} — {lesson.title}</option>
-                              ))}
-                            </select>{" "}
-                            <button type="submit">{t("Gắn bài học")}</button>
-                          </form>
-                        )}
-                      </td>
-                      <td>{a.kind === "writing" ? t("Viết") : a.kind === "speaking" ? t("Nói") : a.kind === "placement" ? t("Kiểm tra đầu vào") : t("Trắc nghiệm")}</td>
-                      <td>{a.deadline ? assignmentDeadline(a.deadline, locale) : "—"}</td>
-                      <td>{a.max_attempts}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </>
-      )}
-    </>
+        </fieldset>}
+      </>}
+    </div>
   );
 }

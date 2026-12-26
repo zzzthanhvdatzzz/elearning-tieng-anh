@@ -39,24 +39,38 @@ def _iso_week(now: date) -> str:
 
 
 def build_body(db, parent: User, student: User, period: date) -> tuple[str, str]:
-    """Trả (subject, body) — báo cáo đọc trong dưới một phút (mục 1.2)."""
+    """Trả (subject, body) — báo cáo đọc trong dưới một phút, tách rõ bài vs lượt và mốc thời gian."""
     report = report_svc.weekly_summary(db, student.id, period)
 
     weak = report["weakest"]["label"] if report["weakest"] else "chưa đủ dữ liệu"
+    start_s = report["start"].strftime("%d/%m/%Y")
+    end_s = report["end"].strftime("%d/%m/%Y")
+    sub_line = (
+        f"- Số bài đã nộp: {report['submitted_assignments']} ({report['attempts']} lượt)"
+        if report["attempts"] != report["submitted_assignments"]
+        else f"- Số bài đã nộp: {report['submitted_assignments']}"
+    )
     lines = [
         f"Chào {parent.full_name or parent.email},",
         "",
-        f"Báo cáo tuần của {student.full_name or student.email}:",
+        f"Báo cáo tuần của {student.full_name or student.email} ({start_s} – {end_s}):",
         f"- Thời gian học: {report['minutes']} phút",
-        f"- Số bài đã nộp: {report['submission_count']}",
+        sub_line,
+        f"- Số bài được chấm trong tuần: {report['graded_assignments']}",
         f"- Trình độ hiện tại: {student.cefr_level or 'chưa xếp'}",
         f"- Kỹ năng cần chú ý: {weak}",
         "",
     ]
+    if report["missing_due"]:
+        lines.append(f"Bài đến hạn trong tuần còn thiếu ({len(report['missing_due'])}):")
+        for title in report["missing_due"][:5]:
+            lines.append(f"  · {title}")
+        lines.append("")
     if report["skills"]:
-        lines.append("Điểm theo kỹ năng:")
+        lines.append("Điểm theo kỹ năng (trước phạt muộn):")
         for s in report["skills"]:
-            lines.append(f"  · {s['label']}: {s['avg']}/10 ({s['count']} bài)")
+            note = " · chưa đủ bằng chứng" if s.get("low_evidence") else ""
+            lines.append(f"  · {s['label']}: {s['avg']}/10 ({s['count']} bài{note})")
     else:
         lines.append("Trong tuần báo cáo, con chưa có bài nào được chấm.")
     lines += ["", "Trân trọng,", "Hệ thống học tiếng Anh trực tuyến — Nhóm 05"]
@@ -111,13 +125,14 @@ def _run_weekly(period: date, send: bool) -> dict:
     host = os.getenv("SMTP_HOST")
     excluded = {email.strip().casefold() for email in os.getenv("SMTP_EXCLUDE_RECIPIENTS", "").split(",")
                 if email.strip()}
+    from app.services.parent import valid_approval, can_view
     with SessionLocal() as db:
         pairs = db.execute(select(ParentLink.parent_id, ParentLink.student_id)
-                           .where(ParentLink.status == "approved").distinct()).all()
+                           .where(valid_approval()).distinct()).all()
         for parent_id, student_id in pairs:
             parent = db.get(User, parent_id)
             student = db.get(User, student_id)
-            if parent is None or student is None:
+            if parent is None or student is None or not can_view(db,parent,student_id):
                 continue
             delivery = db.get(WeeklyReportDelivery, (parent_id, student_id, period))
             if delivery is None:
@@ -136,6 +151,8 @@ def _run_weekly(period: date, send: bool) -> dict:
                 WeeklyReportDelivery.sent_at.is_(None),
             ).order_by(WeeklyReportDelivery.week_start)).all()
             for report in pending:
+                if not can_view(db,parent,student_id):
+                    break
                 try:
                     message = _report_message(db.get(Notification, report.notification_id), parent, report)
                     _send_report(message, host)
@@ -145,10 +162,12 @@ def _run_weekly(period: date, send: bool) -> dict:
                 report.sent_at = datetime.utcnow()
                 db.commit()
                 sent += 1
+        from app.services.security import purge_login_history
+        purge_login_history(db)
         retention_days = int(os.getenv("AUDIO_RETENTION_DAYS", "150"))
         purged = storage.purge_old_audio(db, days=retention_days)
     return {"created": created, "skipped": skipped, "sent": sent, "failed": failed,
-            "out_dir": str(OUT_DIR), "smtp": bool(host), "purged_audio": purged["removed"]}
+            "out_dir": str(OUT_DIR), "smtp": bool(host), "purged_audio": purged["removed"], "audio_delete_failures": purged["failed"]}
 
 
 def run_weekly(now: datetime | None = None, send: bool = True) -> dict:
@@ -169,7 +188,9 @@ def run_weekly(now: datetime | None = None, send: bool = True) -> dict:
 
 
 def remind_deadlines(now: datetime | None = None) -> dict:
-    """Nhắc hạn nộp trước 24h cho học sinh chưa nộp bài (idempotent theo user + assignment)."""
+    """Nhắc hạn nộp trước 24h cho học sinh chưa nộp bài (tôn trọng hạn riêng & miễn bài)."""
+    from app.models import AssignmentRecipient
+
     now = now or datetime.utcnow()
     horizon = now + timedelta(hours=24)
     reminded, skipped = 0, 0
@@ -178,31 +199,44 @@ def remind_deadlines(now: datetime | None = None) -> dict:
         assignments = list(
             db.execute(
                 select(Assignment).where(
-                    Assignment.deadline.is_not(None),
-                    Assignment.deadline > now,
-                    Assignment.deadline <= horizon,
+                    Assignment.status == "published",
+                    Assignment.source != "self",
+                    Assignment.kind != "placement",
                 )
             ).scalars()
         )
+        checked = 0
         for a in assignments:
-            enrolled = list(
-                db.execute(
+            if a.source == "teacher":
+                recs = list(db.scalars(
+                    select(AssignmentRecipient).where(
+                        AssignmentRecipient.assignment_id == a.id,
+                        AssignmentRecipient.exempt.is_(False),
+                    )
+                ))
+                pairs = [(r.student_id, r.deadline if r.deadline is not None else a.deadline) for r in recs]
+            else:
+                enrolled = list(db.scalars(
                     select(Enrollment.student_id).where(
                         Enrollment.class_id == a.class_id, Enrollment.status == "active"
                     )
-                ).scalars()
-            )
+                ))
+                pairs = [(sid, a.deadline) for sid in enrolled]
+
+            due_pairs = [(sid, dl) for sid, dl in pairs if dl is not None and now < dl <= horizon]
+            if not due_pairs:
+                continue
+            checked += 1
             submitted_ids = set(
                 db.execute(
-                    select(Submission.student_id).where(Submission.assignment_id == a.id)
+                    select(Submission.student_id).where(
+                        Submission.assignment_id == a.id,
+                        Submission.status.notin_(("reopened", "audio_removed")),
+                    )
                 ).scalars()
             )
             title = f"Nhắc hạn nộp (#{a.id}): {a.title[:100]}"[:160]
-            body = (
-                f"Bài '{a.title}' sẽ hết hạn lúc {deadline_label(a.deadline)}. "
-                "Hãy hoàn thành và nộp bài đúng hạn."
-            )
-            for sid in enrolled:
+            for sid, eff_deadline in due_pairs:
                 if sid in submitted_ids:
                     continue
                 exists = db.execute(
@@ -213,12 +247,16 @@ def remind_deadlines(now: datetime | None = None) -> dict:
                 if exists is not None:
                     skipped += 1
                     continue
-                db.add(Notification(user_id=sid, title=title, body=body[:2000]))
+                body = (
+                    f"Bài '{a.title}' sẽ hết hạn lúc {deadline_label(eff_deadline)}. "
+                    "Hãy hoàn thành và nộp bài đúng hạn."
+                )
+                db.add(Notification(user_id=sid, assignment_id=a.id, title=title, body=body[:2000]))
                 reminded += 1
         db.commit()
     finally:
         db.close()
-    return {"checked": len(assignments), "reminded": reminded, "skipped": skipped}
+    return {"checked": checked, "reminded": reminded, "skipped": skipped}
 
 
 def _loop() -> None:

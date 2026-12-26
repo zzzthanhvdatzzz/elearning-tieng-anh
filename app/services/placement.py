@@ -5,9 +5,11 @@ Chỉ nghiệp vụ, không biết HTTP: router gọi vào đây.
 from __future__ import annotations
 
 import json
+import os
+import re
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
@@ -23,6 +25,7 @@ from app.models import (
     Unit,
     User,
 )
+from app.services.ownership import active_pair, owns_submission
 from app.services.scoring import (
     adjust_level,
     auto_score,
@@ -78,6 +81,14 @@ def placement_questions(db: OrmSession) -> list[Question]:
     )
 
 
+def configured_term() -> str | None:
+    """No invented school calendar. A blank key retains the conservative legacy guard."""
+    term = os.getenv("SCHOOL_TERM", "").strip()
+    if term and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", term):
+        raise RuntimeError("SCHOOL_TERM must be 1-40 letters/digits, dot, underscore or hyphen.")
+    return term or None
+
+
 def ensure_placement_assignment(db: OrmSession, klass: Class) -> Assignment | None:
     """Bài placement là một assignment kind='placement' gắn với lớp (quyết định mục 3.7).
 
@@ -87,14 +98,17 @@ def ensure_placement_assignment(db: OrmSession, klass: Class) -> Assignment | No
     if not questions:
         return None
 
+    # Serialize lazy assignment creation for this class in PostgreSQL and SQLite.
+    db.execute(update(Class).where(Class.id==klass.id).values(id=Class.id))
     assignment = db.execute(
-        select(Assignment).where(Assignment.class_id == klass.id, Assignment.kind == "placement")
+        select(Assignment).where(Assignment.class_id == klass.id, Assignment.kind == "placement",
+                                 Assignment.placement_term == configured_term())
     ).scalars().first()
     if assignment is None:
         assignment = Assignment(
             class_id=klass.id,
             teacher_id=klass.teacher_id,
-            kind="placement",
+            kind="placement", placement_term=configured_term(),
             title="Kiểm tra đầu vào — xếp trình độ CEFR",
             max_attempts=1,  # BR4
             weight_auto=0.7,
@@ -110,15 +124,17 @@ def ensure_placement_assignment(db: OrmSession, klass: Class) -> Assignment | No
 
 def student_submission(db: OrmSession, assignment_id: int, student_id: int) -> Submission | None:
     """Trả bài nộp hiện hành (không tính lượt đã bị giáo viên mở lại để thi lại)."""
-    return db.execute(
-        select(Submission)
-        .where(
-            Submission.assignment_id == assignment_id,
-            Submission.student_id == student_id,
-            Submission.status != "reopened",
-        )
-        .order_by(Submission.attempt_no.desc())
-    ).scalars().first()
+    current = db.get(Assignment, assignment_id)
+    if current is None or current.kind != "placement":
+        return None
+    query = select(Submission).join(Assignment, Assignment.id == Submission.assignment_id).where(
+        Assignment.kind == "placement", Submission.student_id == student_id, Submission.status != "reopened")
+    if current.placement_term:
+        # Historical unlabelled records do not silently grant a fresh attempt. A school
+        # must reconcile their terms before enabling automatic rollover for those pupils.
+        query = query.where((Assignment.placement_term == current.placement_term) |
+                            Assignment.placement_term.is_(None))
+    return db.scalar(query.order_by(Submission.id.desc()).limit(1))
 
 
 def latest_submission(db: OrmSession, assignment_id: int, student_id: int) -> Submission | None:
@@ -134,11 +150,9 @@ def part_scores(detail: list[dict], questions: list[Question]) -> dict[str, floa
     """Điểm theo từng phần: ngữ pháp 10, đọc 8, nghe 7 (mục 3.9)."""
     by_id = {q.id: q for q in questions}
     buckets: dict[str, list[bool]] = {}
-    for d in detail:
-        q = by_id.get(d["question_id"])
-        if q is None:
-            continue
-        buckets.setdefault(q.skill, []).append(d["is_correct"])
+    answers = {d["question_id"]: bool(d["is_correct"]) for d in detail}
+    for q in by_id.values():
+        buckets.setdefault(q.skill, []).append(answers.get(q.id, False))
     return {skill: auto_score(sum(v), len(v)) for skill, v in buckets.items()}
 
 
@@ -155,12 +169,16 @@ def submit_placement(
     if assignment is None:
         return None, "Chưa có ngân hàng câu hỏi cho bài kiểm tra đầu vào."
 
+    # Serialize placement submissions per student, even across assignments/classes.
+    db.execute(update(User).where(User.id==student.id).values(id=User.id))
     if student_submission(db, assignment.id, student.id) is not None:
         return None, "Bạn đã làm bài kiểm tra đầu vào trong học kỳ này (BR4)."
 
     questions = placement_questions(db)
     if not answers:
         return None, "Chưa có câu trả lời nào được gửi lên."
+    if not essay.strip():
+        return None, "Cần nộp bài viết kiểm tra đầu vào."
 
     latest = latest_submission(db, assignment.id, student.id)
     next_attempt = (latest.attempt_no + 1) if latest is not None else 1
@@ -168,8 +186,9 @@ def submit_placement(
     correct, detail = grade_mcq(answers, questions)
     mcq = auto_score(correct, len(questions))
 
+    from app.services.practice import question_snapshot
     submission = Submission(
-        assignment_id=assignment.id,
+        question_snapshot=question_snapshot(questions), assignment_id=assignment.id,
         student_id=student.id,
         attempt_no=next_attempt,
         status="awaiting_teacher",  # luôn có bài viết cần chấm
@@ -196,20 +215,19 @@ def grade_placement(
     reason: str = "",
 ) -> tuple[User | None, str | None]:
     """Giáo viên chấm bài viết theo 4 tiêu chí rồi xác nhận mức CEFR cho học sinh."""
+    from app.services.grading import lock_submission, rubric_error
 
+    lock_submission(db, submission)
+    if not current_term_submission(db, submission) or not owns_submission(db, teacher, submission, ("placement",)):
+        return None, "Bài kiểm tra không thuộc lớp hoặc học kỳ hiện tại."
     if submission.status != "awaiting_teacher":
         return None, "Bài kiểm tra đầu vào không ở trạng thái chờ chấm."
 
-    required = set(RUBRIC_CRITERIA)
-    if set(rubric) != required:
-        return None, "Cần chấm đủ bốn tiêu chí."
-    if any(not (0 <= v <= 2.5) for v in rubric.values()):
-        return None, "Mỗi tiêu chí cho điểm từ 0 đến 2,5."
+    err = rubric_error(rubric, RUBRIC_CRITERIA, RUBRIC_LABELS, reason)
+    if err:
+        return None, err
 
     writing = rubric_total(list(rubric.values()))
-    if writing < 5.0 and not reason.strip():
-        # AC12.2 — điểm dưới trung bình bắt buộc có nhận xét
-        return None, "Điểm bài viết dưới 5,0 nên bắt buộc nhập nhận xét."
 
     db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
     for criterion, score in rubric.items():
@@ -249,6 +267,14 @@ def grade_placement(
     return student, None
 
 
+def current_term_submission(db, submission):
+    a=db.get(Assignment,submission.assignment_id)
+    if a is None or a.kind!="placement" or a.placement_term!=configured_term():
+        return False
+    active=student_submission(db,a.id,submission.student_id)
+    return active is not None and active.id==submission.id
+
+
 def reopen_placement(
     db: OrmSession,
     submission: Submission,
@@ -257,6 +283,8 @@ def reopen_placement(
     mode: str = "retake",
 ) -> tuple[bool, str | None]:
     """BR4: giáo viên mở lại lượt placement có ghi lý do (retake hoặc regrade)."""
+    if not current_term_submission(db, submission) or not owns_submission(db, teacher, submission, ("placement",)):
+        return False, "Bài kiểm tra không thuộc lớp hoặc học kỳ hiện tại."
     reason = (reason or "").strip()
     if len(reason) < 10:
         return False, "Cần ghi lý do mở lại (ít nhất 10 ký tự) để lưu vào nhật ký."
@@ -271,6 +299,8 @@ def reopen_placement(
 
     if mode == "retake":
         submission.status = "reopened"
+        submission.teacher_score = submission.final_score = submission.cefr_proposed = None
+        db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
         student = db.get(User, submission.student_id)
         if student is not None:
             student.cefr_level = None
@@ -280,6 +310,10 @@ def reopen_placement(
                     f"Giáo viên mở lại lượt làm bài. Lý do: {reason}")
     else:
         submission.status = "awaiting_teacher"
+        submission.teacher_score = submission.final_score = submission.cefr_proposed = None
+        db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
+        student = db.get(User,submission.student_id)
+        if student is not None: student.cefr_level = None
         submission.graded_by = None
         submission.graded_at = None
         audit.log(db, teacher, "reopen_placement", f"submission:{submission.id}",
@@ -297,7 +331,8 @@ def teacher_placement_list(db: OrmSession, teacher: User, only_pending: bool = T
         select(Submission)
         .join(Assignment, Assignment.id == Submission.assignment_id)
         .join(Class, Class.id == Assignment.class_id)
-        .where(Assignment.kind == "placement", Class.teacher_id == teacher.id)
+        .join(Enrollment, active_pair())
+        .where(Assignment.kind == "placement", Class.teacher_id == teacher.id, Assignment.placement_term == configured_term())
     )
     if only_pending:
         stmt = stmt.where(Submission.status == "awaiting_teacher")
@@ -308,15 +343,7 @@ def teacher_placement_list(db: OrmSession, teacher: User, only_pending: bool = T
 
 def pending_queue(db: OrmSession, teacher: User) -> list[Submission]:
     """Hàng đợi chấm của giáo viên — chỉ bài của lớp mình phụ trách (BR9)."""
-    return list(
-        db.execute(
-            select(Submission)
-            .join(Assignment, Assignment.id == Submission.assignment_id)
-            .join(Class, Class.id == Assignment.class_id)
-            .where(Class.teacher_id == teacher.id, Submission.status == "awaiting_teacher")
-            .order_by(Submission.submitted_at)
-        ).scalars()
-    )
+    return teacher_placement_list(db, teacher, only_pending=True)
 
 
 def class_stats(db: OrmSession, klass: Class) -> dict:

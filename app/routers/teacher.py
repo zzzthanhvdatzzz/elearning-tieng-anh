@@ -73,7 +73,12 @@ def remove_student(class_id: int, student_id: int,
                    user: User = Depends(role_required("teacher")),
                    db: OrmSession = Depends(get_db)):
     klass = _klass_or_404(db, user, class_id)
-    cls_svc.remove_student(db, klass, student_id)
+    if not cls_svc.remove_student(db, klass, student_id):
+        from urllib.parse import quote
+        pending = cls_svc.pending_grades(db, klass, student_id)
+        error = ("Cần xử lý bài chờ trước khi chuyển lớp: " + ", ".join(pending)
+                 if pending else "Học sinh không thuộc lớp này.")
+        return RedirectResponse(f"/teacher/classes/{class_id}?error={quote(error)}", status_code=303)
     return RedirectResponse(f"/teacher/classes/{class_id}", status_code=303)
 
 

@@ -30,11 +30,15 @@ def _answers(lesson) -> dict:
 
 
 def _teacher_assignment(db, klass, teacher, lesson, *, deadline, max_attempts):
-    a = Assignment(class_id=klass.id, teacher_id=teacher.id, kind="practice",
+    from app.models import AssignmentRecipient, Enrollment
+    a = Assignment(class_id=klass.id, teacher_id=teacher.id, source="teacher", kind="practice",
                    lesson_id=lesson.id, title="Bài giao của giáo viên",
                    deadline=deadline, max_attempts=max_attempts,
                    weight_auto=1.0, weight_teacher=0.0)
     db.add(a)
+    db.flush()
+    for sid in db.scalars(select(Enrollment.student_id).where(Enrollment.class_id == klass.id, Enrollment.status == "active")):
+        db.add(AssignmentRecipient(assignment_id=a.id, student_id=sid))
     db.commit()
     return a
 
@@ -46,25 +50,25 @@ def test_hoc_sinh_lam_bai_tren_dung_bai_giao_cua_giao_vien(student, db, student_
 
     data = _answers(lesson)
     data["_csrf"] = csrf_of(student_client)
-    r = student_client.post(f"/practice/{lesson.id}/submit", data=data, follow_redirects=False)
+    r = student_client.post(f"/practice/{lesson.id}/submit?assignment_id={a.id}", data=data, follow_redirects=False)
     assert r.status_code == 303
 
     sub = db.execute(select(Submission)).scalars().first()
-    assert sub.assignment_id == a.id, "bài nộp phải gắn vào bài giao, không phải assignment tự sinh"
+    assert sub.assignment_id == a.id, "bài nộp phải gắn vào bài giao đã chọn"
     assert sub.late_days == 0
 
 
 def test_so_lan_lam_theo_cau_hinh_bai_giao(student, db, student_client):
     lesson, klass, teacher = _setup(db)
-    _teacher_assignment(db, klass, teacher, lesson,
-                        deadline=datetime.utcnow() + timedelta(days=1), max_attempts=1)
+    a = _teacher_assignment(db, klass, teacher, lesson,
+                            deadline=datetime.utcnow() + timedelta(days=1), max_attempts=1)
 
     data = _answers(lesson)
     data["_csrf"] = csrf_of(student_client)
-    assert student_client.post(f"/practice/{lesson.id}/submit", data=data,
+    assert student_client.post(f"/practice/{lesson.id}/submit?assignment_id={a.id}", data=data,
                                follow_redirects=False).status_code == 303
-    # Bài giao chỉ cho 1 lượt → lượt 2 bị chặn, dù assignment tự sinh cho 3 lượt
-    r2 = student_client.post(f"/practice/{lesson.id}/submit", data=data, follow_redirects=False)
+    # Bài giao chỉ cho 1 lượt → lượt 2 bị chặn ở server
+    r2 = student_client.post(f"/practice/{lesson.id}/submit?assignment_id={a.id}", data=data, follow_redirects=False)
     assert r2.status_code == 409
     assert "hết lượt" in r2.text
 
@@ -72,11 +76,11 @@ def test_so_lan_lam_theo_cau_hinh_bai_giao(student, db, student_client):
 def test_nop_muon_bi_tru_10_phan_tram_moi_ngay(student, db, student_client):
     lesson, klass, teacher = _setup(db)
     past = datetime.utcnow() - timedelta(days=2, hours=1)
-    _teacher_assignment(db, klass, teacher, lesson, deadline=past, max_attempts=3)
+    a = _teacher_assignment(db, klass, teacher, lesson, deadline=past, max_attempts=3)
 
     data = _answers(lesson)
     data["_csrf"] = csrf_of(student_client)
-    student_client.post(f"/practice/{lesson.id}/submit", data=data, follow_redirects=False)
+    student_client.post(f"/practice/{lesson.id}/submit?assignment_id={a.id}", data=data, follow_redirects=False)
 
     sub = db.execute(select(Submission)).scalars().first()
     # Deadline cách đây 2 ngày 1 giờ → làm tròn LÊN thành 3 ngày trễ (trễ 1 giây vẫn tính 1 ngày)
@@ -88,11 +92,11 @@ def test_nop_muon_bi_tru_10_phan_tram_moi_ngay(student, db, student_client):
 def test_qua_ba_ngay_nop_muon_nhan_0(student, db, student_client):
     lesson, klass, teacher = _setup(db)
     past = datetime.utcnow() - timedelta(days=5)
-    _teacher_assignment(db, klass, teacher, lesson, deadline=past, max_attempts=3)
+    a = _teacher_assignment(db, klass, teacher, lesson, deadline=past, max_attempts=3)
 
     data = _answers(lesson)
     data["_csrf"] = csrf_of(student_client)
-    student_client.post(f"/practice/{lesson.id}/submit", data=data, follow_redirects=False)
+    student_client.post(f"/practice/{lesson.id}/submit?assignment_id={a.id}", data=data, follow_redirects=False)
 
     sub = db.execute(select(Submission)).scalars().first()
     assert sub.late_days >= 4

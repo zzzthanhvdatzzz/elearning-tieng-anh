@@ -14,6 +14,7 @@ type Row = {
   extra_roles?: string[];
   active: boolean;
   last_login_at?: string | null;
+  login_history?: string[];
 };
 
 const LABEL: Record<string, string> = {
@@ -191,7 +192,9 @@ export default function AdminUsersPage() {
                   </div>
                 </td>
                 <td className="muted">
-                  {u.last_login_at ? new Date(u.last_login_at).toLocaleString(locale) : t("Chưa đăng nhập")}
+                  {u.last_login_at ? new Date(u.last_login_at+"Z").toLocaleString(locale) : t("Chưa đăng nhập")}
+                   <details><summary>{t("Lịch sử đăng nhập (90 ngày)")}</summary>
+                   <ul>{(u.login_history??[]).map((at,i)=><li key={i}>{new Date(at).toLocaleString(locale)}</li>)}</ul></details>
                 </td>
                 <td>{u.active ? <span className="done">{t("đang hoạt động")}</span> : <span className="wrong">{t("đã khoá")}</span>}</td>
                 <td>

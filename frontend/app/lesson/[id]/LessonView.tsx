@@ -13,8 +13,9 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [error, setError] = useState("");
   const [percent, setPercent] = useState(0);
-  const seconds = useRef(0);
-  const sent = useRef(0);
+  const queued = useRef<Record<string, number>>({});
+  const pending = useRef<Record<string, unknown>[]>([]);
+  const sending = useRef(false);
 
   useEffect(() => {
     api<LessonDetail>(`/api/lessons/${lessonId}`)
@@ -26,33 +27,43 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
   }, [lessonId, router]);
 
   const flush = useCallback(async (payload: Record<string, unknown>, keepalive = false) => {
+    const sections = queued.current;
+    queued.current = {};
+    if (Object.keys(sections).length || payload.completed)
+      pending.current.push({...payload, sections, event_id: crypto.randomUUID()});
+    if(sending.current) return;
+    sending.current=true;
     try {
-      const res = await api<{ percent: number; seconds: number }>(
-        `/api/lessons/${lessonId}/progress`,
-        { method: "POST", body: JSON.stringify(payload), keepalive },
-      );
-      setPercent(res.percent);
-      sent.current = seconds.current;
-    } catch { /* mất mạng thì lần sau gửi bù */ }
+      while(pending.current.length) {
+        const res = await api<{ percent: number; seconds: number }>(
+          `/api/lessons/${lessonId}/progress`,
+          { method: "POST", body: JSON.stringify(pending.current[0]), keepalive },
+        );
+        pending.current.shift();
+        setPercent(res.percent);
+      }
+    } catch { /* retry the identical event on next flush */ }
+    finally { sending.current=false; }
   }, [lessonId]);
 
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) seconds.current += 1; }, 1000);
-    const push = setInterval(() => {
-      if (seconds.current > sent.current) flush({ seconds: seconds.current - sent.current });
-    }, 30000);
-    const onHide = () => {
-      if (seconds.current > sent.current) flush({ seconds: seconds.current - sent.current }, true);
-    };
+    if (!lesson) return;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const section = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45)
+        ?.closest<HTMLElement>("[data-study-section]")?.dataset.studySection ?? "overview";
+      queued.current[section] = (queued.current[section] ?? 0) + 1;
+    }, 1000);
+    const push = setInterval(() => { void flush({}); }, 30000);
+    const onHide = () => { void flush({}, true); };
     window.addEventListener("pagehide", onHide);
     return () => {
-      clearInterval(timer); clearInterval(push); window.removeEventListener("pagehide", onHide);
+      clearInterval(timer); clearInterval(push); window.removeEventListener("pagehide", onHide); onHide();
     };
-  }, [flush]);
+  }, [flush, lesson]);
 
   async function markDone() {
     await flush({ completed: true });
-    setPercent(100);
   }
 
   if (error) return <div className="alert alert-error">{t(error)}</div>;
@@ -66,14 +77,14 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
       <h1>{lesson.title}</h1>
 
       {c.objectives && (
-        <div className="card">
+        <div className="card" data-study-section="overview">
           <h2>{t("Mục tiêu bài học")}</h2>
           <ul>{c.objectives.map((o) => <li key={o}>{o}</li>)}</ul>
         </div>
       )}
 
       {(lesson.audio_url || lesson.transcript) && (
-        <div className="card">
+        <div className="card" data-study-section="listening">
           <h2>{t("Phần nghe")}</h2>
           {lesson.audio_url
             ? <audio controls preload="none" src={mediaUrl(lesson.audio_url)} />
@@ -88,7 +99,7 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
       )}
 
       {c.vocab && (
-        <div className="card">
+        <div className="card" data-study-section="vocab">
           <h2>{t("Từ vựng")}</h2>
           <table className="table">
             <thead><tr><th>{t("Từ")}</th><th>{t("Nghĩa")}</th></tr></thead>
@@ -99,14 +110,14 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
         </div>
       )}
 
-      {c.grammar && <div className="card"><h2>{t("Ngữ pháp")}</h2><p>{c.grammar}</p></div>}
-      {c.reading && <div className="card"><h2>{t("Bài đọc")}</h2><p style={{ whiteSpace: "pre-line" }}>{c.reading}</p></div>}
+      {c.grammar && <div className="card" data-study-section="grammar"><h2>{t("Ngữ pháp")}</h2><p>{c.grammar}</p></div>}
+      {c.reading && <div className="card" data-study-section="reading"><h2>{t("Bài đọc")}</h2><p style={{ whiteSpace: "pre-line" }}>{c.reading}</p></div>}
 
       <div className="card stats">
         <span>{t("Tiến độ:") + " "}<b>{percent}%</b></span>
-        {lesson.question_count > 0 && <Link className="btn" href={`/practice/${lesson.id}`} prefetch={false}>{t("Luyện tập") + " "}{lesson.question_count}{" " + t("câu")}</Link>}
-        <Link className="btn" href={`/writing/${lesson.id}`}>{t("Luyện viết")}</Link>
-        <Link className="btn" href={`/speaking/${lesson.id}`}>{t("Luyện nói")}</Link>
+        {lesson.question_count > 0 && <Link className="btn" href={`/practice/${lesson.id}`} prefetch={false}>{t("Tự luyện") + " "}{lesson.question_count}{" " + t("câu")}</Link>}
+        <Link className="btn" href={`/writing/${lesson.id}`}>{t("Tự luyện viết")}</Link>
+        <Link className="btn" href={`/speaking/${lesson.id}`}>{t("Tự luyện nói")}</Link>
         {percent < 100 && <button type="button" className="btn" onClick={markDone}>{t("Đánh dấu đã học xong")}</button>}
         {percent >= 100 && <span className="done">{t("✓ Đã hoàn thành bài này")}</span>}
       </div>

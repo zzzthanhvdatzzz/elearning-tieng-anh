@@ -29,6 +29,25 @@ class DailyStudyTime(Base):
     seconds: Mapped[int] = mapped_column()
 
 
+class SectionStudyTime(Base):
+    __tablename__ = "section_study_time"
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True)
+    section: Mapped[str] = mapped_column(String(20), primary_key=True)
+    seconds: Mapped[int] = mapped_column()
+
+
+class StudyEvent(Base):
+    __tablename__ = "study_events"
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id",ondelete="CASCADE"), index=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("classes.id",ondelete="CASCADE"), index=True)
+    seconds: Mapped[int] = mapped_column()
+    percent: Mapped[int] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime,server_default=func.now())
+
+
 class Badge(Base):
     __tablename__ = "badges"
 
@@ -50,6 +69,7 @@ class StudentBadge(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
+    assignment_id: Mapped[int | None]
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

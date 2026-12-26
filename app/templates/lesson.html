@@ -5,14 +5,14 @@
 <h1>{{ lesson.title }}</h1>
 
 {% if content.objectives %}
-  <div class="card">
+  <div class="card" data-study-section="overview">
     <h2>Mục tiêu bài học</h2>
     <ul>{% for o in content.objectives %}<li>{{ o }}</li>{% endfor %}</ul>
   </div>
 {% endif %}
 
 {% if lesson.audio_url or lesson.transcript %}
-  <div class="card">
+  <div class="card" data-study-section="listening">
     <h2>Phần nghe</h2>
     {% if lesson.audio_url %}
       <audio controls preload="none" src="{{ lesson.audio_url }}"></audio>
@@ -29,7 +29,7 @@
 {% endif %}
 
 {% if content.vocab %}
-  <div class="card">
+  <div class="card" data-study-section="vocab">
     <h2>Từ vựng</h2>
     <table class="table">
       <thead><tr><th>Từ</th><th>Nghĩa</th></tr></thead>
@@ -43,14 +43,14 @@
 {% endif %}
 
 {% if content.grammar %}
-  <div class="card">
+  <div class="card" data-study-section="grammar">
     <h2>Ngữ pháp</h2>
     <p>{{ content.grammar }}</p>
   </div>
 {% endif %}
 
 {% if content.reading %}
-  <div class="card">
+  <div class="card" data-study-section="reading">
     <h2>Bài đọc</h2>
     <p class="reading">{{ content.reading }}</p>
   </div>
@@ -78,10 +78,17 @@
   const EST_MIN = {{ content.minutes | default(10) }};
   const pctEl = document.getElementById('pct');
   const minEl = document.getElementById('mins');
-  let seconds = 0, sent = 0, visible = !document.hidden;
+  let seconds = 0, queued = {}, visible = !document.hidden;
+  let pending=[], sending=false;
 
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
-  setInterval(() => { if (visible) seconds += 1; }, 1000);
+  setInterval(() => {
+    if (!visible) return;
+    const section = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45)
+      ?.closest('[data-study-section]')?.dataset.studySection || 'overview';
+    queued[section] = (queued[section] || 0) + 1;
+    seconds += 1;
+  }, 1000);
 
   function computedPercent(s) {
     // Thời gian ước lượng của bài do nội dung quy định; 100% chỉ khi bấm "đã học xong".
@@ -89,32 +96,43 @@
   }
 
   async function flush(body, keepalive = false) {
+    const sections = queued;
+    queued = {};
+    if (Object.keys(sections).length || body.completed)
+      pending.push({...body, sections, event_id:crypto.randomUUID()});
+    if(sending) return false;
+    sending=true;
     try {
+      while(pending.length) {
       const r = await fetch(`/lessons/${LESSON}/progress`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-CSRF-Token': CSRF},
-        body: JSON.stringify(body),
+        body: JSON.stringify(pending[0]),
         keepalive,
       });
-      if (!r.ok) return;
+      if (!r.ok) throw new Error('progress');
       const data = await r.json();
       pctEl.textContent = data.percent + '%';
       minEl.textContent = (data.seconds / 60).toFixed(1);
-      sent = seconds;
-    } catch (e) { /* mất mạng thì lần sau gửi bù */ }
+      pending.shift();
+      }
+      return true;
+    } catch {
+      return false;
+    } finally { sending=false; }
   }
 
   setInterval(() => {
-    if (seconds > sent) flush({seconds: seconds - sent, percent: computedPercent(seconds)});
+    flush({percent: computedPercent(seconds)});
   }, 30000);
 
   window.addEventListener('pagehide', () => {
-    if (seconds > sent) flush({seconds: seconds - sent, percent: computedPercent(seconds)}, true);
+    flush({percent: computedPercent(seconds)}, true);
   });
 
   const btn = document.getElementById('done-btn');
   if (btn) btn.addEventListener('click', async () => {
-    await flush({seconds: Math.max(0, seconds - sent), completed: true});
+    if (!await flush({completed: true})) return;
     pctEl.textContent = '100%';
     btn.disabled = true;
     btn.textContent = '✓ Đã hoàn thành';

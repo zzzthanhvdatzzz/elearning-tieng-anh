@@ -85,7 +85,7 @@ def grades_of_teacher(db: OrmSession, teacher: User) -> set[int]:
 def grades_of_student(db: OrmSession, student: User) -> set[int]:
     return {k.grade for k in db.execute(
         select(Class).join(Enrollment, Enrollment.class_id == Class.id).where(
-            Enrollment.student_id == student.id)).scalars()}
+            Enrollment.student_id == student.id, Enrollment.status == "active")).scalars()}
 
 
 def lesson_grade(db: OrmSession, lesson: Lesson) -> int | None:

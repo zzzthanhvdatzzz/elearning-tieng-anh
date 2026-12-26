@@ -213,7 +213,9 @@ def main() -> int:
                                                     "full_name": "PH UAT"})
     record("PH-01a", "Phụ huynh tự đăng ký", st == 200, f"{st}")
 
-    st, _ = p.request("/api/parent/link", {"student_email": fresh})
+    st, invitation = c.json("/api/student/parent-invitations", data={"parent_email": pemail})
+    record("ST-03", "Học sinh tạo mã cho đúng tài khoản phụ huynh", st == 200 and bool(invitation.get("code")), str(st))
+    st, _ = p.request("/api/parent/link", {"invite_code": invitation.get("code", "")})
     record("PH-01b", "Gửi yêu cầu liên kết", st == 200, f"{st}")
 
     st, ch = p.json("/api/parent/children")
@@ -339,8 +341,7 @@ def main() -> int:
         "| NF-04 | Cài lại từ đầu ≤ 10 phút | máy sạch, chạy README, bấm giờ |",
         "| UAT | 4 vai trò người thật dùng thử | `docs/UAT.md`, biên bản có chữ ký |",
         "",
-        "> Script chạy trên CSDL phát triển và có tạo dữ liệu mới (học sinh/phụ huynh UAT).",
-        "> Muốn CSDL sạch: `rm data/app.db` rồi `app.seed` → `app.content_pack` → `app.demo_data`.",
+        "> Script HTTP tạo dữ liệu giả. Handoff dùng scripts/local_acceptance.py với SQLite mới, loopback, job/email ngoài tắt. Không chạy trên CSDL thật; không xoá DB của người dùng.",
     ]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"\n{passed}/{total} PASS — đã ghi {OUT}")

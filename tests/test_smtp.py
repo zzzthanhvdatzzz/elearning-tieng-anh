@@ -4,6 +4,7 @@ Máy chủ SMTP được giả lập bằng monkeypatch — không cần tài kh
 đúng thứ quan trọng: khi có SMTP_HOST thì hệ thống THỰC SỰ gọi send_message; khi SMTP lỗi thì
 job ghi nhận `failed` chứ không chết và không đánh dấu đã gửi.
 """
+from datetime import datetime
 import os
 import ssl
 
@@ -53,7 +54,7 @@ def approved_parent(student, db, teacher_client, anon_client):
                   password_hash=hash_password(PASSWORD))
     db.add(parent)
     db.commit()
-    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved"))
+    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
     return parent
 

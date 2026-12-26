@@ -230,26 +230,20 @@ def main() -> None:
             ParentLink.parent_id == parent.id, ParentLink.student_id == student0.id)).scalar_one_or_none()
         if link is None:
             db.add(ParentLink(parent_id=parent.id, student_id=student0.id,
-                              status="approved", approved_by=teacher.id))
+                              status="approved", approved_by=teacher.id, student_authorized_at=datetime.utcnow()))
             db.commit()
 
-        # một bài giao có deadline cho lớp 8A1
+        # một bài giao có deadline cho lớp 8A1 (dùng create_assignment để có recipient + snapshot)
         exists = db.execute(select(Assignment).where(
             Assignment.class_id == k8.id, Assignment.title == "Luyện tập Unit 1 — L1 (demo)"
         )).scalar_one_or_none()
         if exists is None:
-            a = Assignment(class_id=k8.id, teacher_id=teacher.id, kind="practice",
-                           lesson_id=db.execute(select(Lesson).where(Lesson.code == "U1-L1")).scalar_one().id,
-                           title="Luyện tập Unit 1 — L1 (demo)",
-                           deadline=datetime.utcnow() + timedelta(days=3),
-                           max_attempts=3, weight_auto=1.0, weight_teacher=0.0)
-            db.add(a)
-            db.flush()
-            qs = db.execute(select(Question).where(Question.lesson_id == a.lesson_id)
-                            .order_by(Question.order_no)).scalars().all()
-            for i, q in enumerate(qs, start=1):
-                db.add(AssignmentQuestion(assignment_id=a.id, question_id=q.id, order_no=i))
-            db.commit()
+            from app.services import assignments as asg_svc
+            l1 = db.execute(select(Lesson).where(Lesson.code == "U1-L1")).scalar_one()
+            asg_svc.create_assignment(
+                db, teacher, k8, l1, "Luyện tập Unit 1 — L1 (demo)",
+                datetime.utcnow() + timedelta(days=3), 3, kind="practice", policy="best",
+            )
 
         print(f"Đã chuẩn bị dữ liệu demo cho {created} học sinh.")
         print("  Giáo viên : gv.an@truong.edu.vn / matkhau123")

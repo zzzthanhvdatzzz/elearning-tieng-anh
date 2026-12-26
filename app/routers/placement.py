@@ -108,7 +108,8 @@ def placement_result(request: Request, user: User = Depends(role_required("stude
                 or svc.latest_submission(db, assignment.id, user.id)
             )
     if submission is not None:
-        questions = svc.placement_questions(db)
+        from app.services.practice import snapshot_questions
+        questions = snapshot_questions(submission,svc.placement_questions(db))
         detail = [{"question_id": a.question_id, "is_correct": a.is_correct} for a in submission.answers]
         parts = svc.part_scores(detail, questions)
 
@@ -136,7 +137,8 @@ def teacher_queue(request: Request, user: User = Depends(role_required("teacher"
 def teacher_open(request: Request, submission_id: int,
                  user: User = Depends(role_required("teacher")), db: OrmSession = Depends(get_db)):
     submission = _owned_submission(db, user, submission_id)
-    questions = svc.placement_questions(db)
+    from app.services.practice import snapshot_questions
+    questions = snapshot_questions(submission,svc.placement_questions(db))
     answers = {a.question_id: a for a in submission.answers}
     return templates.TemplateResponse(
         request, "teacher_grade.html",
@@ -162,7 +164,8 @@ def teacher_grade(
     rubric = {"task": task, "grammar": grammar, "vocab": vocab, "coherence": coherence}
     student, error = svc.grade_placement(db, submission, rubric, user, level_override, comment)
     if error:
-        questions = svc.placement_questions(db)
+        from app.services.practice import snapshot_questions
+        questions = snapshot_questions(submission,svc.placement_questions(db))
         answers = {a.question_id: a for a in submission.answers}
         return templates.TemplateResponse(
             request, "teacher_grade.html",
@@ -180,9 +183,7 @@ def _owned_submission(db: OrmSession, teacher: User, submission_id: int) -> Subm
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp")
-    allowed = db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
-        Assignment.id == submission.assignment_id, Class.teacher_id == teacher.id
-    ).first()
-    if allowed is None:
+    from app.services.ownership import owns_submission
+    if not owns_submission(db, teacher, submission, ("placement",)):
         raise HTTPException(status_code=403, detail="Bài nộp này không thuộc lớp bạn phụ trách")
     return submission

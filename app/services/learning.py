@@ -6,6 +6,8 @@ Ghi cả phần trăm VÀ số giây (quyết định ở mục 3.7): phần tr�
 from __future__ import annotations
 
 import json
+import re
+from uuid import uuid4
 from datetime import datetime, timezone
 
 from sqlalchemy import case, select
@@ -13,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session as OrmSession
 
-from app.models import DailyStudyTime, Lesson, Progress, Unit, User
+from app.models import DailyStudyTime, Lesson, Progress, SectionStudyTime, StudyEvent, Unit, User
 from app.services.assignments import VIETNAM_TIME
 from app.services.placement import active_class
 
@@ -59,13 +61,21 @@ def units_for_student(db: OrmSession, student: User) -> list[dict]:
     return out
 
 
-def next_lesson(db: OrmSession, student: User) -> dict | None:
-    """Bài gợi ý tiếp theo: bài đầu tiên chưa hoàn thành."""
-    for unit in units_for_student(db, student):
-        for item in unit["lessons"]:
-            if item["percent"] < 100:
-                return {"unit": unit["unit"], **item}
-    return None
+def next_lesson(db: OrmSession, student: User, plan: list[dict] | None = None) -> dict | None:
+    """Prefer the least proficient measured skill, preserving syllabus order within a skill."""
+    from app.services.report import skill_rows
+
+    if plan is None:
+        plan = units_for_student(db, student)
+    pending = [{"unit": unit["unit"], **item} for unit in plan for item in unit["lessons"]
+               if item["percent"] < 100]
+    if not pending:
+        return None
+    for row in sorted(skill_rows(db, student.id), key=lambda item: (item["avg"], item["skill"])):
+        for item in pending:
+            if item["lesson"].skill == row["skill"]:
+                return item
+    return pending[0]
 
 
 def lesson_detail(db: OrmSession, student: User, lesson_id: int) -> dict | None:
@@ -101,6 +111,8 @@ def lesson_detail(db: OrmSession, student: User, lesson_id: int) -> dict | None:
         "percent": p.percent if p else 0,
         "seconds": p.seconds if p else 0,
         "question_count": len(lesson.questions),
+        "sections": dict(db.execute(select(SectionStudyTime.section, SectionStudyTime.seconds).where(
+            SectionStudyTime.student_id == student.id, SectionStudyTime.lesson_id == lesson_id)).all()),
     }
 
 
@@ -111,6 +123,8 @@ def add_progress(
     seconds: int = 0,
     percent: int | None = None,
     completed: bool = False,
+    sections: dict[str, int] | None = None,
+    event_id: str | None = None,
 ) -> dict:
     """Cộng dồn thời gian học. Phần trăm chỉ tăng, không bao giờ giảm; kẹp 0–100."""
     lesson = db.get(Lesson, lesson_id)
@@ -119,8 +133,32 @@ def add_progress(
 
     now = datetime.utcnow()
     delta = min(max(0, int(seconds)), MAX_SECONDS_PER_PING)
+    if sections is not None:
+        allowed = {"overview", "listening", "vocab", "grammar", "reading", "writing", "speaking", "video"}
+        if (not isinstance(sections, dict) or any(key not in allowed or type(n) is not int or n < 0
+                                                for key, n in sections.items())
+                or sum(sections.values()) > MAX_SECONDS_PER_PING):
+            raise ValueError("invalid_sections")
+        delta = sum(sections.values())  # do not count the same seconds twice
+    else:
+        sections = {"overview": delta}  # old clients still send an undifferentiated delta
     progress_percent = 100 if completed else max(0, min(100, int(percent or 0)))
     insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    klass=active_class(db,student.id)
+    if klass is None or lesson.unit.grade != klass.grade:
+        raise ValueError("lesson_not_found")
+    if event_id is not None and (not isinstance(event_id,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}",event_id)):
+        raise ValueError("invalid_sections")
+    event_id=event_id or uuid4().hex
+    accepted=db.scalar(insert(StudyEvent).values(student_id=student.id,event_id=event_id,lesson_id=lesson.id,
+      class_id=klass.id,seconds=delta,percent=progress_percent).on_conflict_do_nothing(
+      index_elements=[StudyEvent.student_id,StudyEvent.event_id]).returning(StudyEvent.event_id))
+    if accepted is None:
+        original=db.get(StudyEvent,(student.id,event_id))
+        if original.lesson_id != lesson.id: raise ValueError("invalid_sections")
+        row=db.scalar(select(Progress).where(Progress.student_id==student.id,Progress.lesson_id==lesson.id))
+        db.commit()
+        return {"percent":row.percent if row else 0,"seconds":row.seconds if row else 0}
     progress = insert(Progress).values(
         student_id=student.id, lesson_id=lesson_id, seconds=delta,
         percent=progress_percent, last_seen_at=now,
@@ -130,6 +168,12 @@ def add_progress(
         set_={"seconds": Progress.seconds + delta, "last_seen_at": now,
               "percent": case((Progress.percent > progress_percent, Progress.percent), else_=progress_percent)},
     ).returning(Progress), execution_options={"populate_existing": True}).one()
+    for section, count in sections.items():
+        if count:
+            db.execute(insert(SectionStudyTime).values(student_id=student.id, lesson_id=lesson_id,
+                section=section, seconds=count).on_conflict_do_update(
+                    index_elements=[SectionStudyTime.student_id, SectionStudyTime.lesson_id, SectionStudyTime.section],
+                    set_={"seconds": SectionStudyTime.seconds + count}))
     if delta:
         day = now.replace(tzinfo=timezone.utc).astimezone(VIETNAM_TIME).date()
         db.execute(insert(DailyStudyTime).values(student_id=student.id, day=day, seconds=delta)

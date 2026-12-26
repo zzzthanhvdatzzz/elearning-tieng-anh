@@ -1,117 +1,85 @@
-"""services/parent.py — F3/BR3: liên kết phụ huynh ↔ học sinh, cần giáo viên duyệt.
-
-BR3: phụ huynh CHỈ xem được dữ liệu của con sau khi liên kết được học sinh tạo và giáo
-viên xác nhận. Mọi truy vấn báo cáo của phụ huynh phải đi qua `approved_student_ids`.
-"""
-from __future__ import annotations
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session as OrmSession
-
-from app.models import Class, Enrollment, ParentLink, User
+"""Parent consent and current school authorization, shared by reports and the weekly job."""
+from sqlalchemy import delete, func, literal, or_, select
+from sqlalchemy.orm import Session as OrmSession, aliased
+from app.models import Class, Enrollment, ParentLink, ParentInvitation, User
+from app.services.security import has_role
 
 
-def request_link(db: OrmSession, parent: User, student_email: str) -> tuple[ParentLink | None, str | None]:
-    student = db.execute(
-        select(User).where(User.email == student_email.strip().lower())
-    ).scalar_one_or_none()
-    if student is None or student.role != "student":
-        return None, "Không tìm thấy tài khoản học sinh với email này."
+def role_sql(model, role):
+    extras = literal(",") + func.replace(func.lower(func.coalesce(model.extra_roles, "")), " ", "") + literal(",")
+    return or_(model.role == role, extras.like("%,"+role+",%"))
 
-    existing = db.execute(
-        select(ParentLink).where(ParentLink.parent_id == parent.id,
-                                 ParentLink.student_id == student.id)
-    ).scalars().first()
-    if existing is not None:
-        if existing.status == "approved":
-            return None, "Bạn đã liên kết với học sinh này rồi."
-        if existing.status == "pending":
-            return None, "Yêu cầu đang chờ giáo viên duyệt."
-        existing.status = "pending"      # bị từ chối trước đó → cho gửi lại
-        db.commit()
-        return existing, None
 
-    link = ParentLink(parent_id=parent.id, student_id=student.id, status="pending")
-    db.add(link)
+def current_school(link=ParentLink, require_approver=True):
+    """Current active roster and both accounts. SQL predicate can also guard notifications."""
+    p, s, t = aliased(User), aliased(User), aliased(User)
+    school = select(Enrollment.id).join(Class, Class.id == Enrollment.class_id).join(
+        t, t.id == Class.teacher_id).where(Enrollment.student_id == link.student_id,
+        Enrollment.status == "active", t.is_active.is_(True), role_sql(t, "teacher"))
+    if require_approver:
+        school = school.where(Class.teacher_id == link.approved_by)
+    return (select(p.id).where(p.id==link.parent_id,p.is_active.is_(True),role_sql(p,"parent")).correlate(link).exists()
+            & select(s.id).where(s.id==link.student_id,s.is_active.is_(True),role_sql(s,"student")).correlate(link).exists()
+            & school.correlate(link).exists())
+
+
+def valid_approval(link=ParentLink):
+    return (link.status == "approved") & link.student_authorized_at.is_not(None) & current_school(link)
+
+
+def request_link(db: OrmSession, parent: User, invite_code: str):
+    from app.services.parent_invitations import redeem
+    return redeem(db,parent,invite_code)
+
+
+def approved_student_ids(db, parent):
+    return list(db.scalars(select(ParentLink.student_id).where(
+        ParentLink.parent_id == parent.id, valid_approval()).distinct()))
+
+
+def visible_links(db,parent):
+    return list(db.scalars(select(ParentLink).where(ParentLink.parent_id==parent.id,
+        ParentLink.student_authorized_at.is_not(None), current_school(require_approver=False),
+        or_(ParentLink.status=="pending", valid_approval()))))
+
+
+def children(db,parent):
+    ids=approved_student_ids(db,parent)
+    return list(db.scalars(select(User).where(User.id.in_(ids)))) if ids else []
+
+
+def pending_for_teacher(db, teacher):
+    rows=db.execute(select(ParentLink, User, Class).join(User,User.id==ParentLink.student_id)
+        .join(Enrollment,Enrollment.student_id==User.id).join(Class,Class.id==Enrollment.class_id)
+        .where(ParentLink.status=="pending",ParentLink.student_authorized_at.is_not(None),
+               Class.teacher_id==teacher.id,Enrollment.status=="active",current_school(require_approver=False))).all()
+    return [{"link":link,"student":student,"parent":db.get(User,link.parent_id),"klass":klass}
+            for link,student,klass in rows]
+
+
+def decide(db,teacher,link_id,approve):
+    from app.services.ownership import student_of_teacher
+    from app.services import notify,audit
+    link=db.scalar(select(ParentLink).where(ParentLink.id==link_id,ParentLink.status=="pending",
+        ParentLink.student_authorized_at.is_not(None),current_school(require_approver=False)))
+    if link is None or type(approve) is not bool or not student_of_teacher(db,teacher,link.student_id):
+        return False,"Không tìm thấy yêu cầu liên kết thuộc lớp đang phụ trách."
+    link.status="approved" if approve else "rejected"
+    link.approved_by=teacher.id
+    notify.push(db,link.parent_id,"Liên kết với con đã được duyệt" if approve else "Yêu cầu liên kết bị từ chối",
+                "Bạn có thể xem báo cáo của con." if approve else "Hãy yêu cầu học sinh cấp mã mới.")
+    audit.log(db,teacher,"parent_approve" if approve else "parent_reject",f"parent_link:{link.id}",
+              f"phụ huynh {link.parent_id} → học sinh {link.student_id}")
     db.commit()
-    db.refresh(link)
-    return link, None
+    return True,None
 
 
-def approved_student_ids(db: OrmSession, parent: User) -> list[int]:
-    return [
-        row.student_id
-        for row in db.execute(
-            select(ParentLink).where(ParentLink.parent_id == parent.id,
-                                     ParentLink.status == "approved")
-        ).scalars()
-    ]
+def can_view(db,parent,student_id):
+    return student_id in approved_student_ids(db,parent)
 
 
-def children(db: OrmSession, parent: User) -> list[User]:
-    ids = approved_student_ids(db, parent)
-    if not ids:
-        return []
-    return list(db.execute(select(User).where(User.id.in_(ids))).scalars())
-
-
-def pending_for_teacher(db: OrmSession, teacher: User) -> list[dict]:
-    """Yêu cầu chờ duyệt của học sinh thuộc lớp giáo viên phụ trách (BR9)."""
-    rows = db.execute(
-        select(ParentLink, User, Enrollment, Class)
-        .join(User, User.id == ParentLink.student_id)
-        .join(Enrollment, Enrollment.student_id == User.id)
-        .join(Class, Class.id == Enrollment.class_id)
-        .where(ParentLink.status == "pending", Class.teacher_id == teacher.id,
-               Enrollment.status == "active")
-    ).all()
-    out = []
-    for link, student, _, klass in rows:
-        parent = db.get(User, link.parent_id)
-        out.append({"link": link, "student": student, "parent": parent, "klass": klass})
-    return out
-
-
-def decide(db: OrmSession, teacher: User, link_id: int, approve: bool) -> tuple[bool, str | None]:
-    link = db.get(ParentLink, link_id)
-    if link is None:
-        return False, "Không tìm thấy yêu cầu liên kết."
-    # chỉ giáo viên phụ trách lớp của học sinh mới được duyệt
-    row = db.query(Enrollment).join(Class, Class.id == Enrollment.class_id).filter(
-        Enrollment.student_id == link.student_id, Class.teacher_id == teacher.id
-    ).first()
-    if row is None:
-        return False, "Học sinh này không thuộc lớp bạn phụ trách."
-    link.status = "approved" if approve else "rejected"
-    link.approved_by = teacher.id
+def unlink(db,parent,student_id):
+    db.execute(delete(ParentInvitation).where(ParentInvitation.parent_id==parent.id,ParentInvitation.student_id==student_id))
+    result=db.execute(delete(ParentLink).where(ParentLink.parent_id==parent.id,ParentLink.student_id==student_id))
     db.commit()
-
-    from app.services import notify
-
-    notify.push(db, link.parent_id,
-                "Liên kết với con đã được duyệt" if approve else "Yêu cầu liên kết bị từ chối",
-                "Bạn có thể xem báo cáo của con." if approve
-                else "Hãy kiểm tra lại email học sinh và gửi yêu cầu mới.")
-    from app.services import audit
-
-    audit.log(db, teacher, "parent_approve" if approve else "parent_reject",
-              f"parent_link:{link.id}", f"phụ huynh {link.parent_id} → học sinh {link.student_id}")
-    db.commit()
-    return True, None
-
-
-def can_view(db: OrmSession, parent: User, student_id: int) -> bool:
-    return student_id in approved_student_ids(db, parent)
-
-
-def unlink(db: OrmSession, parent: User, student_id: int) -> bool:
-    """AC3.3: huỷ liên kết thì mất quyền ngay (xoá dòng, không chỉ đổi trạng thái)."""
-    row = db.execute(
-        select(ParentLink).where(ParentLink.parent_id == parent.id,
-                                 ParentLink.student_id == student_id)
-    ).scalar_one_or_none()
-    if row is None:
-        return False
-    db.delete(row)
-    db.commit()
-    return True
+    return bool(result.rowcount)

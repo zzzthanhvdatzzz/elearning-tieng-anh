@@ -4,10 +4,11 @@ import { useLanguage } from "@/lib/language";
 import { localizeNotification } from "@/lib/messages";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
-type Item = { id: number; title: string; body: string; is_read: boolean; at: string };
+type Item = { id: number; title: string; body: string; assignment_id?: number | null; is_read: boolean; at: string };
 
 export default function Notifications() {
   const { language, t, timestamp } = useLanguage();
@@ -53,6 +54,9 @@ export default function Notifications() {
                 <li key={item.id} className={item.is_read ? "read" : "unread"}>
                   <div><b>{title}</b>{!item.is_read && <span className="pill">{t("mới")}</span>}</div>
                   {body && <p>{body}</p>}
+                  {item.assignment_id && (
+                    <p><Link href="/assignments">{t("Mở bài được giao →")}</Link></p>
+                  )}
                   <em>{timestamp(item.at)}</em>
                 </li>
               );

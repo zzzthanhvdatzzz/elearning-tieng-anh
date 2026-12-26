@@ -8,6 +8,13 @@ from app.models import Notification, ParentLink, User
 from tests.conftest import PASSWORD, client_for, csrf_of, login
 
 
+def _student_code(student, parent_email="ph@test.vn"):
+    response = client_for(student.email).post("/api/student/parent-invitations",
+        headers={"X-Requested-With": "fetch"}, json={"parent_email": parent_email})
+    assert response.status_code == 200
+    return response.json()["code"]
+
+
 def _make_parent(client, email="ph@test.vn") -> None:
     r = client.post("/auth/register-parent",
                     data={"email": email, "password": PASSWORD, "full_name": "Phụ Huynh Test",
@@ -25,7 +32,7 @@ def test_phu_huynh_tu_dang_ky_va_vao_trang_rieng(anon_client):
 def test_gui_yeu_cau_lien_ket_thi_cho_duyet(student, db, anon_client):
     _make_parent(anon_client)
     r = anon_client.post("/parent/link",
-                         data={"student_email": student.email, "_csrf": csrf_of(anon_client)},
+                         data={"invite_code": _student_code(student), "_csrf": csrf_of(anon_client)},
                          follow_redirects=True)
     assert r.status_code == 200
     link = db.execute(select(ParentLink)).scalar_one()
@@ -37,7 +44,7 @@ def test_gui_yeu_cau_lien_ket_thi_cho_duyet(student, db, anon_client):
 
 def test_giao_vien_duyet_thi_phu_huynh_xem_duoc_bao_cao(student, db, anon_client, teacher_client):
     _make_parent(anon_client)
-    anon_client.post("/parent/link", data={"student_email": student.email,
+    anon_client.post("/parent/link", data={"invite_code": _student_code(student),
                                            "_csrf": csrf_of(anon_client)}, follow_redirects=True)
 
     queue = teacher_client.get("/teacher/parents")
@@ -56,7 +63,7 @@ def test_giao_vien_duyet_thi_phu_huynh_xem_duoc_bao_cao(student, db, anon_client
 
 def test_tu_choi_thi_van_khong_xem_duoc(student, db, anon_client, teacher_client):
     _make_parent(anon_client)
-    anon_client.post("/parent/link", data={"student_email": student.email,
+    anon_client.post("/parent/link", data={"invite_code": _student_code(student),
                                            "_csrf": csrf_of(anon_client)}, follow_redirects=True)
     link = db.execute(select(ParentLink)).scalar_one()
     teacher_client.post(f"/teacher/parents/{link.id}/reject",
@@ -67,7 +74,7 @@ def test_tu_choi_thi_van_khong_xem_duoc(student, db, anon_client, teacher_client
 
 def test_huy_lien_ket_thi_mat_quyen_ngay(student, db, anon_client, teacher_client):
     _make_parent(anon_client)
-    anon_client.post("/parent/link", data={"student_email": student.email,
+    anon_client.post("/parent/link", data={"invite_code": _student_code(student),
                                            "_csrf": csrf_of(anon_client)}, follow_redirects=True)
     link = db.execute(select(ParentLink)).scalar_one()
     teacher_client.post(f"/teacher/parents/{link.id}/approve",
@@ -81,7 +88,7 @@ def test_huy_lien_ket_thi_mat_quyen_ngay(student, db, anon_client, teacher_clien
 
 def test_giao_vien_lop_khac_khong_duyet_duoc(student, db, anon_client, other_teacher):
     _make_parent(anon_client)
-    anon_client.post("/parent/link", data={"student_email": student.email,
+    anon_client.post("/parent/link", data={"invite_code": _student_code(student),
                                            "_csrf": csrf_of(anon_client)}, follow_redirects=True)
     link = db.execute(select(ParentLink)).scalar_one()
 
@@ -96,7 +103,7 @@ def test_job_bao_cao_tuan_idempotent_va_sinh_file_eml(student, db, anon_client, 
     from app.jobs import weekly_email
 
     _make_parent(anon_client)
-    anon_client.post("/parent/link", data={"student_email": student.email,
+    anon_client.post("/parent/link", data={"invite_code": _student_code(student),
                                            "_csrf": csrf_of(anon_client)}, follow_redirects=True)
     link = db.execute(select(ParentLink)).scalar_one()
     teacher_client.post(f"/teacher/parents/{link.id}/approve",

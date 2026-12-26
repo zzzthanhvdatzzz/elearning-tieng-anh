@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import Assignment, RubricScore, Submission, User
-from app.services import audit
+from app.services import audit, storage
 from app.services.scoring import final_score, rubric_total, with_late_penalty
 
 RUBRIC_CRITERIA = ["task", "grammar", "vocab", "coherence"]
@@ -53,32 +53,83 @@ def final_for(assignment: Assignment, auto: float | None, teacher: float | None)
     return final_score(auto, teacher, assignment.weight_auto, assignment.weight_teacher)
 
 
+def lock_submission(db, submission):
+    """Cùng thứ tự khóa với nộp bài và chuyển lớp, kể cả trên SQLite."""
+    db.execute(update(User).where(User.id == submission.student_id).values(id=User.id))
+    db.refresh(submission, with_for_update=True)
+
+
+def rubric_error(rubric, criteria, labels, comment):
+    if set(rubric) != set(criteria):
+        missing = [labels.get(c, c) for c in criteria if c not in rubric]
+        return f"Cần chấm đủ bốn tiêu chí. Còn thiếu: {', '.join(missing) or 'không rõ'}."
+    if any(type(v) not in (int, float) or not 0 <= v <= 2.5 for v in rubric.values()):
+        return "Mỗi tiêu chí cho điểm từ 0 đến 2,5."
+    if not isinstance(comment, str):
+        return "Nhận xét phải là văn bản."
+    if rubric_total(list(rubric.values())) < MIN_COMMENT_BELOW and not comment.strip():
+        return "Điểm dưới trung bình nên bắt buộc nhập nhận xét cho học sinh."
+    return None
+
+
+def grading_context(db, sub):
+    from app.services.assignments import deadline_label, effective_deadline
+
+    assignment = db.get(Assignment, sub.assignment_id)
+    deadline = effective_deadline(db, assignment, sub.student_id) if assignment.kind != "placement" else None
+    previous = db.scalar(select(RubricScore.comment).join(Submission).where(
+        Submission.student_id == sub.student_id, Submission.assignment_id == sub.assignment_id,
+        Submission.attempt_no < sub.attempt_no, Submission.status == "graded",
+        RubricScore.comment != "",
+    ).order_by(Submission.attempt_no.desc()).limit(1))
+    # Bước 0,25 trên biểu mẫu. Tính cả bản xem trước ở đây để làm tròn giống lúc lưu.
+    preview = []
+    for i in range(41):
+        raw = rubric_total([i / 4])
+        score = final_for(assignment, sub.auto_score, raw)
+        preview.append([raw, with_late_penalty(score, sub.late_days) if score is not None else None])
+    return {
+        "title": assignment.title, "prompt": assignment.instructions,
+        "attempt_no": sub.attempt_no, "late_days": sub.late_days,
+        "deadline": deadline_label(deadline) if deadline else None,
+        "submitted_at": deadline_label(sub.submitted_at), "previous_feedback": previous,
+        "preview": preview, "is_self": assignment.source == "self",
+    }
+
+
+def wait_hours(submission: Submission) -> int:
+    return max(0, int((datetime.utcnow() - submission.submitted_at).total_seconds() // 3600))
+
+
 def grade_submission(
     db: OrmSession,
     submission: Submission,
     rubric: dict[str, float],
     teacher: User,
     comment: str = "",
-    criteria: list[str] | None = None,
-    labels: dict[str, str] | None = None,
 ) -> tuple[Submission, str | None]:
+    lock_submission(db, submission)
     assignment = db.get(Assignment, submission.assignment_id)
-    kind = assignment.kind if assignment else "writing"
-    criteria = criteria or criteria_for(kind)[0]
-    labels = labels or criteria_for(kind)[1]
+    from app.services.ownership import owns_submission
+    if assignment is None or assignment.kind not in ("writing", "speaking") or not owns_submission(db, teacher, submission):
+        return submission, "Không tìm thấy bài chấm thuộc lớp bạn."
+    kind = assignment.kind
+    criteria, labels = criteria_for(kind)
 
-    if submission.status == "graded":
-        return submission, "Bài này đã chấm rồi. Muốn chấm lại phải mở lại và ghi lý do."
+    if kind == "speaking" and not storage.has_audio(submission.audio_path):
+        return submission, "Không thể chấm vì không có bản ghi hoặc không truy cập được tệp."
+    if kind == "writing" and not submission.text_content.strip():
+        return submission, "Không có nội dung bài viết để chấm."
+    if submission.status != "awaiting_teacher":
+        return submission, "Bài đã chấm hoặc không còn trong hàng chờ. Hãy kiểm tra lại."
 
-    if set(rubric) != set(criteria):
-        missing = [labels.get(c, c) for c in criteria if c not in rubric]
-        return submission, f"Cần chấm đủ bốn tiêu chí. Còn thiếu: {', '.join(missing) or 'không rõ'}."
-    if any(not (0 <= float(v) <= 2.5) for v in rubric.values()):
-        return submission, "Mỗi tiêu chí cho điểm từ 0 đến 2,5."
-
+    error = rubric_error(rubric, criteria, labels, comment)
+    if error:
+        return submission, error
     teacher_total = rubric_total([float(v) for v in rubric.values()])
-    if teacher_total < MIN_COMMENT_BELOW and not comment.strip():
-        return submission, "Điểm dưới trung bình nên bắt buộc nhập nhận xét cho học sinh."
+    raw_final = final_for(assignment, submission.auto_score, teacher_total)
+    if raw_final is None:
+        return submission, "Thiếu thành phần điểm để tính tổng."
 
     # Chấm lại sau khi mở: xoá điểm cũ để không cộng dồn hai bộ tiêu chí
     db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
@@ -91,9 +142,8 @@ def grade_submission(
             grader_id=teacher.id,
         ))
 
-    raw_final = final_for(assignment, submission.auto_score, teacher_total) if assignment else teacher_total
     # BR8: nộp muộn trừ 10%/ngày, tối đa 3 ngày; quá 3 ngày nhận 0.
-    if raw_final is not None and submission.late_days:
+    if submission.late_days:
         raw_final = with_late_penalty(raw_final, submission.late_days)
     submission.teacher_score = teacher_total
     submission.final_score = raw_final
@@ -116,38 +166,46 @@ def grade_submission(
 
 def grade_writing(db: OrmSession, submission: Submission, rubric: dict[str, float],
                   teacher: User, comment: str = "") -> tuple[Submission, str | None]:
-    return grade_submission(db, submission, rubric, teacher, comment,
-                            criteria=RUBRIC_CRITERIA, labels=RUBRIC_LABELS)
+    if db.get(Assignment, submission.assignment_id).kind != "writing":
+        return submission, "Không tìm thấy bài viết."
+    return grade_submission(db, submission, rubric, teacher, comment)
 
 
 def grade_speaking(db: OrmSession, submission: Submission, rubric: dict[str, float],
                    teacher: User, comment: str = "") -> tuple[Submission, str | None]:
-    return grade_submission(db, submission, rubric, teacher, comment,
-                            criteria=SPEAKING_CRITERIA, labels=SPEAKING_LABELS)
+    if db.get(Assignment, submission.assignment_id).kind != "speaking":
+        return submission, "Không tìm thấy bài nói."
+    return grade_submission(db, submission, rubric, teacher, comment)
 
 
 def can_grade(db: OrmSession, teacher: User, submission: Submission) -> bool:
     """Giáo viên chỉ chấm bài của lớp mình phụ trách."""
-    from app.models import Class, Enrollment
-
-    if submission.audio_path is None and submission.text_content is None:
+    from app.services.ownership import owns_submission
+    if submission.status != "awaiting_teacher" or not owns_submission(db, teacher, submission, ("writing", "speaking")):
         return False
-    return db.execute(
-        select(Enrollment).join(Class, Class.id == Enrollment.class_id).where(
-            Enrollment.student_id == submission.student_id, Class.teacher_id == teacher.id)
-    ).first() is not None
+    if db.get(Assignment, submission.assignment_id).kind == "speaking":
+        return storage.has_audio(submission.audio_path)
+    return bool(submission.text_content.strip())
 
 
 def reopen(db: OrmSession, submission: Submission, teacher: User, reason: str) -> tuple[bool, str | None]:
     """Mở lại bài đã chấm để sửa điểm. Bắt buộc có lý do và ghi vào audit log."""
+    from app.services.ownership import owns_submission
+    lock_submission(db, submission)
+    if not owns_submission(db, teacher, submission, ("writing", "speaking")):
+        return False, "Không tìm thấy bài chấm thuộc lớp bạn."
     if submission.status != "graded":
         return False, "Chỉ mở lại được bài đã chấm."
+    if db.get(Assignment, submission.assignment_id).kind == "speaking" and not storage.has_audio(submission.audio_path):
+        return False, "Không thể chấm lại khi thiếu bản ghi. Điểm cũ được giữ nguyên."
     reason = (reason or "").strip()
     if len(reason) < 10:
         return False, "Cần ghi lý do mở lại (ít nhất 10 ký tự) để lưu vào nhật ký."
 
     old = submission.final_score
     submission.status = "awaiting_teacher"
+    submission.final_score = submission.teacher_score = None
+    db.execute(delete(RubricScore).where(RubricScore.submission_id == submission.id))
     submission.graded_by = None
     submission.graded_at = None
     audit.log(db, teacher, "reopen", f"submission:{submission.id}",

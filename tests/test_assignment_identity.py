@@ -84,7 +84,9 @@ def test_review_shows_latest_attempt_and_requires_submission_ownership(
     assert response.headers["cache-control"] == "private, no-store"
     saved = response.json()
     assert saved["submission_id"] == second["submission_id"]
-    assert saved["attempt_no"] == 2 and saved["score"] == 0
+    assert saved["attempt_no"] == 2
+    assert saved["policy"] == "best"
+    assert saved["official_score"] == 10 and saved["score"] == 10 and saved["attempt_score"] == 0
     assert saved["review"] == second["review"]
     assert all(q["chosen"] == second_answers[str(q["question_id"])] for q in saved["review"])
     assert all(q["options"] and q["correct_key"] and q["explanation"] for q in saved["review"])
@@ -99,7 +101,7 @@ def test_review_shows_latest_attempt_and_requires_submission_ownership(
     assert client_for(other.email).get(result_url).status_code == 404
 
 
-def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, teacher_client, db):
+def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, student, teacher_client, db):
     klass, lesson = teaching_context
     local = (datetime.now(VIETNAM_TIME) + timedelta(hours=1)).replace(second=0, microsecond=0)
     expected = local.astimezone(timezone.utc).replace(tzinfo=None)

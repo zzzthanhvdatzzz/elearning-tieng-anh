@@ -34,13 +34,13 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
         plan = learning_svc.units_for_student(db, user)
         nxt = learning_svc.next_lesson(db, user)
         todo = asg_svc.student_todo(db, user)
-        pending_todo = [t for t in todo if t["attempts_left"] > 0 and t["best"] is None]
+        pending_todo = [t for t in todo if t["needs_action"]]
         subs = db.execute(
             select(Submission, Assignment)
             .join(Assignment, Assignment.id == Submission.assignment_id)
             .where(Submission.student_id == user.id,
-                   Submission.status.in_(("graded", "awaiting_teacher")))
-            .order_by(Submission.submitted_at.desc()).limit(5)
+                   Submission.status.in_(("graded", "awaiting_teacher", "audio_removed")))
+            .order_by(Submission.submitted_at.desc(), Submission.id.desc()).limit(5)
         ).all()
         out.update({
             "klass": {"name": klass.name, "grade": klass.grade} if klass else None,
@@ -50,10 +50,14 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "todo_count": len(pending_todo),
             "todo": [{"id": t["assignment"].id, "title": t["assignment"].title,
                       "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
-                      "deadline": asg_svc.deadline_iso(t["assignment"].deadline),
-                      "attempts_left": t["attempts_left"]} for t in pending_todo[:5]],
-            "recent": [{"id": s.id, "title": a.title, "kind": a.kind,
-                        "score": s.final_score, "status": s.status,
+                      "state": t["state"], "policy": t["policy"],
+                      "deadline": asg_svc.deadline_iso(t["deadline"]),
+                      "attempts_left": t["attempts_left"],
+                      "overdue": t["overdue"], "needs_revision": t["needs_revision"]}
+                     for t in pending_todo[:5]],
+            "recent": [{"id": s.id, "assignment_id": a.id, "title": a.title, "kind": a.kind,
+                        "is_self": a.source == "self", "attempt_no": s.attempt_no,
+                        "score": s.final_score, "late_days": s.late_days, "status": s.status,
                         "at": s.submitted_at.strftime("%d/%m %H:%M")} for s, a in subs],
             "units": [{"id": u["unit"].id, "title": u["unit"].title, "percent": u["percent"],
                        "lessons": len(u["lessons"])} for u in plan],
@@ -68,26 +72,32 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             select(func.count()).select_from(Enrollment)
             .where(Enrollment.class_id.in_(class_ids), Enrollment.status == "active")
         ).scalar_one() if class_ids else 0
-        pending = db.execute(
-            select(func.count()).select_from(Submission)
-            .join(Assignment, Assignment.id == Submission.assignment_id)
-            .where(Assignment.class_id.in_(class_ids) if class_ids else False,
-                   Submission.status == "awaiting_teacher")
-        ).scalar_one() if class_ids else 0
+        from app.services import speaking_queue as speaking_q
+        from app.services import writing as writing_svc
+        pending_writing = len(writing_svc.teacher_queue(db, user)) if class_ids else 0
+        pending_speaking = len(speaking_q.queue(db, user, only_pending=True)) if class_ids else 0
+        pending_placement = len(placement_svc.pending_queue(db, user)) if class_ids else 0
+        pending = pending_writing + pending_speaking + pending_placement
         parent_reqs = db.execute(
             select(func.count()).select_from(ParentLink)
             .join(Enrollment, Enrollment.student_id == ParentLink.student_id)
             .where(Enrollment.class_id.in_(class_ids) if class_ids else False,
-                   ParentLink.status == "pending")
+                   ParentLink.status == "pending", ParentLink.student_authorized_at.is_not(None), Enrollment.status == "active")
         ).scalar_one() if class_ids else 0
         out.update({
             "classes": [{"id": c.id, "name": c.name, "grade": c.grade,
                          "join_code": c.join_code} for c in classes],
-            "students": students, "pending_grading": pending, "parent_requests": parent_reqs,
+            "students": students,
+            "pending_grading": pending,
+            "pending_writing": pending_writing,
+            "pending_speaking": pending_speaking,
+            "pending_placement": pending_placement,
+            "parent_requests": parent_reqs,
         })
 
     elif user.role == "parent":
-        links = db.execute(select(ParentLink).where(ParentLink.parent_id == user.id)).scalars().all()
+        from app.services import parent as parent_svc
+        links = parent_svc.visible_links(db, user)
         children = []
         for link in links:
             s = db.get(User, link.student_id)

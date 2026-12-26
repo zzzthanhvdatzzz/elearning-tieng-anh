@@ -25,9 +25,9 @@ def parent_home(request: Request, user: User = Depends(role_required("parent")),
 
 
 @router.post("/link")
-def link(student_email: str = Form(...), user: User = Depends(role_required("parent")),
+def link(invite_code: str = Form(...), user: User = Depends(role_required("parent")),
          db: OrmSession = Depends(get_db)):
-    _, error = svc.request_link(db, user, student_email)
+    _, error = svc.request_link(db, user, invite_code)
     if error:
         from urllib.parse import quote
 
@@ -57,3 +57,25 @@ def unlink(student_id: int, user: User = Depends(role_required("parent")),
            db: OrmSession = Depends(get_db)):
     svc.unlink(db, user, student_id)
     return RedirectResponse("/parent", status_code=303)
+
+
+@router.get("/invitations", response_class=HTMLResponse)
+def invitations_page(request: Request, user: User = Depends(role_required("student"))):
+    return templates.TemplateResponse(request, "parent_invite.html", {"user": user},
+                                      headers={"Cache-Control": "no-store"})
+
+
+@router.post("/invitations", response_class=HTMLResponse)
+def manage_invitation(request: Request, parent_email: str = Form(...), action: str = Form(...),
+                      user: User = Depends(role_required("student")), db: OrmSession = Depends(get_db)):
+    from app.services import parent_invitations as invitations
+
+    if action == "revoke":
+        invitations.revoke(db, user, parent_email)
+        code, message = None, "Đã huỷ quyền liên kết."
+    elif action == "issue":
+        code, message = invitations.issue(db, user, parent_email)
+    else:
+        raise HTTPException(422, "Thao tác không hợp lệ.")
+    return templates.TemplateResponse(request, "parent_invite.html", {"user": user, "code": code, "message": message},
+                                      headers={"Cache-Control": "no-store"})

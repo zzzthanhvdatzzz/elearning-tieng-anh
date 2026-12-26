@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="Cron installer requires Bash")
+@pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None, reason="Cron installer requires a POSIX host and Bash")
 def test_cron_install_and_remove_leave_other_jobs_alone(tmp_path, monkeypatch):
     project = tmp_path / "English Hub"
     scripts = project / "scripts"

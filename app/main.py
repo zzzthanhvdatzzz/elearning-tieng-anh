@@ -41,9 +41,18 @@ app.include_router(api.router)
 from app.routers import api_teacher  # noqa: E402  (import sau api để dùng lại api_user)
 
 app.include_router(api_teacher.router)
+from app.routers import api_class_revision  # noqa: E402
+
+app.include_router(api_class_revision.router)
+from app.routers import api_classwork  # noqa: E402
+
+app.include_router(api_classwork.router)
 from app.routers import api_misc  # noqa: E402
 
 app.include_router(api_misc.router)
+from app.routers import api_parent_invitations  # noqa: E402
+
+app.include_router(api_parent_invitations.router)
 from app.routers import api_dashboard  # noqa: E402
 
 app.include_router(api_dashboard.router)

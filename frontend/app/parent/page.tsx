@@ -13,7 +13,7 @@ export default function ParentPage() {
   const { t } = useLanguage();
   const router = useRouter();
   const [items, setItems] = useState<Child[] | null>(null);
-  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
 
@@ -32,9 +32,9 @@ export default function ParentPage() {
     e.preventDefault();
     setError(""); setFlash("");
     try {
-      await api("/api/parent/link", { method: "POST", body: JSON.stringify({ student_email: email }) });
+      await api("/api/parent/link", { method: "POST", body: JSON.stringify({ invite_code: code }) });
       setFlash("Đã gửi yêu cầu. Giáo viên duyệt thì bạn mới xem được báo cáo.");
-      setEmail("");
+      setCode("");
       load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Gửi yêu cầu thất bại");
@@ -54,10 +54,10 @@ export default function ParentPage() {
 
       <div className="card form">
         <h2>{t("Liên kết với tài khoản của con")}</h2>
-        <p className="muted">{t("Nhập email học sinh; giáo viên bộ môn duyệt trước khi bạn xem dữ liệu (BR3).")}</p>
+        <p className="muted">{t("Nhập mã do học sinh tạo cho tài khoản của bạn. Giáo viên sẽ duyệt trước khi bạn xem báo cáo.")}</p>
         <form onSubmit={link}>
-          <label>{t("Email của con")}<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
-                   placeholder="hs@truong.edu.vn" />
+          <label>{t("Mã mời của học sinh")}<input type="text" value={code} onChange={(e) => setCode(e.target.value)} required
+                   autoComplete="off" />
           </label>
           <button type="submit">{t("Gửi yêu cầu liên kết")}</button>
         </form>

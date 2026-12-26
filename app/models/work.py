@@ -13,6 +13,16 @@ class Assignment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
     teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    source: Mapped[str] = mapped_column(String(16), default="legacy", server_default="legacy")
+    status: Mapped[str] = mapped_column(String(16), default="published", server_default="published")
+    policy: Mapped[str] = mapped_column(String(10), default="best", server_default="best")
+    instructions: Mapped[str] = mapped_column(Text, default="", server_default="")
+    question_snapshot: Mapped[str | None] = mapped_column(Text)
+    materials: Mapped[str | None] = mapped_column(Text)
+    hide_answers: Mapped[bool] = mapped_column(default=False, server_default="0")
+    term: Mapped[str | None] = mapped_column(String(40))
+    request_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    placement_term: Mapped[str | None] = mapped_column(String(40), default=None)
     # placement dùng CHUNG bảng này (quyết định ở mục 3.7) — tránh nhân đôi luồng chấm.
     kind: Mapped[str] = mapped_column(String(16), default="practice")  # practice|placement|writing|speaking
     lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"), default=None)
@@ -22,6 +32,18 @@ class Assignment(Base):
     weight_auto: Mapped[float] = mapped_column(Float, default=1.0)  # BR6
     weight_teacher: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class AssignmentRecipient(Base):
+    __tablename__ = "assignment_recipients"
+
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    deadline: Mapped[datetime | None] = mapped_column(DateTime)
+    max_attempts: Mapped[int | None]
+    exempt: Mapped[bool] = mapped_column(default=False, server_default="0")
+    revision_after: Mapped[int | None]
 
 
 class AssignmentQuestion(Base):
@@ -39,7 +61,9 @@ class Submission(Base):
     """Máy trạng thái ở Hình 3.8: pending → auto_scored → graded | expired | late_zero."""
 
     __tablename__ = "submissions"
-    __table_args__ = (UniqueConstraint("assignment_id", "student_id", "attempt_no", name="uq_attempt"),)
+    __table_args__ = (UniqueConstraint("assignment_id", "student_id", "attempt_no", name="uq_attempt"),
+                      UniqueConstraint("assignment_id", "student_id", "request_id", name="uq_submission_request"))
+    request_id: Mapped[str | None] = mapped_column(String(64))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), index=True)
@@ -60,6 +84,7 @@ class Submission(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     graded_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
+    question_snapshot: Mapped[str | None] = mapped_column(Text, default=None)
     answers: Mapped[list["Answer"]] = relationship(back_populates="submission", cascade="all, delete-orphan")
     rubric_scores: Mapped[list["RubricScore"]] = relationship(
         back_populates="submission", cascade="all, delete-orphan"

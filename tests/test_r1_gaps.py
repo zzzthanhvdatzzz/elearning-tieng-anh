@@ -637,7 +637,7 @@ def test_api_dashboard_all_roles_and_admin_misc_edges(
     parent = User(email="ph.dash@test.vn", password_hash=hash_password(PASSWORD), full_name="PH Dash", role="parent")
     db.add(parent)
     db.flush()
-    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved"))
+    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
     p_c = client_for(parent.email)
     p_dash = p_c.get("/api/dashboard").json()

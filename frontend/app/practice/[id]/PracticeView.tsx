@@ -2,8 +2,9 @@
 
 import { useLanguage } from "@/lib/language";
 import PracticeResultCard, { type PracticeResult } from "@/components/PracticeResultCard";
+import { assignmentDeadline } from "@/lib/assignments";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, mediaUrl } from "@/lib/api";
@@ -11,27 +12,34 @@ import { api, ApiError, mediaUrl } from "@/lib/api";
 type Question = { id: number; prompt: string; options: string[] };
 type Exam = {
   lesson: { id: number; title: string };
+  title?: string;
+  is_self?: boolean;
+  policy?: string;
+  deadline?: string | null;
+  hide_answers?: boolean;
   materials?: {
     audio_url: string | null;
     listening_questions: number[];
     reading: string | null;
     reading_questions: number[];
   };
-  assignment_id: number;
+  assignment_id: number | null;
   attempts_left: number; max_attempts: number; questions: Question[];
 };
 const LETTERS = ["A", "B", "C", "D"];
 
 export default function PracticeView({ lessonId, assignmentId }: { lessonId: string; assignmentId?: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
   const [result, setResult] = useState<PracticeResult | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const requestIdRef = useRef("");
 
   useEffect(() => {
+    requestIdRef.current = crypto.randomUUID();
     const query = assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
     api<Exam>(`/api/practice/${lessonId}${query}`)
       .then(setExam)
@@ -42,17 +50,20 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
   }, [lessonId, assignmentId, router]);
 
   async function submit() {
-    if (!exam) return;
+    if (!exam || busy) return;
     setBusy(true);
     setError("");
     try {
-      const res = await api<PracticeResult>(`/api/practice/${lessonId}/submit?assignment_id=${exam.assignment_id}`, {
+      const targetId = assignmentId ?? (exam.assignment_id ? String(exam.assignment_id) : "");
+      const query = targetId ? `?assignment_id=${encodeURIComponent(targetId)}` : "";
+      const res = await api<PracticeResult>(`/api/practice/${lessonId}/submit${query}`, {
         method: "POST",
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, request_id: requestIdRef.current }),
       });
       setResult(res);
+      requestIdRef.current = crypto.randomUUID();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Nộp bài thất bại");
+      setError(err instanceof ApiError ? err.message : "Nộp bài thất bại. Em có thể bấm nộp lại mà không bị trừ hai lượt.");
     } finally {
       setBusy(false);
     }
@@ -64,7 +75,11 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
   if (result) {
     return (
       <>
-        <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+        <p className="muted">
+          <Link href={exam.is_self ? `/lesson/${lessonId}` : "/assignments"}>
+            {exam.is_self ? t("← Về bài học") : t("← Về bài được giao")}
+          </Link>
+        </p>
         <h1>{t("Kết quả luyện tập")}</h1>
         <PracticeResultCard result={result} />
         {result.attempts_left > 0 && (
@@ -73,6 +88,7 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
               setExam({ ...exam, attempts_left: result.attempts_left });
               setResult(null);
               setAnswers({});
+              requestIdRef.current = crypto.randomUUID();
             }}>
               {t("Làm lại (còn {1} lượt)", result.attempts_left)}
             </button>
@@ -87,8 +103,18 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
 
   return (
     <>
-      <p className="muted"><Link href={`/lesson/${lessonId}`}>{t("← Về bài học")}</Link></p>
+      <p className="muted">
+        <Link href={exam.is_self ? `/lesson/${lessonId}` : "/assignments"}>
+          {exam.is_self ? t("← Về bài học") : t("← Về bài được giao")}
+        </Link>
+      </p>
       <h1>{t("Luyện tập:") + " "}{exam.lesson.title}</h1>
+      <p className="muted">
+        {exam.is_self
+          ? t("Chế độ tự luyện (không trừ lượt bài được giao)")
+          : `${exam.title ?? t("Bài được giao")} · ${exam.policy === "latest" ? t("Lấy điểm lượt cuối") : t("Lấy điểm cao nhất")}`}
+        {exam.deadline ? ` · ${t("Hạn:")} ${assignmentDeadline(exam.deadline, locale)}` : ""}
+      </p>
       <p className="muted">
         {t("{1} câu · đã chọn {2}/{1} · còn {3} lượt", exam.questions.length, answered, exam.attempts_left)}
       </p>
