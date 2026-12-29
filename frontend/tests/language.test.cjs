@@ -22,6 +22,11 @@ after(async () => {
 async function visit(testContext, path, options) {
   const context = await browser.newContext({ baseURL: webOrigin, ...options });
   testContext.after(() => context.close());
+  // The harness serves fixtures on loopback; do not contact embedded external media or analytics.
+  await context.route(/^https?:\/\//, route => {
+    const host = new URL(route.request().url()).hostname;
+    return ["localhost", "127.0.0.1", "[::1]"].includes(host) ? route.continue() : route.abort();
+  });
   const page = await context.newPage();
   await page.goto(path);
   await page.locator(languageSelector).waitFor();
@@ -285,4 +290,27 @@ test("grade 10 placement and practice show the reading and listening materials",
       await page.getByRole("region", { name: "Phần nghe" }).locator('audio[src$="/g10-u1-track09.mp3"]').waitFor();
     }
   }
+});
+
+test("student creates a code, the parent requests access, and the student can revoke it", {timeout: 60_000}, async t => {
+  const student = await visit(t, "/login");
+  await logIn(student, demoPassword);
+  await student.waitForURL("**/dashboard");
+  const email = `parent-ui-${Date.now()}@example.invalid`;
+  const parent = await visit(t, "/login");
+  const registration = await parent.context().request.post(`${apiOrigin}/api/auth/register-parent`, {
+    headers: {"X-Requested-With": "fetch"}, data: {email, full_name: "Synthetic UI", password: demoPassword},
+  });
+  assert.ok(registration.ok());
+  await student.getByRole("link", {name: "Mời hoặc huỷ liên kết phụ huynh"}).click();
+  await student.getByLabel("Email phụ huynh").fill(email);
+  await student.getByRole("button", {name: "Tạo mã mời"}).click();
+  const code = await student.getByRole("status").locator("code").innerText();
+  await parent.goto("/parent");
+  await parent.getByLabel("Mã mời của học sinh").fill(code);
+  await parent.getByRole("button", {name: "Gửi yêu cầu liên kết"}).click();
+  await parent.getByText("(chờ duyệt)", {exact: true}).waitFor();
+  await student.getByRole("button", {name: "Huỷ mã và quyền xem của phụ huynh này"}).click();
+  await student.getByText("Đã huỷ quyền liên kết.", {exact: true}).waitFor();
+  await parent.reload(); await parent.getByText("Chưa có liên kết nào.", {exact: true}).waitFor();
 });

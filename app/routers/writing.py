@@ -22,11 +22,12 @@ router = APIRouter(tags=["writing"])
 def writing_form(lesson_id: int, request: Request,
                  user: User = Depends(role_required("student")),
                  db: OrmSession = Depends(get_db), assignment_id: int | None = None):
-    state = svc.writing_state(db, user, lesson_id, assignment_id)
+    state = svc.writing_state(db, user, lesson_id, assignment_id, allow_withdrawn=True)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     if state["attempts_left"] <= 0 and state["last"] is not None:
-        return RedirectResponse(f"/writing/{lesson_id}/result?assignment_id={state['assignment'].id}", status_code=303)
+        suffix = f"?assignment_id={state['assignment'].id}" if state["assignment"] is not None else ""
+        return RedirectResponse(f"/writing/{lesson_id}/result{suffix}", status_code=303)
     return templates.TemplateResponse(
         request, "writing_form.html",
         {"user": user, "title": "Luyện viết", **state},
@@ -39,7 +40,7 @@ def writing_submit(lesson_id: int, request: Request, text: str = Form(""),
                    db: OrmSession = Depends(get_db), assignment_id: int | None = None):
     submission, error = svc.submit_writing(db, user, lesson_id, text, assignment_id)
     if error:
-        state = svc.writing_state(db, user, lesson_id, assignment_id)
+        state = svc.writing_state(db, user, lesson_id, assignment_id, allow_withdrawn=True)
         if state is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
         return templates.TemplateResponse(
@@ -53,7 +54,7 @@ def writing_submit(lesson_id: int, request: Request, text: str = Form(""),
 def writing_result(lesson_id: int, request: Request,
                    user: User = Depends(role_required("student")),
                    db: OrmSession = Depends(get_db), assignment_id: int | None = None):
-    state = svc.writing_state(db, user, lesson_id, assignment_id)
+    state = svc.writing_state(db, user, lesson_id, assignment_id, allow_withdrawn=True)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
     last = state["last"]
@@ -125,9 +126,7 @@ def _owned(db: OrmSession, teacher: User, submission_id: int) -> Submission:
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp")
-    row = db.query(Assignment).join(Class, Class.id == Assignment.class_id).filter(
-        Assignment.id == submission.assignment_id, Class.teacher_id == teacher.id
-    ).first()
-    if row is None:
+    from app.services.ownership import owns_submission
+    if not owns_submission(db, teacher, submission, ("writing",)):
         raise HTTPException(status_code=403, detail="Bài nộp này không thuộc lớp bạn phụ trách")
     return submission

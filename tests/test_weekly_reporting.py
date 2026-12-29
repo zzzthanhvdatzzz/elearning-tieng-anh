@@ -35,8 +35,9 @@ def test_weekly_report_filters_dates_and_counts_every_submission(db, student):
     db.commit()
     summary = weekly_summary(db, student.id, start)
     assert summary["minutes"] == 5
-    assert summary["submission_count"] == 13
-    assert summary["skills"][0]["count"] == 13
+    assert summary["submitted_assignments"] == 1
+    assert summary["attempts"] == 13
+    assert summary["skills"][0]["count"] == 1
     assert summary["skills"][0]["avg"] == 4
 
 

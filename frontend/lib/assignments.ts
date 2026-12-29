@@ -6,8 +6,11 @@ export type AssignmentLink = {
 
 export function assignmentHref(assignment: AssignmentLink): string | null {
   if (!assignment.lesson_id) return null;
-  if (assignment.kind === "speaking") return `/speaking/${assignment.lesson_id}`;
-  const route = assignment.kind === "writing" ? "writing" : "practice";
+  const route = assignment.kind === "writing"
+    ? "writing"
+    : assignment.kind === "speaking"
+      ? "speaking"
+      : "practice";
   return `/${route}/${assignment.lesson_id}?assignment_id=${assignment.id}`;
 }
 

@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <VideoBlock lessonId={id} />
-      <LessonView lessonId={id} />
+      <LessonView key={id} lessonId={id} />
     </>
   );
 }

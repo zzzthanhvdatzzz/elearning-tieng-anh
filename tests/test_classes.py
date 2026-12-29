@@ -81,7 +81,7 @@ def test_giao_vien_khac_khong_vao_duoc_lop(teacher_and_class, other_teacher, db)
     assert c.get(f"/teacher/classes/{klass.id}").status_code == 404
 
 
-def test_giao_bai_co_deadline_va_so_lan_lam(teacher_client, teacher_and_class, db):
+def test_giao_bai_co_deadline_va_so_lan_lam(teacher_client, student, teacher_and_class, db):
     from app.seed import ensure_demo_unit
     from app.models import Lesson, Unit
 

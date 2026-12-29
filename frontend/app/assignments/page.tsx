@@ -10,8 +10,22 @@ import { api, ApiError } from "@/lib/api";
 
 type Todo = {
   id: number; title: string; kind: string; lesson_id: number | null;
+  status?: string; state?: string; policy?: string;
   deadline: string | null; max_attempts: number;
-  attempts_used: number; attempts_left: number; best: number | null; overdue: boolean;
+  attempts_used: number; attempts_left: number;
+  best: number | null; official_score?: number | null; latest_score?: number | null;
+  submitted?: boolean; on_time?: boolean; overdue: boolean;
+  awaiting_grade?: boolean; needs_revision?: boolean;
+};
+
+const STATE_BADGE: Record<string, string> = {
+  todo: "Cần làm",
+  overdue: "(quá hạn)",
+  awaiting_grade: "Đang chờ chấm",
+  needs_revision: "Cần sửa lại",
+  graded: "Đã trả điểm",
+  withdrawn: "Đã thu hồi",
+  exempt: "Được miễn",
 };
 
 export default function AssignmentsPage() {
@@ -40,28 +54,46 @@ export default function AssignmentsPage() {
       ) : (
         <table className="table">
           <thead>
-            <tr><th>{t("Bài")}</th><th>{t("Hạn nộp")}</th><th>{t("Lượt")}</th><th>{t("Điểm cao nhất")}</th><th></th></tr>
+            <tr>
+              <th>{t("Bài")}</th>
+              <th>{t("Hạn nộp")}</th>
+              <th>{t("Lượt")}</th>
+              <th>{t("Điểm chính thức")}</th>
+              <th></th>
+            </tr>
           </thead>
           <tbody>
             {items.map((assignment) => {
               const href = assignmentHref(assignment);
+              const score = assignment.official_score ?? assignment.best;
+              const isWithdrawn = assignment.status === "withdrawn" || assignment.state === "withdrawn";
+              const policyHint = assignment.policy === "latest" ? t("lượt cuối") : t("cao nhất");
               return (
                 <tr key={assignment.id}>
-                  <td>{assignment.title}</td>
+                  <td>
+                    <div>{assignment.title}</div>
+                    <small className={assignment.overdue || assignment.needs_revision ? "wrong" : "muted"}>
+                      {t(STATE_BADGE[assignment.state ?? (assignment.overdue ? "overdue" : "todo")] ?? "")}
+                      {assignment.policy ? ` · ${policyHint}` : ""}
+                    </small>
+                  </td>
                   <td>
                     {assignment.deadline ? assignmentDeadline(assignment.deadline, locale) : <span className="muted">{t("không hạn")}</span>}
-                    {assignment.overdue && assignment.best === null && <span className="wrong">{" " + t("(quá hạn)")}</span>}
+                    {assignment.overdue && !assignment.submitted && <span className="wrong">{" " + t("(quá hạn)")}</span>}
                   </td>
                   <td>{assignment.attempts_used}/{assignment.max_attempts}</td>
-                  <td>{assignment.best ?? "—"}</td>
+                  <td>{score ?? "—"}</td>
                   <td>
                     <div className="assignment-actions">
-                      {assignment.attempts_left <= 0 ? (
+                      {isWithdrawn ? (
+                        <span className="muted">{t("Đã thu hồi")}</span>
+                      ) : assignment.attempts_left <= 0 ? (
                         <span className="wrong">{t("Hết lượt làm bài")}</span>
                       ) : !href ? (
                         <span className="muted">{t("Giáo viên chưa gắn bài học")}</span>
+                      ) : assignment.needs_revision ? (
+                        <a href={href} className="btn">{t("Sửa & nộp lại")}</a>
                       ) : assignment.attempts_used > 0 ? (
-                        // Restart the exercise with a fresh page so a previously rendered result is cleared.
                         <a href={href} className="btn">{t("Làm lại")}</a>
                       ) : (
                         <Link href={href}>{t("Làm bài →")}</Link>

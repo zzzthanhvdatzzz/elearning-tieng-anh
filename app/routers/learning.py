@@ -90,8 +90,10 @@ def save_progress(
             db, user, lesson_id,
             seconds=_as_int(payload.get("seconds"), 0) or 0,
             percent=_as_int(payload.get("percent")),
-            completed=_as_bool(payload.get("completed")),
+            completed=_as_bool(payload.get("completed")), sections=payload.get("sections"), event_id=payload.get("event_id"),
         )
-    except ValueError:
+    except ValueError as exc:
+        if str(exc) == "invalid_sections":
+            raise HTTPException(422, "Dữ liệu thời gian học không hợp lệ.")
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học")
     return JSONResponse({"ok": True, **result})

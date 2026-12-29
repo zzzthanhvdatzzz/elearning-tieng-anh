@@ -52,6 +52,7 @@ export default function DashboardPage() {
 
   return (
     <>
+      {me && hasRole(me, "student") && <Link href="/settings/parent-link">{t("Mời hoặc huỷ liên kết phụ huynh")}</Link>}
       <header className="dashboard-welcome">
         <div className="dashboard-greeting">
           <p className="dashboard-label">{t("Góc học tập EnglishHub")}</p>
@@ -277,12 +278,16 @@ function TeacherDash({ d }: { d: Any }) {
           <span className="muted">{t("Tạo lớp, thêm học sinh, giao bài có hạn")}</span>
         </Link>
         <Link className="card action" href="/teacher/placement">
-          <strong>{t("Chấm kiểm tra đầu vào")}</strong>
-          <span className="muted">{t("Xác nhận CEFR hoặc mở lại bài (BR4)")}</span>
+          <strong>{t("Chấm kiểm tra đầu vào")} ({d.pending_placement ?? 0})</strong>
+          <span className="muted">{t("Xác nhận trình độ CEFR hoặc mở lại bài")}</span>
         </Link>
         <Link className="card action" href="/teacher/writing">
-          <strong>{t("Chấm bài (")}{d.pending_grading})</strong>
-          <span className="muted">{t("Chấm rubric 4 tiêu chí, trả bài")}</span>
+          <strong>{t("Chấm bài viết")} ({d.pending_writing ?? 0})</strong>
+          <span className="muted">{t("Chấm theo 4 tiêu chí, trả bài viết")}</span>
+        </Link>
+        <Link className="card action" href="/teacher/speaking">
+          <strong>{t("Chấm bài nói")} ({d.pending_speaking ?? 0})</strong>
+          <span className="muted">{t("Nghe bản ghi, chấm theo 4 tiêu chí")}</span>
         </Link>
         <Link className="card action" href="/teacher/parents">
           <strong>{t("Duyệt phụ huynh (")}{d.parent_requests})</strong>

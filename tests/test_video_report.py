@@ -81,7 +81,7 @@ def test_bao_cao_phu_huynh_co_video(student, db, student_client, teacher_client)
                   password_hash=hash_password(PASSWORD))
     db.add(parent)
     db.commit()
-    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved"))
+    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
 
     r = client_for(parent.email).get(f"/api/parent/report/{student.id}")

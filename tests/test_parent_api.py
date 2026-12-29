@@ -20,7 +20,7 @@ def _make_pending(db, student, teacher_and_class):
     )
     db.add(parent)
     db.commit()
-    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="pending",
+    db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="pending", student_authorized_at=datetime.utcnow(),
                       requested_at=datetime.utcnow() - timedelta(hours=3)))
     db.commit()
     return parent

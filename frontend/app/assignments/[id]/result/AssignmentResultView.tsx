@@ -5,12 +5,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PracticeResultCard, { type PracticeResult } from "@/components/PracticeResultCard";
 import { api, ApiError, mediaUrl } from "@/lib/api";
+import { assignmentDeadline } from "@/lib/assignments";
 import { useLanguage } from "@/lib/language";
 
 type AssignmentResult = {
   title: string;
+  policy?: string;
+  status?: string;
   attempt_no: number;
+  attempts_used?: number;
+  official_score?: number | null;
+  attempt_score?: number | null;
   score: number | null;
+  raw_score?: number | null;
+  late_days?: number;
+  penalty_percent?: number;
+  submitted_at?: string | null;
+  on_time?: boolean;
 } & (
   { kind: "practice" } & PracticeResult |
   {
@@ -24,7 +35,7 @@ type AssignmentResult = {
 );
 
 export default function AssignmentResultView({ assignmentId }: { assignmentId: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [result, setResult] = useState<AssignmentResult | null>(null);
   const [error, setError] = useState("");
@@ -38,6 +49,8 @@ export default function AssignmentResultView({ assignmentId }: { assignmentId: s
       });
   }, [assignmentId, router]);
 
+  const policyLabel = result?.policy === "latest" ? t("Lấy điểm lượt cuối") : t("Lấy điểm cao nhất");
+
   return (
     <>
       <p className="muted"><Link href="/assignments">{t("← Về bài được giao")}</Link></p>
@@ -48,11 +61,31 @@ export default function AssignmentResultView({ assignmentId }: { assignmentId: s
         <>
           <h2>{result.title}</h2>
           <p className="muted">{t("Lượt làm gần nhất: {1}", result.attempt_no)}</p>
+          <p className="muted">
+            {t("Quy tắc tính điểm:")} <b>{policyLabel}</b>
+            {result.official_score !== undefined && result.official_score !== null && (
+              <> · {t("Điểm chính thức:")} <b>{result.official_score}/10</b></>
+            )}
+            {result.attempts_used ? ` · 1 ${t("bài")} · ${result.attempts_used} ${t("lượt")}` : ""}
+            {result.submitted_at ? ` · ${assignmentDeadline(result.submitted_at, locale)}` : ""}
+          </p>
           {result.kind === "practice" ? <PracticeResultCard result={result} /> : (
             <>
               <div className="card score-card">
-                {result.score === null ? <p>{t("Đang chờ giáo viên chấm.")}</p> : (
-                  <p className="score">{result.score}<span>/10</span></p>
+                {result.status === "audio_removed" ? (
+                  <p>{t("Bản ghi âm đã bị xoá trước khi chấm. Em có thể nộp bản mới nếu còn lượt.")}</p>
+                ) : result.score === null ? (
+                  <p>{t("Đang chờ giáo viên chấm.")}</p>
+                ) : (
+                  <>
+                    <p className="score">{result.official_score ?? result.score}<span>/10</span></p>
+                    {result.late_days ? (
+                      <p className="wrong">
+                        {t("Điểm gốc {1}/10 · nộp trễ {2} ngày (trừ {3}%) → điểm tính sổ {4}/10.",
+                          result.raw_score ?? "—", result.late_days, result.penalty_percent ?? 0, result.attempt_score ?? result.score)}
+                      </p>
+                    ) : null}
+                  </>
                 )}
               </div>
               <div className="card">

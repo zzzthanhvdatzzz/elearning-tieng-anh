@@ -1,7 +1,10 @@
-"""services/report.py — F13/F14: báo cáo học sinh và báo cáo lớp.
+"""services/report.py — F13/F14: báo cáo học sinh, báo cáo lớp và báo cáo tuần thống nhất.
 
-Quyết định ở Bảng 3.12: báo cáo TÍNH LẠI mỗi lần xem, không lưu bảng tổng hợp.
-Đúng ở quy mô thử nghiệm, nhanh hơn việc phải đồng bộ job.
+Quy ước dữ liệu thống nhất (V3):
+- Mỗi bài giao chỉ lấy MỘT điểm chính thức theo `assignment.policy` (best | latest).
+- Đếm riêng `submitted_assignments` (số bài đã nộp) và `attempts` (số lượt nộp).
+- Tách tự luyện (`source='self'`) và đầu vào (`kind='placement'`) khỏi điểm lớp chính thức.
+- Điểm kỹ năng và gợi ý ôn tập dùng kết quả chuyên môn TRƯỚC phạt muộn (BR8), có kiểm tra đủ bằng chứng.
 """
 from __future__ import annotations
 
@@ -14,15 +17,18 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
     Assignment,
+    AssignmentRecipient,
     Class,
     DailyStudyTime,
     Enrollment,
     Lesson,
     Progress,
-    RubricScore,
+    StudyEvent,
     Submission,
+    Unit,
     User,
 )
+from app.services import assignments as asg_svc
 from app.services.assignments import VIETNAM_TIME
 
 SKILL_LABELS = {
@@ -30,31 +36,89 @@ SKILL_LABELS = {
     "vocab": "Từ vựng", "writing": "Viết", "speaking": "Nói", "mixed": "Tổng hợp",
 }
 PASS_MARK = 5.0
+MIN_MCQ_EVIDENCE = 3
 
 
-def _skill_rows(db: OrmSession, student_id: int,
-                period: tuple[datetime, datetime] | None = None) -> list[dict]:
+def _skill_scores_for_sub(db: OrmSession, sub: Submission, assignment: Assignment, lesson: Lesson | None) -> list[tuple[str, float, int]]:
+    """Trả danh sách (skill, pre_penalty_score, question_count) của một bài nộp."""
+    if assignment.kind in ("practice", "placement") and (sub.question_snapshot is not None or sub.answers):
+        from app.services.practice import assigned_questions, snapshot_questions
+        from app.services.scoring import auto_score
+
+        questions = snapshot_questions(sub, assigned_questions(db, assignment) if sub.question_snapshot is None else [])
+        outcomes = {a.question_id: a.is_correct for a in sub.answers}
+        skill_answers: dict[str, list[bool]] = {}
+        for q in questions:
+            skill_answers.setdefault(q.skill, []).append(outcomes.get(q.id, False))
+        out = [(skill, auto_score(sum(vals), len(vals)), len(vals)) for skill, vals in skill_answers.items()]
+        if assignment.kind == "placement" and sub.teacher_score is not None:
+            out.append(("writing", sub.teacher_score, 1))
+        return out
+    skill = assignment.kind if assignment.kind in ("writing", "speaking") else (lesson.skill if lesson else "mixed")
+    # Dùng điểm chuyên môn TRƯỚC phạt muộn nếu có (Ca 07).
+    raw = sub.teacher_score if sub.teacher_score is not None else (
+        sub.auto_score if sub.auto_score is not None else sub.final_score
+    )
+    if raw is None:
+        return []
+    return [(skill, float(raw), 1)]
+
+
+def skill_rows(
+    db: OrmSession, student_id: int,
+    period: tuple[datetime, datetime] | None = None, class_id: int | None = None,
+) -> list[dict]:
     query = (
         select(Submission, Assignment, Lesson)
         .join(Assignment, Assignment.id == Submission.assignment_id)
         .outerjoin(Lesson, Lesson.id == Assignment.lesson_id)
-        .where(Submission.student_id == student_id, Submission.final_score.is_not(None))
+        .where(
+            Submission.student_id == student_id,
+            Submission.status == "graded",
+            Submission.final_score.is_not(None),
+        )
     )
+    if class_id is not None:
+        query = query.where(Assignment.class_id == class_id)
     if period is not None:
         graded_at = func.coalesce(Submission.graded_at, Submission.submitted_at)
         query = query.where(graded_at >= period[0], graded_at < period[1])
-    rows = db.execute(query).all()
+    rows = db.execute(query.order_by(Submission.attempt_no.asc(), Submission.id.asc())).all()
+
+    # Mỗi bài giao chỉ lấy một lượt đại diện theo policy của bài (Ca 06).
+    grouped: dict[int, tuple[Assignment, Lesson | None, list[Submission]]] = {}
+    for sub, assignment, lesson in rows:
+        entry = grouped.get(assignment.id)
+        if entry is None:
+            grouped[assignment.id] = (assignment, lesson, [sub])
+        else:
+            entry[2].append(sub)
 
     buckets: dict[str, list[float]] = {}
-    for sub, assignment, lesson in rows:
-        skill = "writing" if assignment.kind == "writing" else (lesson.skill if lesson else "mixed")
-        buckets.setdefault(skill, []).append(sub.final_score)
-    return [
-        {"skill": s, "label": SKILL_LABELS.get(s, s),
-         "avg": round(sum(v) / len(v), 1), "count": len(v),
-         "weak": (sum(v) / len(v)) < PASS_MARK}
-        for s, v in sorted(buckets.items())
-    ]
+    question_counts: dict[str, int] = {}
+    for assignment, lesson, subs in grouped.values():
+        chosen = asg_svc.official_submission(assignment, subs)
+        if chosen is None:
+            continue
+        for skill, score, q_count in _skill_scores_for_sub(db, chosen, assignment, lesson):
+            buckets.setdefault(skill, []).append(score)
+            question_counts[skill] = question_counts.get(skill, 0) + q_count
+
+    result = []
+    for s, vals in sorted(buckets.items()):
+        avg = round(sum(vals) / len(vals), 1)
+        q_cnt = question_counts.get(s, len(vals))
+        low_evidence = s not in ("writing", "speaking") and q_cnt < MIN_MCQ_EVIDENCE and len(vals) < 2
+        result.append({
+            "skill": s,
+            "label": SKILL_LABELS.get(s, s),
+            "avg": avg,
+            "count": len(vals),
+            "question_count": q_cnt,
+            "low_evidence": low_evidence,
+            "weak": (avg < PASS_MARK) and not low_evidence,
+        })
+    return result
 
 
 def _minutes(db: OrmSession, student_id: int) -> int:
@@ -63,12 +127,11 @@ def _minutes(db: OrmSession, student_id: int) -> int:
 
 
 def _videos(db: OrmSession, student) -> dict:
-    """Video đã xem — nối bảng video_progress vào báo cáo (trước đây dữ liệu nằm chết)."""
     from app.services import video as video_svc
 
     try:
         s = video_svc.student_summary(db, student)
-    except Exception:  # noqa: BLE001 - báo cáo không được chết vì phần phụ
+    except Exception:  # noqa: BLE001
         return {"videos_total": 0, "videos_completed": 0, "watched_seconds": 0, "percent": 0}
     return {k: s[k] for k in ("videos_total", "videos_completed", "watched_seconds", "percent")}
 
@@ -93,83 +156,260 @@ def _weekly(db: OrmSession, student_id: int, weeks: int = 6) -> list[dict]:
 
 
 def weekly_summary(db: OrmSession, student_id: int, start: date) -> dict:
-    """Thống kê một tuần ISO theo giờ Việt Nam, từ thứ Hai đến hết Chủ nhật."""
+    """Thống kê một tuần ISO theo giờ Việt Nam, tách rõ bài đã nộp vs lượt nộp vs bài được trả."""
     end = start + timedelta(weeks=1)
     start_utc, end_utc = (
         datetime.combine(day, time.min, tzinfo=VIETNAM_TIME)
         .astimezone(timezone.utc).replace(tzinfo=None)
         for day in (start, end)
     )
-    skills = _skill_rows(db, student_id, (start_utc, end_utc))
-    return {
-        "minutes": round(sum(row.seconds for row in _study_days(db, student_id, start, end)) / 60),
-        "submission_count": db.scalar(select(func.count()).select_from(Submission).where(
-            Submission.student_id == student_id, Submission.submitted_at >= start_utc,
+    skills = skill_rows(db, student_id, (start_utc, end_utc))
+
+    week_subs = list(db.execute(
+        select(Submission, Assignment)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(
+            Submission.student_id == student_id,
+            Submission.status.notin_(("reopened", "audio_removed")),
+            Submission.submitted_at >= start_utc,
             Submission.submitted_at < end_utc,
-        )),
+            Assignment.source != "self",
+            Assignment.kind != "placement",
+        )
+    ).all())
+    submitted_assignment_ids = {a.id for _, a in week_subs}
+    attempts = len(week_subs)
+
+    graded_in_week = db.scalars(
+        select(Submission.assignment_id)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(
+            Submission.student_id == student_id,
+            Submission.status == "graded",
+            func.coalesce(Submission.graded_at, Submission.submitted_at) >= start_utc,
+            func.coalesce(Submission.graded_at, Submission.submitted_at) < end_utc,
+            Assignment.source != "self",
+            Assignment.kind != "placement",
+        )
+    ).all()
+    graded_assignment_ids = set(graded_in_week)
+
+    # Kiểm tra bài đến hạn trong tuần và còn thiếu
+    student = db.get(User, student_id)
+    missing_due: list[str] = []
+    due_count = 0
+    due_submitted_count = 0
+    if student is not None:
+        for item in asg_svc.student_todo(db, student):
+            dl = item["deadline"]
+            if dl is not None and start_utc <= dl < end_utc and not item["exempt"]:
+                due_count += 1
+                if item["submitted"]:
+                    due_submitted_count += 1
+                else:
+                    missing_due.append(item["assignment"].title)
+
+    return {
+        "start": start,
+        "end": end - timedelta(days=1),
+        "minutes": round(sum(row.seconds for row in _study_days(db, student_id, start, end)) / 60),
+        "submitted_assignments": len(submitted_assignment_ids),
+        "attempts": attempts,
+        "submission_count": len(submitted_assignment_ids),
+        "graded_assignments": len(graded_assignment_ids),
+        "due_count": due_count,
+        "due_submitted_count": due_submitted_count,
+        "missing_due": missing_due,
         "skills": skills,
-        "weakest": min((skill for skill in skills if skill["weak"]), key=lambda skill: skill["avg"], default=None),
+        "weakest": min((skill for skill in skills if skill["weak"]), key=lambda skill: (skill["avg"], skill["skill"]), default=None),
     }
 
 
-def _submissions(db: OrmSession, student_id: int, limit: int = 12) -> list[dict]:
+def _submissions(db: OrmSession, student_id: int, limit: int = 12, class_id=None) -> list[dict]:
     rows = db.execute(
         select(Submission, Assignment)
         .join(Assignment, Assignment.id == Submission.assignment_id)
-        .where(Submission.student_id == student_id)
-        .order_by(Submission.submitted_at.desc())
+        .where(
+            Submission.student_id == student_id,
+            Submission.status != "reopened",
+            Assignment.class_id == class_id if class_id is not None else True,
+        )
+        .order_by(Submission.submitted_at.desc(), Submission.id.desc())
         .limit(limit)
     ).all()
     return [{"submission": s, "assignment": a} for s, a in rows]
 
 
-def student_report(db: OrmSession, student: User) -> dict:
-    skills = _skill_rows(db, student.id)
+def student_report(db: OrmSession, student: User, class_id=None) -> dict:
+    skills = skill_rows(db, student.id, class_id=class_id)
+    scope = select(StudyEvent).where(StudyEvent.student_id == student.id, StudyEvent.class_id == class_id)
+    scoped = list(db.scalars(scope)) if class_id is not None else []
+    minutes = round(sum(r.seconds for r in scoped) / 60) if class_id is not None else _minutes(db, student.id)
+    weeks = _weekly(db, student.id)
+    if class_id is not None:
+        first = week_start(datetime.now(VIETNAM_TIME).date()) - timedelta(weeks=5)
+        seconds = [0] * 6
+        for item in scoped:
+            day = item.created_at.replace(tzinfo=timezone.utc).astimezone(VIETNAM_TIME).date()
+            index = (day - first).days // 7
+            if 0 <= index < 6:
+                seconds[index] += item.seconds
+        weeks = [{"label": f"tuần {i}", "minutes": round(v / 60)} for i, v in enumerate(seconds, 1)]
+
+    all_official_subs = list(db.execute(
+        select(Submission, Assignment)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(
+            Submission.student_id == student.id,
+            Submission.status.notin_(("reopened", "audio_removed")),
+            Assignment.source != "self",
+            Assignment.kind != "placement",
+            Assignment.class_id == class_id if class_id is not None else True,
+        )
+    ).all())
+    submitted_assignments = len({a.id for _, a in all_official_subs})
+    attempts = len(all_official_subs)
+    todo_items = asg_svc.student_todo(db, student) if class_id is None else []
+    overdue_missing = [t["assignment"].title for t in todo_items if t["overdue"]]
     weak = [s for s in skills if s["weak"]]
     return {
         "student": student,
         "skills": skills,
-        "weakest": weak[0] if weak else None,
-        "minutes": _minutes(db, student.id),
-        "videos": _videos(db, student),
-        "weekly": _weekly(db, student.id),
-        "submissions": _submissions(db, student.id),
+        "weakest": min(weak, key=lambda row: (row["avg"], row["skill"]), default=None),
+        "minutes": minutes,
+        "videos": _videos(db, student) if class_id is None else None,
+        "weekly": weeks,
+        "submissions": _submissions(db, student.id, class_id=class_id),
+        "submitted_assignments": submitted_assignments,
+        "attempts": attempts,
+        "submitted_count": submitted_assignments,
+        "overdue_missing": overdue_missing,
         "progress": db.execute(
-            select(Progress).where(Progress.student_id == student.id,
-                                   Progress.percent >= 100)
+            select(Progress).where(Progress.student_id == student.id, Progress.percent >= 100)
         ).scalars().all(),
     }
 
 
+def _official_class_assignments(db: OrmSession, klass: Class) -> list[Assignment]:
+    return list(db.scalars(
+        select(Assignment).where(
+            Assignment.class_id == klass.id,
+            Assignment.kind != "placement",
+            Assignment.source != "self",
+            Assignment.status == "published",
+        ).order_by(Assignment.created_at.desc(), Assignment.id.desc())
+    ))
+
+
 def class_report(db: OrmSession, klass: Class) -> dict:
-    students = db.execute(
+    now = datetime.utcnow()
+    students = list(db.scalars(
         select(User).join(Enrollment, Enrollment.student_id == User.id)
         .where(Enrollment.class_id == klass.id, Enrollment.status == "active")
-    ).scalars().all()
+        .order_by(User.full_name, User.email)
+    ))
+    assignments = _official_class_assignments(db, klass)
+    assignment_ids = [a.id for a in assignments]
+
+    recs_map: dict[tuple[int, int], AssignmentRecipient] = {}
+    if assignment_ids:
+        for r in db.scalars(select(AssignmentRecipient).where(AssignmentRecipient.assignment_id.in_(assignment_ids))):
+            recs_map[(r.assignment_id, r.student_id)] = r
+
+    subs_map: dict[tuple[int, int], list[Submission]] = {}
+    if assignment_ids:
+        for sub in db.scalars(
+            select(Submission).where(Submission.assignment_id.in_(assignment_ids))
+            .order_by(Submission.attempt_no.asc(), Submission.id.asc())
+        ):
+            subs_map.setdefault((sub.assignment_id, sub.student_id), []).append(sub)
+
+    assignment_summary = []
+    for a in assignments:
+        a_counts = {
+            "assignment_id": a.id, "title": a.title, "kind": a.kind, "policy": a.policy,
+            "assigned": 0, "submitted": 0, "on_time": 0, "late": 0,
+            "overdue_missing": 0, "awaiting_grade": 0, "graded": 0,
+        }
+        for s in students:
+            rec = recs_map.get((a.id, s.id)) if a.source == "teacher" else None
+            if a.source == "teacher" and rec is None:
+                continue
+            st = asg_svc.student_assignment_status(a, rec, subs_map.get((a.id, s.id), []), now)
+            if st["exempt"]:
+                continue
+            a_counts["assigned"] += 1
+            if st["submitted"]:
+                a_counts["submitted"] += 1
+                a_counts["on_time" if st["on_time"] else "late"] += 1
+            elif st["overdue"]:
+                a_counts["overdue_missing"] += 1
+            if st["awaiting_grade"]:
+                a_counts["awaiting_grade"] += 1
+            elif st["official_score"] is not None:
+                a_counts["graded"] += 1
+        assignment_summary.append(a_counts)
 
     rows = []
     for s in students:
-        subs = db.execute(
-            select(Submission).join(Assignment, Assignment.id == Submission.assignment_id)
-            .where(Assignment.class_id == klass.id, Submission.student_id == s.id,
-                   Submission.final_score.is_not(None))
-        ).scalars().all()
-        scores = [x.final_score for x in subs]
-        avg = round(sum(scores) / len(scores), 1) if scores else None
+        official_scores: list[float] = []
+        submitted_assignments = 0
+        total_attempts = 0
+        overdue_missing = 0
+        for a in assignments:
+            rec = recs_map.get((a.id, s.id)) if a.source == "teacher" else None
+            if a.source == "teacher" and rec is None:
+                continue
+            st = asg_svc.student_assignment_status(a, rec, subs_map.get((a.id, s.id), []), now)
+            if st["exempt"]:
+                continue
+            if st["submitted"]:
+                submitted_assignments += 1
+                total_attempts += st["attempts_used"]
+            elif st["overdue"]:
+                overdue_missing += 1
+            if st["official_score"] is not None:
+                official_scores.append(st["official_score"])
+
+        avg = round(sum(official_scores) / len(official_scores), 1) if official_scores else None
+        reasons = []
+        if avg is not None and avg < PASS_MARK:
+            reasons.append(f"Điểm TB {avg}/10")
+        if overdue_missing > 0:
+            reasons.append(f"Thiếu {overdue_missing} bài quá hạn")
         rows.append({
             "student": s,
-            "attempts": len(subs),
+            "submitted_assignments": submitted_assignments,
+            "attempts": total_attempts,
+            "overdue_missing": overdue_missing,
             "avg": avg,
-            "minutes": _minutes(db, s.id),
-            "needs_help": avg is not None and avg < PASS_MARK,
+            "minutes": round((db.scalar(select(func.coalesce(func.sum(StudyEvent.seconds), 0)).where(
+                StudyEvent.student_id == s.id, StudyEvent.class_id == klass.id)) or 0) / 60),
+            "reasons": reasons,
+            "needs_help": bool(reasons),
         })
 
+    lesson_rows = db.execute(select(Lesson.id, Lesson.title).join(Unit).where(
+        Unit.grade == klass.grade).order_by(Unit.order_no, Lesson.order_no, Lesson.id)).all()
+    counts = dict(db.execute(
+        select(StudyEvent.lesson_id, func.count(func.distinct(StudyEvent.student_id)))
+        .join(Enrollment, Enrollment.student_id == StudyEvent.student_id)
+        .where(Enrollment.class_id == klass.id, Enrollment.status == "active",
+               StudyEvent.class_id == klass.id, StudyEvent.percent >= 100)
+        .group_by(StudyEvent.lesson_id)
+    ).all())
+    completion = [{"lesson_id": lid, "title": title, "done": counts.get(lid, 0), "total": len(students),
+                   "percent": round(100 * counts.get(lid, 0) / len(students), 1) if students else None}
+                  for lid, title in lesson_rows]
     with_score = [r["avg"] for r in rows if r["avg"] is not None]
     return {
         "klass": klass,
-        "rows": sorted(rows, key=lambda r: (r["avg"] is None, r["avg"] or 0)),
+        "lesson_completion": completion,
+        "assignment_summary": assignment_summary,
+        "rows": sorted(rows, key=lambda r: (not r["needs_help"], r["avg"] is None, r["avg"] or 0)),
         "class_avg": round(sum(with_score) / len(with_score), 1) if with_score else None,
         "needs_help": [r for r in rows if r["needs_help"]],
+        "missing_work": [r for r in rows if r["overdue_missing"] > 0],
         "students": len(rows),
     }
 
@@ -178,10 +418,12 @@ def class_csv(db: OrmSession, klass: Class) -> str:
     report = class_report(db, klass)
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Học sinh", "Email", "CEFR", "Số bài đã nộp", "Điểm trung bình", "Phút học"])
+    writer.writerow(["Học sinh", "Email", "CEFR", "Số bài đã nộp", "Số lượt nộp",
+                     "Bài quá hạn chưa nộp", "Điểm trung bình", "Phút học"])
     for r in report["rows"]:
         writer.writerow([
             r["student"].full_name or "", r["student"].email, r["student"].cefr_level or "",
-            r["attempts"], r["avg"] if r["avg"] is not None else "", r["minutes"],
+            r["submitted_assignments"], r["attempts"], r["overdue_missing"],
+            r["avg"] if r["avg"] is not None else "", r["minutes"],
         ])
     return buf.getvalue()

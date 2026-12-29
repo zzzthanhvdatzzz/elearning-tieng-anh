@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Chấm bài nói</h1>
+{% for item in items %}
+<p><a href="/teacher/speaking/{{ item.id }}">{{ item.student }} · {{ item.lesson }} · Bài nói</a></p>
+{% else %}<p>Không có bài nói đang chờ chấm.</p>{% endfor %}
+{% endblock %}

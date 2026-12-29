@@ -47,7 +47,7 @@ def practice_exam(lesson_id: int, request: Request,
          "materials": svc.practice_materials(state),
          "items": _with_options(state["questions"]), "attempts_left": state["attempts_left"],
          "attempt_no": state["attempts_used"] + 1, "assignment": state["assignment"],
-         "max_attempts": state["assignment"].max_attempts},
+         "max_attempts": state["max_attempts"]},
     )
 
 
@@ -74,7 +74,7 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
              "materials": svc.practice_materials(state),
              "items": _with_options(state["questions"]),
              "attempts_left": state["attempts_left"], "attempt_no": state["attempts_used"] + 1,
-             "max_attempts": state["assignment"].max_attempts, "assignment": state["assignment"]},
+             "max_attempts": state["max_attempts"], "assignment": state["assignment"]},
             status_code=409,
         )
     query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
@@ -85,16 +85,18 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
 def practice_result(lesson_id: int, request: Request,
                     user: User = Depends(role_required("student")),
                     db: OrmSession = Depends(get_db), assignment_id: int | None = None):
-    state = svc.practice_state(db, user, lesson_id, assignment_id)
+    state = svc.practice_state(db, user, lesson_id, assignment_id, allow_withdrawn=True)
     if state is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
 
     last = state["last"]
     review = svc.submission_review(db, last) if last is not None else []
+    asg = state["assignment"]
     return templates.TemplateResponse(
         request, "practice_result.html",
         {"user": user, "title": "Kết quả luyện tập", "lesson": state["lesson"],
-         "submission": last, "review": review, "assignment": state["assignment"],
-         "history": svc.history(db, user, lesson_id, state["assignment"].id),
-         "attempts_left": state["attempts_left"]},
+         "submission": last, "review": review, "assignment": asg,
+         "history": svc.history(db, user, lesson_id, asg.id if asg is not None else None),
+         "attempts_left": state["attempts_left"],
+         "answers_hidden": svc.answers_hidden(asg, state["attempts_left"])},
     )

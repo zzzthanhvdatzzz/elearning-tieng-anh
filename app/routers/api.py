@@ -83,6 +83,8 @@ def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     password = str(payload.get("password", ""))
     join_code = str(payload.get("join_code", "")).strip().upper()
     full_name = str(payload.get("full_name", "")).strip()
+    from app.services.security import valid_email
+    if not valid_email(email): raise HTTPException(422, detail="Email không hợp lệ.")
 
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
@@ -107,6 +109,8 @@ def api_register_parent(payload: dict = Body(...), db: OrmSession = Depends(get_
     email = str(payload.get("email", "")).strip().lower()
     password = str(payload.get("password", ""))
     full_name = str(payload.get("full_name", "")).strip()
+    from app.services.security import valid_email
+    if not valid_email(email): raise HTTPException(422, detail="Email không hợp lệ.")
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
     if len(password) < 8:
@@ -156,7 +160,7 @@ def api_units(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     plan = learning_svc.units_for_student(db, user)
-    nxt = learning_svc.next_lesson(db, user)
+    nxt = learning_svc.next_lesson(db, user, plan)
     return {
         "next": ({"id": nxt["lesson"].id, "title": nxt["lesson"].title} if nxt else None),
         "summary": learning_svc.progress_summary(db, user),
@@ -184,7 +188,7 @@ def api_lesson(lesson_id: int, user: User = Depends(api_user), db: OrmSession = 
         "unit": data["unit"].title, "content": data["content"],
         "transcript": lesson.transcript, "audio_url": lesson.audio_url,
         "percent": data["percent"], "seconds": data["seconds"],
-        "question_count": data["question_count"],
+        "question_count": data["question_count"], "sections": data["sections"],
     }
 
 
@@ -195,12 +199,12 @@ def api_progress(lesson_id: int, payload: dict = Body(...),
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     if learning_svc.lesson_detail(db, user, lesson_id) is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học")
-    return learning_svc.add_progress(
-        db, user, lesson_id,
-        seconds=int(payload.get("seconds") or 0),
-        percent=int(payload["percent"]) if payload.get("percent") is not None else None,
-        completed=bool(payload.get("completed")),
-    )
+    try:
+        return learning_svc.add_progress(db, user, lesson_id, seconds=int(payload.get("seconds") or 0),
+            percent=int(payload["percent"]) if payload.get("percent") is not None else None,
+            completed=payload.get("completed") is True, sections=payload.get("sections"), event_id=payload.get("event_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Dữ liệu thời gian học không hợp lệ.")
 
 
 @router.get("/assignments")
@@ -210,19 +214,50 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
     return {"items": [
         {"id": t["assignment"].id, "title": t["assignment"].title,
          "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
-         "deadline": asg_svc.deadline_iso(t["assignment"].deadline),
-         "max_attempts": t["assignment"].max_attempts,
+         "status": t["assignment"].status, "state": t["state"], "policy": t["policy"],
+         "deadline": asg_svc.deadline_iso(t["deadline"]),
+         "max_attempts": t["max_attempts"],
          "attempts_used": t["attempts_used"], "attempts_left": t["attempts_left"],
-         "best": t["best"], "overdue": t["overdue"]}
+         "best": t["official_score"], "official_score": t["official_score"],
+         "latest_score": t["latest_score"], "submitted": t["submitted"],
+         "on_time": t["on_time"], "overdue": t["overdue"],
+         "awaiting_grade": t["awaiting_grade"], "needs_revision": t["needs_revision"],
+         "needs_action": t["needs_action"]}
         for t in asg_svc.student_todo(db, user)
     ]}
 
 
-def _practice_result(db: OrmSession, submission: Submission, attempts_left: int) -> dict:
+def _late_penalty_percent(late_days: int) -> int:
+    if late_days <= 0:
+        return 0
+    return 100 if late_days > 3 else late_days * 10
+
+
+def _practice_result(
+    db: OrmSession, submission: Submission, attempts_left: int,
+    *, assignment: Assignment | None = None, official_score: float | None = None,
+    attempts_used: int | None = None,
+) -> dict:
+    assignment = assignment or db.get(Assignment, submission.assignment_id)
+    hide = practice_svc.answers_hidden(assignment, attempts_left)
     review = practice_svc.submission_review(db, submission)
+    eff_deadline = asg_svc.effective_deadline(db, assignment, submission.student_id) if assignment else None
     return {
         "submission_id": submission.id,
+        "assignment_id": submission.assignment_id,
+        "attempt_no": submission.attempt_no,
+        "attempts_used": attempts_used if attempts_used is not None else submission.attempt_no,
+        "submitted_at": asg_svc.deadline_iso(submission.submitted_at),
+        "deadline": asg_svc.deadline_iso(eff_deadline),
+        "raw_score": submission.auto_score,
+        "late_days": submission.late_days,
+        "penalty_percent": _late_penalty_percent(submission.late_days),
         "score": submission.final_score,
+        "attempt_score": submission.final_score,
+        "official_score": official_score if official_score is not None else submission.final_score,
+        "policy": assignment.policy if assignment else "best",
+        "is_self": bool(assignment and assignment.source == "self"),
+        "answers_hidden": hide,
         "correct": sum(1 for row in review if row["is_correct"]),
         "total": len(review),
         "review": [
@@ -231,9 +266,9 @@ def _practice_result(db: OrmSession, submission: Submission, attempts_left: int)
                 "prompt": row["question"].prompt,
                 "options": json.loads(row["question"].options or "[]"),
                 "chosen": row["choice"],
-                "correct_key": row["question"].correct_key,
-                "is_correct": row["is_correct"],
-                "explanation": row["question"].explanation,
+                "correct_key": "" if hide else row["question"].correct_key,
+                "is_correct": None if hide else row["is_correct"],
+                "explanation": "" if hide else row["question"].explanation,
             }
             for row in review
         ],
@@ -250,14 +285,37 @@ def api_assignment_result(assignment_id: int, user: User = Depends(api_user),
     if latest is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp.")
     assignment, submission = latest
+    all_subs = list(db.scalars(
+        select(Submission).where(Submission.assignment_id == assignment.id, Submission.student_id == user.id)
+        .order_by(Submission.attempt_no.asc(), Submission.id.asc())
+    ))
+    rec = asg_svc.recipient_of(db, assignment.id, user.id) if assignment.source == "teacher" else None
+    st = asg_svc.student_assignment_status(assignment, rec, all_subs)
     result = {
         "title": assignment.title,
         "kind": assignment.kind,
+        "policy": assignment.policy,
+        "status": submission.status,
         "attempt_no": submission.attempt_no,
-        "score": submission.final_score,
+        "attempts_used": st["attempts_used"],
+        "attempts_left": st["attempts_left"],
+        "official_score": st["official_score"],
+        "attempt_score": submission.final_score,
+        "score": st["official_score"] if st["official_score"] is not None else submission.final_score,
+        "raw_score": submission.auto_score if assignment.kind == "practice" else submission.teacher_score,
+        "late_days": submission.late_days,
+        "penalty_percent": _late_penalty_percent(submission.late_days),
+        "submitted_at": asg_svc.deadline_iso(submission.submitted_at),
+        "deadline": asg_svc.deadline_iso(st["deadline"]),
+        "on_time": st["on_time"],
     }
     if assignment.kind == "practice":
-        result.update(_practice_result(db, submission, max(0, assignment.max_attempts - submission.attempt_no)))
+        pr = _practice_result(
+            db, submission, st["attempts_left"],
+            assignment=assignment, official_score=st["official_score"], attempts_used=st["attempts_used"],
+        )
+        pr["score"] = st["official_score"] if st["official_score"] is not None else submission.final_score
+        result.update(pr)
     else:
         graded = submission.status == "graded"
         _, labels = grading_svc.criteria_for(assignment.kind)
@@ -284,12 +342,18 @@ def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession 
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
     lesson = state["lesson"]
     questions = state["questions"]
-    # The listening transcript and answer keys are omitted from the quiz.
+    a = state["assignment"]
     return {
         "lesson": {"id": lesson.id, "title": lesson.title},
+        "title": a.title if a is not None else f"Tự luyện — {lesson.title}",
+        "is_self": state["is_self"],
+        "policy": state["policy"],
+        "deadline": asg_svc.deadline_iso(state["deadline"]),
+        "hide_answers": state["hide_answers"],
         "materials": practice_svc.practice_materials(state),
-        "assignment_id": state["assignment"].id,
-        "attempts_left": state["attempts_left"], "max_attempts": state["assignment"].max_attempts,
+        "assignment_id": a.id if a is not None else None,
+        "attempts_used": state["attempts_used"],
+        "attempts_left": state["attempts_left"], "max_attempts": state["max_attempts"],
         "questions": [{"id": q.id, "prompt": q.prompt, "options": json.loads(q.options or "[]")}
                       for q in questions],
     }
@@ -309,9 +373,20 @@ def api_practice_submit(lesson_id: int, payload: dict = Body(...),
         except (TypeError, ValueError):
             continue
 
-    submission, error = practice_svc.submit_practice(db, user, lesson_id, answers, assignment_id)
+    submission, error = practice_svc.submit_practice(
+        db, user, lesson_id, answers, assignment_id, request_id=payload.get("request_id"),
+    )
     if error:
         raise HTTPException(status_code=409, detail=error)
 
     assignment = db.get(Assignment, submission.assignment_id)
-    return _practice_result(db, submission, max(0, assignment.max_attempts - submission.attempt_no))
+    all_subs = list(db.scalars(
+        select(Submission).where(Submission.assignment_id == assignment.id, Submission.student_id == user.id)
+        .order_by(Submission.attempt_no.asc(), Submission.id.asc())
+    ))
+    rec = asg_svc.recipient_of(db, assignment.id, user.id) if assignment.source == "teacher" else None
+    st = asg_svc.student_assignment_status(assignment, rec, all_subs)
+    return _practice_result(
+        db, submission, st["attempts_left"],
+        assignment=assignment, official_score=st["official_score"], attempts_used=st["attempts_used"],
+    )

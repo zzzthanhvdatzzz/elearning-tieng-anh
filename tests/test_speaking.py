@@ -55,7 +55,8 @@ def test_nop_file_tao_ban_ghi_va_cho_giao_vien_cham(student, db, student_client)
     assert result.json()["audio_url"] == f"/audio/{sub.id}"
     assert result.json()["attempt_no"] == 1
     assert result.json()["score"] is None
-    assert f'/speaking/{lesson.id}/result?assignment_id={sub.assignment_id}"' in student_client.get("/assignments").text
+    # Tự luyện bài nói không xuất hiện trong danh sách bài giao của lớp
+    assert f'/speaking/{lesson.id}/result?assignment_id={sub.assignment_id}"' not in student_client.get("/assignments").text
 
 
 def test_chan_file_qua_lon(student, db, student_client):
@@ -115,9 +116,13 @@ def test_admin_khong_nghe_duoc_audio_goc(student, db, student_client):
 def test_bai_noi_vao_hang_doi_cham_cua_giao_vien(student, db, student_client, teacher_client):
     lesson = _setup(db)
     _upload(student_client, lesson.id)
-    queue = teacher_client.get("/teacher/writing")
-    assert queue.status_code == 200
+    writing = teacher_client.get("/teacher/writing")
+    queue = teacher_client.get("/teacher/speaking")
+    assert writing.status_code == queue.status_code == 200
     assert "Bài nói" in queue.text
+    assert teacher_client.get("/api/teacher/submissions").json()["items"] == []
+    row = teacher_client.get("/api/teacher/speaking").json()["items"][0]
+    assert teacher_client.get(f"/teacher/speaking/{row['id']}").status_code == 200
 
 
 def test_het_luot_thi_khong_nop_them_duoc(student, db, student_client):

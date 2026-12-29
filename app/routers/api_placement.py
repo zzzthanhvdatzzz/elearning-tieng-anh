@@ -39,6 +39,8 @@ def _options_of(q: Question) -> list[str]:
 
 
 def _result_payload(db: OrmSession, sub: Submission, questions: list[Question]) -> dict:
+    from app.services.practice import snapshot_questions
+    questions = snapshot_questions(sub,questions)
     detail = [{"question_id": a.question_id, "is_correct": a.is_correct} for a in sub.answers]
     parts = svc.part_scores(detail, questions)
     rubric = grading_svc.rubric_of(db, sub.id) if sub.status == "graded" else {}
@@ -154,7 +156,10 @@ def submit_placement_api(payload: dict = Body(...), user: User = Depends(student
     if not answers:
         raise HTTPException(status_code=422, detail="Chưa có câu trả lời nào được gửi lên.")
 
-    sub, error = svc.submit_placement(db, user, answers, str(payload.get("essay", "")))
+    essay = payload.get("essay")
+    if not isinstance(essay,str) or not essay.strip():
+        raise HTTPException(422,"Cần nộp bài viết kiểm tra đầu vào.")
+    sub, error = svc.submit_placement(db, user, answers, essay)
     if error:
         status_code = 409 if "BR4" in error or "đã làm" in error else 422
         raise HTTPException(status_code=status_code, detail=error)
@@ -222,7 +227,8 @@ def teacher_placement_detail(submission_id: int, user: User = Depends(teacher_on
     asg = db.get(Assignment, sub.assignment_id)
     if asg is None or asg.kind != "placement":
         raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra đầu vào")
-    questions = svc.placement_questions(db)
+    from app.services.practice import snapshot_questions
+    questions = snapshot_questions(sub,svc.placement_questions(db))
     ans_map = {a.question_id: a for a in sub.answers}
     detail = [{"question_id": a.question_id, "is_correct": a.is_correct} for a in sub.answers]
     student = db.get(User, sub.student_id)
@@ -272,24 +278,21 @@ def teacher_placement_grade(submission_id: int, payload: dict = Body(...),
     asg = db.get(Assignment, sub.assignment_id)
     if asg is None or asg.kind != "placement":
         raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra đầu vào")
+    rubric = {c: payload[c] for c in svc.RUBRIC_CRITERIA if c in payload}
     try:
-        rubric = {
-            c: float(payload[c])
-            for c in svc.RUBRIC_CRITERIA
-            if c in payload and payload[c] is not None
-        }
         level_override = int(payload.get("level_override") or 0)
     except (TypeError, ValueError):
-        raise HTTPException(status_code=422, detail="Điểm rubric hoặc mức điều chỉnh không hợp lệ")
+        raise HTTPException(status_code=422, detail="Mức điều chỉnh trình độ không hợp lệ")
 
+    comment = payload.get("comment", "")
     student, error = svc.grade_placement(
-        db, sub, rubric, user, level_override=level_override, reason=str(payload.get("comment", ""))
+        db, sub, rubric, user, level_override=level_override, reason=comment
     )
     if error:
         raise HTTPException(status_code=422, detail=error)
     return {
         "ok": True,
-        "cefr": student.cefr_level if student else sub.cefr_proposed,
+        "cefr": sub.cefr_proposed,
         "final_score": sub.final_score,
     }
 

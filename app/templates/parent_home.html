@@ -7,12 +7,11 @@
 
 <div class="card">
   <h2>Liên kết với tài khoản của con</h2>
-  <p class="muted">Nhập email học sinh đã đăng ký. Giáo viên chủ nhiệm bộ môn sẽ duyệt trước khi
-  bạn xem được dữ liệu (BR3).</p>
+  <p class="muted">Nhập mã do học sinh tạo cho đúng tài khoản phụ huynh. Giáo viên sẽ duyệt trước khi bạn xem báo cáo.</p>
   <form method="post" action="/parent/link" class="form">
     <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
-    <label>Email của con
-      <input type="email" name="student_email" required placeholder="hs@truong.edu.vn">
+    <label>Mã mời của học sinh
+      <input type="text" name="invite_code" required autocomplete="off">
     </label>
     <button type="submit">Gửi yêu cầu liên kết</button>
   </form>

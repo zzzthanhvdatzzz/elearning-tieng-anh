@@ -31,6 +31,9 @@ def add_missing_columns() -> list[str]:
     from sqlalchemy import text
 
     wanted = {
+        "submissions": {"question_snapshot": "TEXT"},
+        "assignments": {"placement_term": "VARCHAR(40)"},
+        "parent_links": {"student_authorized_at": "TIMESTAMP"},
         "users": {
             "extra_roles": "VARCHAR(64) DEFAULT ''",
         },

@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 
+from openpyxl import load_workbook
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as OrmSession
 
@@ -36,6 +37,8 @@ def list_users(db: OrmSession, role: str | None = None, q: str = "") -> list[Use
 def create_user(db: OrmSession, email: str, full_name: str, role: str,
                 password: str) -> tuple[User | None, str | None]:
     email = email.strip().lower()
+    from app.services.security import valid_email
+    if not valid_email(email): return None, "Email không hợp lệ."
     if role not in ROLES:
         return None, "Vai trò không hợp lệ."
     if len(password) < 8:
@@ -115,8 +118,6 @@ def set_extra_roles(db: OrmSession, user_id: int, extra_roles: list[str],
 
 def import_questions(db: OrmSession, lesson: Lesson, file_bytes: bytes) -> dict:
     """Đọc file .xlsx, thêm câu hỏi hợp lệ, trả báo cáo lỗi theo từng dòng."""
-    from openpyxl import load_workbook
-
     try:
         wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as exc:  # noqa: BLE001
@@ -133,7 +134,7 @@ def import_questions(db: OrmSession, lesson: Lesson, file_bytes: bytes) -> dict:
     if missing:
         return {"added": 0, "errors": [{"row": 1,
                 "reason": "Thiếu cột: " + ", ".join(missing)}]}
-    index = {name: header.index(name) for name in IMPORT_COLUMNS}
+    index = {name: header.index(name) for name in [*IMPORT_COLUMNS, "lesson_code", "qtype"] if name in header}
 
     added, errors = 0, []
     existing = db.execute(select(Question.order_no).where(Question.lesson_id == lesson.id)).scalars().all()
@@ -147,10 +148,15 @@ def import_questions(db: OrmSession, lesson: Lesson, file_bytes: bytes) -> dict:
         skill = str(values["skill"] or "").strip().lower()
         prompt = str(values["prompt"] or "").strip()
         key = str(values["correct_key"] or "").strip().upper()
-        options = [str(values[f"option_{k}"] or "").strip() for k in ("a", "b", "c", "d")]
+        options = [str(values[f"option_{k}"]).strip() if values[f"option_{k}"] is not None else ""
+                   for k in ("a", "b", "c", "d")]
 
         reason = None
-        if skill not in SKILLS:
+        if values.get("lesson_code") and str(values["lesson_code"]).strip() != lesson.code:
+            reason = "lesson_code không khớp bài học đã chọn"
+        elif values.get("qtype") and str(values["qtype"]).strip().lower() != "mcq":
+            reason = "qtype phải là mcq"
+        elif skill not in SKILLS:
             reason = f"skill '{skill}' không hợp lệ (phải là {', '.join(SKILLS)})"
         elif not prompt:
             reason = "thiếu nội dung câu hỏi"

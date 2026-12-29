@@ -76,6 +76,9 @@ def register(
 ):
     email = email.strip().lower()
 
+    from app.services.security import valid_email
+    if not valid_email(email):
+        return _render_error(request,"auth_register.html","Email không hợp lệ.",422,email=email,full_name=full_name,join_code=join_code)
     # AC1.1 — email đã tồn tại thì không tạo (BR1)
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         return _render_error(request, "auth_register.html", "Email này đã được đăng ký", 409,
@@ -126,6 +129,9 @@ def register_parent(request: Request,
                     full_name: str = Form(""),
                     db: OrmSession = Depends(get_db)):
     email = email.strip().lower()
+    from app.services.security import valid_email
+    if not valid_email(email):
+        return _render_error(request,"auth_register_parent.html","Email không hợp lệ.",422,email=email,full_name=full_name)
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         return _render_error(request, "auth_register_parent.html", "Email này đã được đăng ký", 409,
                              email=email, full_name=full_name)

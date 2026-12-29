@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Chấm bài nói</h1>
+<p>{{ item.student }} · {{ item.lesson }}</p>
+{% if item.audio %}<audio controls src="/audio/{{ item.id }}"></audio>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if item.status == "awaiting_teacher" %}
+<form method="post" action="/teacher/speaking/{{ item.id }}/grade">
+<input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
+{% for name,label in labels.items() %}<label>{{label}}<input type="number" name="{{name}}" min="0" max="2.5" step="0.1" required></label>{% endfor %}
+<label>Nhận xét<textarea name="comment"></textarea></label><button type="submit">Trả bài</button>
+</form>
+{% else %}<p>Điểm: {{ item.score }}</p>{% endif %}
+{% endblock %}

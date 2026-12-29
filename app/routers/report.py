@@ -39,10 +39,12 @@ def student_report(student_id: int, request: Request, user: User = Depends(role_
     student = db.get(User, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy học sinh")
+    from app.services.placement import active_class
+    scope=active_class(db,student_id).id if user.id!=student_id and not has_role(user,"admin") else None
     return templates.TemplateResponse(
         request, "report_student.html",
         {"user": user, "title": "Báo cáo học sinh",
-         "is_self": user.id == student_id, "report": svc.student_report(db, student),
+         "is_self": user.id == student_id, "report": svc.student_report(db, student,class_id=scope),
          "labels": svc.SKILL_LABELS},
     )
 

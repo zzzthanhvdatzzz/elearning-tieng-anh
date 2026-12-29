@@ -36,6 +36,47 @@ def audio_response_path(relative: str) -> Path:
     return Path(BASE_DIR) / "data" / "uploads" / relative
 
 
+def has_audio(path: str | None) -> bool:
+    if not path:
+        return False
+    try:
+        if object_storage.remote(path):
+            metadata = object_storage.client().head_object(Bucket=object_storage.BUCKET, Key=path)
+            return metadata["ContentLength"] > 0
+        file = audio_response_path(path)
+        return file.is_file() and file.stat().st_size > 0
+    except Exception:
+        # Không cho chấm khi kho tệp lỗi, vẫn giữ đường dẫn để thử lại.
+        return False
+
+
+def remove_audio(db, sub) -> bool:
+    from app.services import notify
+
+    if not sub.audio_path or not delete_audio_file(sub.audio_path):
+        return False
+    sub.audio_path = None
+    if sub.status == "awaiting_teacher":
+        sub.status = "audio_removed"
+        notify.push(db, sub.student_id, f"Bản ghi bài nói #{sub.id} đã bị xoá",
+                    f"Bài #{sub.assignment_id} chưa chấm. Em được trả lại một lượt để nộp bản ghi mới.")
+    return True
+
+
+def delete_audio_file(path):
+    import logging
+    try:
+        if object_storage.remote(path):
+            result=object_storage.delete(path)
+            if result is False: raise OSError("remote removal failed")
+        else:
+            audio_response_path(path).unlink(missing_ok=True)
+        return True
+    except Exception:
+        logging.getLogger(__name__).warning("Audio removal failed; reference retained for retry")
+        return False
+
+
 def purge_old_audio(db, days: int = 150) -> dict:
     """BR10: xoá audio cũ hơn một học kỳ. Gọi từ job tuần."""
     from datetime import datetime, timedelta
@@ -45,20 +86,15 @@ def purge_old_audio(db, days: int = 150) -> dict:
     from app.models import Submission
 
     cutoff = datetime.utcnow() - timedelta(days=days)
-    removed = 0
+    removed = failed = 0
     rows = db.execute(
         select(Submission).where(Submission.audio_path.is_not(None),
-                                 Submission.submitted_at < cutoff)
+                                 Submission.submitted_at < cutoff).with_for_update()
     ).scalars()
     for sub in rows:
-        if object_storage.remote(sub.audio_path):
-            object_storage.delete(sub.audio_path)
-        else:
-            try:
-                audio_response_path(sub.audio_path).unlink(missing_ok=True)
-            except OSError:
-                pass
-        sub.audio_path = None
+        if not remove_audio(db, sub):
+            failed += 1
+            continue
         removed += 1
     db.commit()
-    return {"removed": removed}
+    return {"removed": removed, "failed": failed}

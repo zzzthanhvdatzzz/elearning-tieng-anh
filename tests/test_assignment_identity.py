@@ -84,7 +84,9 @@ def test_review_shows_latest_attempt_and_requires_submission_ownership(
     assert response.headers["cache-control"] == "private, no-store"
     saved = response.json()
     assert saved["submission_id"] == second["submission_id"]
-    assert saved["attempt_no"] == 2 and saved["score"] == 0
+    assert saved["attempt_no"] == 2
+    assert saved["policy"] == "best"
+    assert saved["official_score"] == 10 and saved["score"] == 10 and saved["attempt_score"] == 0
     assert saved["review"] == second["review"]
     assert all(q["chosen"] == second_answers[str(q["question_id"])] for q in saved["review"])
     assert all(q["options"] and q["correct_key"] and q["explanation"] for q in saved["review"])
@@ -99,7 +101,41 @@ def test_review_shows_latest_attempt_and_requires_submission_ownership(
     assert client_for(other.email).get(result_url).status_code == 404
 
 
-def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, teacher_client, db):
+def test_hidden_answers_are_released_only_after_final_attempt(
+    teaching_context, teacher_client, student_client,
+):
+    klass, lesson = teaching_context
+    created = teacher_client.post(f"/api/teacher/classes/{klass.id}/assignments", headers=HEADERS, json={
+        "title": "Hidden review", "lesson_id": lesson.id, "max_attempts": 2, "hide_answers": True,
+    })
+    assert created.status_code == 200
+    assignment_id = created.json()["id"]
+    query = f"?assignment_id={assignment_id}"
+    submit = f"/api/practice/{lesson.id}/submit{query}"
+    result = f"/api/assignments/{assignment_id}/result"
+    html = f"/practice/{lesson.id}/result{query}"
+    answers = {"answers": {str(q.id): q.correct_key for q in lesson.questions}}
+
+    response = student_client.post(submit, headers=HEADERS, json=answers)
+    assert response.status_code == 200
+    for payload in (response.json(), student_client.get(result).json()):
+        assert payload["answers_hidden"] is True
+        assert payload["score"] == 10
+        assert all(not row["correct_key"] and not row["explanation"] and row["is_correct"] is None
+                   for row in payload["review"])
+    hidden_page = student_client.get(html).text
+    assert "Giáo viên đang ẩn đáp án" in hidden_page
+    assert "Đáp án đúng:" not in hidden_page
+    assert "✓ đúng" not in hidden_page
+
+    assert student_client.post(submit, headers=HEADERS, json=answers).status_code == 200
+    visible = student_client.get(result).json()
+    assert visible["answers_hidden"] is False
+    assert all(row["correct_key"] and row["is_correct"] for row in visible["review"])
+    assert "Đáp án đúng:" in student_client.get(html).text
+
+
+def test_deadline_uses_vietnam_time_and_serializes_utc(teaching_context, student, teacher_client, db):
     klass, lesson = teaching_context
     local = (datetime.now(VIETNAM_TIME) + timedelta(hours=1)).replace(second=0, microsecond=0)
     expected = local.astimezone(timezone.utc).replace(tzinfo=None)

@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import os
 import secrets
+import re
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import Session as LoginSession
-from app.models import User
+from app.models import LoginHistory, User
 
 COOKIE_NAME = "sid"
 SECURE_COOKIES = (os.getenv("SECURE_COOKIES") == "1" or bool(os.getenv("VERCEL")))
@@ -52,6 +53,21 @@ def has_role(user: User | None, *roles: str) -> bool:
     return any(r in extras for r in roles)
 
 
+def valid_email(value):
+    return isinstance(value,str) and len(value)<=255 and bool(re.fullmatch(
+        r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",value))
+
+
+def recent_logins(db,user_id):
+    cutoff=datetime.utcnow()-timedelta(days=90)
+    return list(db.scalars(select(LoginHistory.at).where(LoginHistory.user_id==user_id,
+        LoginHistory.at>=cutoff).order_by(LoginHistory.at.desc(),LoginHistory.id.desc()).limit(20)))
+
+
+def purge_login_history(db,now=None):
+    db.execute(delete(LoginHistory).where(LoginHistory.at<(now or datetime.utcnow())-timedelta(days=90)))
+
+
 def hash_password(raw: str) -> str:
     return bcrypt.hashpw(raw.encode("utf-8"), bcrypt.gensalt(rounds=BCRYPT_COST)).decode("utf-8")
 
@@ -68,6 +84,8 @@ def create_session(db: OrmSession, user: User) -> str:
     expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=SESSION_HOURS)
     db.add(LoginSession(token=token, user_id=user.id, expires_at=expires))
     user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.add(LoginHistory(user_id=user.id,at=user.last_login_at))
+    purge_login_history(db)
     db.commit()
     return token
 

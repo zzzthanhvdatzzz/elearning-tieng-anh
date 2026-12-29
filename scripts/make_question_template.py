@@ -10,7 +10,7 @@ from openpyxl.styles import Font, Alignment
 from openpyxl.utils import get_column_letter
 
 HEADER = ["skill", "prompt", "option_a", "option_b", "option_c", "option_d",
-          "correct_key", "explanation"]
+          "correct_key", "explanation", "lesson_code", "qtype"]
 
 SAMPLES = [
     ["grammar", "My village ______ famous for its handicraft.", "is", "are", "be", "been",
@@ -32,6 +32,8 @@ GUIDE = [
     ("option_a … option_d", "Có", "Đúng bốn lựa chọn, không để trống ô nào."),
     ("correct_key", "Có", "A | B | C | D — trùng với vị trí đáp án đúng."),
     ("explanation", "Không", "Giải thích hiện cho học sinh sau khi nộp bài."),
+    ("lesson_code", "Không", "Nếu nhập, phải trùng mã của bài đang chọn trên giao diện."),
+    ("qtype", "Không", "mcq (trắc nghiệm bốn lựa chọn); bỏ trống cũng là mcq."),
     ("", "", ""),
     ("Quy tắc", "", "Dòng sai bị bỏ qua và liệt kê lý do; dòng đúng vẫn được nhập (AC15.2)."),
     ("Quy tắc", "", "Không sửa tên sheet, không thêm dòng tiêu đề phụ ở trên."),
@@ -52,9 +54,9 @@ def main() -> None:
         cell.font = Font(bold=True)
         cell.alignment = Alignment(vertical="center")
     for row in SAMPLES:
-        ws.append(row)
+        ws.append([*row, None, "mcq"])
 
-    widths = [12, 52, 18, 18, 18, 18, 12, 40]
+    widths = [12, 52, 18, 18, 18, 18, 12, 40, 16, 12]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A2"

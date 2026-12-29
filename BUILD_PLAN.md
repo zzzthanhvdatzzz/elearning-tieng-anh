@@ -3,6 +3,8 @@
 Mỗi mục dưới đây ứng với một mã đầu việc trong Bảng 4.1 và một cột mốc M1–M5.
 Làm đúng thứ tự này vì phụ thuộc đã ghi ở Phụ lục A.
 
+**Đối chiếu hiện tại:** Word được cung cấp đã có F4. Các nhận xét dưới đây là lịch sử; xem [ma trận mới, kết quả và cổng còn mở](docs/RELEASE_SCOPE.md).
+
 ## Vá báo cáo trước khi gõ dòng đầu (30 phút)
 
 1. **F4 bị thiếu trong Bảng 2.1.** Bảng nhảy F3 → F5 nhưng F4 (kiểm tra đầu vào) được

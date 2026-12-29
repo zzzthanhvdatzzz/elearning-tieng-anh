@@ -28,6 +28,13 @@ class User(Base):
         return f"<User {self.email} ({self.role})>"
 
 
+class LoginHistory(Base):
+    __tablename__ = "login_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True)
+    at: Mapped[datetime] = mapped_column(DateTime,index=True)
+
+
 class Session(Base):
     """Phiên server-side: đăng xuất/khoá tài khoản là xoá dòng → thu hồi ngay.
 

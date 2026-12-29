@@ -16,15 +16,20 @@
 
   <div class="card">
     <h2>Xem lại từng câu</h2>
+    {% if answers_hidden %}
+      <p class="muted">Giáo viên đang ẩn đáp án cho đến khi hết lượt làm bài.</p>
+    {% endif %}
     {% for r in review %}
-      <div class="q review {{ 'ok' if r.is_correct else 'bad' }}">
+      <div class="q review{% if not answers_hidden %} {{ 'ok' if r.is_correct else 'bad' }}{% endif %}">
         <p><b>{{ loop.index }}.</b> {{ r.question.prompt }}</p>
         <p class="muted">
-          Bạn chọn: <b>{{ r.choice or "—" }}</b> ·
-          Đáp án đúng: <b class="correct">{{ r.question.correct_key }}</b>
-          {% if r.is_correct %}<span class="done">✓ đúng</span>{% else %}<span class="wrong">✗ sai</span>{% endif %}
+          Bạn chọn: <b>{{ r.choice or "—" }}</b>
+          {% if not answers_hidden %}
+            · Đáp án đúng: <b class="correct">{{ r.question.correct_key }}</b>
+            {% if r.is_correct %}<span class="done">✓ đúng</span>{% else %}<span class="wrong">✗ sai</span>{% endif %}
+          {% endif %}
         </p>
-        {% if r.question.explanation %}
+        {% if not answers_hidden and r.question.explanation %}
           <p class="explain">Giải thích: {{ r.question.explanation }}</p>
         {% endif %}
       </div>
@@ -33,7 +38,7 @@
 
   <div class="card actions">
     {% if attempts_left > 0 %}
-      <a class="btn" href="/practice/{{ lesson.id }}?assignment_id={{ assignment.id }}">Làm lại (còn {{ attempts_left }} lượt)</a>
+      <a class="btn" href="/practice/{{ lesson.id }}{% if assignment %}?assignment_id={{ assignment.id }}{% endif %}">Làm lại (còn {{ attempts_left }} lượt)</a>
     {% else %}
       <p class="muted">Đã hết lượt làm bài. Nhờ giáo viên mở lại nếu cần (BR7).</p>
     {% endif %}
@@ -45,6 +50,6 @@
   </div>
 {% else %}
   <div class="card"><p>Bạn chưa làm bài luyện tập này.</p>
-    <p><a class="btn" href="/practice/{{ lesson.id }}?assignment_id={{ assignment.id }}">Làm bài</a></p></div>
+    <p><a class="btn" href="/practice/{{ lesson.id }}{% if assignment %}?assignment_id={{ assignment.id }}{% endif %}">Làm bài</a></p></div>
 {% endif %}
 {% endblock %}
