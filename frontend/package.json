@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:messages": "node tests/messages.test.mjs",
+    "test:messages": "node --test tests/messages.test.mjs tests/questionImport.test.mjs",
     "test:language": "node tests/language.test.cjs"
   },
   "dependencies": {
