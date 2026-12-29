@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session as OrmSession
 
@@ -14,6 +14,7 @@ from app.db import get_db
 from app.models import Assignment, Class, Lesson, Submission, User
 from app.routers.api import api_user
 from app.services import assignments as asg_svc
+from app.services.classwork_material import AuthoredQuestion
 from app.services import classes as cls_svc
 from app.services import grading as grading_svc
 from app.services import speaking_queue as speaking_q
@@ -144,6 +145,9 @@ class AssignmentCreate(BaseModel):
     hide_answers: bool = False
     request_id: str | None = None
     lesson_revision: str | None = None
+    authored_questions: list[AuthoredQuestion] | None = Field(default=None, max_length=20)
+    reading: str | None = Field(default=None, max_length=12000)
+    audio_key: str | None = Field(default=None, max_length=160)
 
 
 @router.post("/teacher/classes/{class_id}/assignments")
@@ -162,6 +166,7 @@ def create_assignment(class_id: int, payload: AssignmentCreate,
         student_ids=payload.student_ids, policy=payload.policy,
         instructions=payload.instructions, hide_answers=payload.hide_answers,
         request_id=payload.request_id, lesson_revision=payload.lesson_revision,
+        authored=payload.authored_questions, reading=payload.reading, audio_key=payload.audio_key,
     )
     if error:
         raise HTTPException(status_code=422, detail=error)
@@ -179,7 +184,7 @@ def attach_lesson(class_id: int, assignment_id: int, payload: AssignmentLesson,
     assignment = db.get(Assignment, assignment_id)
     if klass is None or assignment is None or assignment.class_id != class_id:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài giao.")
-    if assignment.lesson_id is not None:
+    if assignment.lesson_id is not None or assignment.standalone_practice:
         raise HTTPException(status_code=409, detail="Bài giao đã có bài học.")
     lesson = db.get(Lesson, payload.lesson_id)
     if error := asg_svc.validate_assignment_lesson(klass, lesson, assignment.kind):

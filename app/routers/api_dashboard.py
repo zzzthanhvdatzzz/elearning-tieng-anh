@@ -50,6 +50,7 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "todo_count": len(pending_todo),
             "todo": [{"id": t["assignment"].id, "title": t["assignment"].title,
                       "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
+                      "standalone_practice": t["assignment"].standalone_practice,
                       "state": t["state"], "policy": t["policy"],
                       "deadline": asg_svc.deadline_iso(t["deadline"]),
                       "attempts_left": t["attempts_left"],

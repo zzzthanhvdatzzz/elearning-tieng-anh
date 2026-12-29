@@ -21,6 +21,8 @@
           <td>
             {% if t.attempts_left <= 0 %}
               <span class="wrong">Hết lượt làm bài</span>
+            {% elif t.assignment.standalone_practice %}
+              <a class="btn" href="/assignments/{{ t.assignment.id }}/practice">{{ "Làm lại" if t.attempts_used else "Làm bài →" }}</a>
             {% elif t.assignment.lesson_id %}
               {% if t.assignment.kind == "writing" %}
                 {% set href = "/writing/" ~ t.assignment.lesson_id ~ "?assignment_id=" ~ t.assignment.id %}
@@ -37,7 +39,9 @@
             {% else %}
               <span class="muted">Giáo viên chưa gắn bài học</span>
             {% endif %}
-            {% if t.last and t.assignment.lesson_id %}
+            {% if t.last and t.assignment.standalone_practice %}
+              <a class="btn" href="/assignments/{{ t.assignment.id }}/practice/result">Xem kết quả</a>
+            {% elif t.last and t.assignment.lesson_id %}
               {% set route = t.assignment.kind if t.assignment.kind in ("writing", "speaking") else "practice" %}
               <a class="btn" href="/{{ route }}/{{ t.assignment.lesson_id }}/result?assignment_id={{ t.assignment.id }}">Xem kết quả</a>
             {% endif %}

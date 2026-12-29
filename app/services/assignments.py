@@ -79,8 +79,9 @@ def lesson_preview(lesson):
 
 def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts, kind="practice",
                       question_ids=None, *, student_ids=None, policy="best", instructions="",
-                      hide_answers=False, request_id=None, lesson_revision=None):
-    from app.services import audit, notify, placement, practice
+                      hide_answers=False, request_id=None, lesson_revision=None,
+                      authored=None, reading=None, audio_key=None):
+    from app.services import audit, classwork_material, notify, placement, practice
 
     if teacher.id != klass.teacher_id:
         return None, "Bạn không phụ trách lớp này."
@@ -95,32 +96,45 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         return None, "Số lần làm phải từ 1 đến 10."
     if not title.strip() or len(title.strip()) > 200 or policy not in ("best", "latest"):
         return None, "Kiểm tra tên bài (1–200 ký tự) và cách tính điểm."
-    if error := validate_assignment_lesson(klass, lesson, kind):
-        return None, error
-    preview = lesson_preview(lesson)
-    if lesson_revision and lesson_revision != preview["revision"]:
-        return None, "Đề đã thay đổi. Hãy tải lại và xem trước khi giao."
-    allowed = {q.id: q for q in lesson.questions}
-    if question_ids is not None and (kind != "practice" or not question_ids
-            or len(set(question_ids)) != len(question_ids) or not set(question_ids) <= allowed.keys()):
-        return None, "Hãy chọn các câu hỏi khác nhau trong bài học đã chọn."
+    if authored is not None:
+        if kind != "practice" or question_ids is not None or not 1 <= len(authored) <= 20:
+            return None, "Hãy soạn từ 1 đến 20 câu trắc nghiệm."
+        if any(len(set(q.options)) != 4 for q in authored):
+            return None, "Mỗi câu cần bốn phương án khác nhau."
+        if any(q.skill == "listening" for q in authored) and not audio_key:
+            return None, "Hãy tải file nghe cho câu hỏi nghe."
+        if any(q.skill == "reading" for q in authored) and not (reading or "").strip():
+            return None, "Hãy nhập đoạn đọc cho câu hỏi đọc hiểu."
+        preview = {"reading": (reading or "").strip() or None, "audio_url": None}
+        selected = [q.question(i) for i, q in enumerate(authored, 1)]
+        lesson = None
+    else:
+        if error := validate_assignment_lesson(klass, lesson, kind):
+            return None, error
+        preview = lesson_preview(lesson)
+        if lesson_revision and lesson_revision != preview["revision"]:
+            return None, "Đề đã thay đổi. Hãy tải lại và xem trước khi giao."
+        allowed = {q.id: q for q in lesson.questions}
+        if question_ids is not None and (kind != "practice" or not question_ids
+                or len(set(question_ids)) != len(question_ids) or not set(question_ids) <= allowed.keys()):
+            return None, "Hãy chọn các câu hỏi khác nhau trong bài học đã chọn."
+        selected = [allowed[q] for q in (question_ids or allowed)] if kind == "practice" else []
     active = set(db.scalars(select(Enrollment.student_id).where(
         Enrollment.class_id == klass.id, Enrollment.status == "active")))
     targets = active if student_ids is None else set(student_ids)
     if not targets or not targets <= active or (student_ids is not None and len(targets) != len(student_ids)):
         return None, "Hãy chọn ít nhất một học sinh đang học trong lớp, không trùng lặp."
-    selected = [allowed[q] for q in (question_ids or allowed)] if kind == "practice" else []
     if len(selected) > 20:
         return None, "Mỗi bài tối đa 20 câu. Hãy chia thành các bài ngắn."
     prompt = instructions.strip() or preview.get(f"{kind}_prompt", "")
     assignment = Assignment(
-        class_id=klass.id, teacher_id=teacher.id, kind=kind, lesson_id=lesson.id,
+        class_id=klass.id, teacher_id=teacher.id, kind=kind, lesson_id=lesson.id if lesson else None,
         title=title.strip(), deadline=deadline, max_attempts=max_attempts,
         weight_auto=float(kind == "practice"), weight_teacher=float(kind != "practice"),
         source="teacher", term=placement.configured_term(), instructions=prompt, policy=policy,
         request_id=key, hide_answers=kind == "practice" and hide_answers,
         materials=json.dumps({k:preview[k] for k in ("reading","audio_url")}, ensure_ascii=False),
-        question_snapshot=practice.question_snapshot(selected) if selected else None)
+        question_snapshot=practice.question_snapshot(selected) if selected and authored is None else None)
     db.add(assignment)
     try:
         db.flush()
@@ -130,7 +144,16 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         if previous:
             return previous, None
         raise
-    if selected:
+    if authored is not None:
+        db.add_all(selected)
+        db.flush()
+        assignment.question_snapshot = practice.question_snapshot(selected)
+        if audio_key:
+            prefix = classwork_material.audio_prefix(teacher.id, klass.id)
+            preview["audio_path"] = classwork_material.attach_audio(prefix, audio_key, assignment.id)
+            preview["audio_url"] = f"/api/assignments/{assignment.id}/audio"
+            assignment.materials = json.dumps(preview, ensure_ascii=False)
+    elif selected:
         attach_assignment_questions(db, assignment, lesson, question_ids)
     db.add_all(AssignmentRecipient(assignment_id=assignment.id, student_id=sid) for sid in targets)
     due = deadline_label(deadline) if deadline else "không có hạn"

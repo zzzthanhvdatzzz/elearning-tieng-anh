@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
 type Todo = {
-  id: number; title: string; kind: string; lesson_id: number | null;
+  id: number; title: string; kind: string; lesson_id: number | null; standalone_practice?: boolean;
   status?: string; state?: string; policy?: string;
   deadline: string | null; max_attempts: number;
   attempts_used: number; attempts_left: number;

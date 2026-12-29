@@ -28,6 +28,31 @@ def _with_options(questions) -> list[dict]:
     return [{"q": q, "options": json.loads(q.options or "[]")} for q in questions]
 
 
+def _practice_path(lesson_id: int | None, assignment_id: int | None, action: str = "") -> str:
+    if lesson_id is None:
+        return f"/assignments/{assignment_id}/practice{action}"
+    query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
+    return f"/practice/{lesson_id}{action}{query}"
+
+
+@router.get("/assignments/{assignment_id}/practice", response_class=HTMLResponse)
+def standalone_exam(assignment_id: int, request: Request, user: User = Depends(role_required("student")),
+                    db: OrmSession = Depends(get_db)):
+    return practice_exam(None, request, user, db, assignment_id)
+
+
+@router.post("/assignments/{assignment_id}/practice/submit")
+def standalone_submit(assignment_id: int, request: Request, form: FormData = Depends(form_data),
+                      user: User = Depends(role_required("student")), db: OrmSession = Depends(get_db)):
+    return practice_submit(None, request, form, user, db, assignment_id)
+
+
+@router.get("/assignments/{assignment_id}/practice/result", response_class=HTMLResponse)
+def standalone_result(assignment_id: int, request: Request, user: User = Depends(role_required("student")),
+                      db: OrmSession = Depends(get_db)):
+    return practice_result(None, request, user, db, assignment_id)
+
+
 @router.get("/practice/{lesson_id}", response_class=HTMLResponse)
 def practice_exam(lesson_id: int, request: Request,
                   user: User = Depends(role_required("student")),
@@ -38,13 +63,13 @@ def practice_exam(lesson_id: int, request: Request,
 
     # Đã hết lượt và đã có bài thì đưa thẳng về trang kết quả
     if state["attempts_left"] <= 0 and state["last"] is not None:
-        query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
-        return RedirectResponse(f"/practice/{lesson_id}/result{query}", status_code=303)
+        return RedirectResponse(_practice_path(lesson_id, assignment_id, "/result"), status_code=303)
 
     return templates.TemplateResponse(
         request, "practice_exam.html",
         {"user": user, "title": "Luyện tập", "lesson": state["lesson"],
          "materials": svc.practice_materials(state),
+         "submit_url": _practice_path(lesson_id, assignment_id, "/submit"),
          "items": _with_options(state["questions"]), "attempts_left": state["attempts_left"],
          "attempt_no": state["attempts_used"] + 1, "assignment": state["assignment"],
          "max_attempts": state["max_attempts"]},
@@ -72,13 +97,13 @@ def practice_submit(lesson_id: int, request: Request, form: FormData = Depends(f
             request, "practice_exam.html",
             {"user": user, "error": error, "lesson": state["lesson"],
              "materials": svc.practice_materials(state),
+             "submit_url": _practice_path(lesson_id, assignment_id, "/submit"),
              "items": _with_options(state["questions"]),
              "attempts_left": state["attempts_left"], "attempt_no": state["attempts_used"] + 1,
              "max_attempts": state["max_attempts"], "assignment": state["assignment"]},
             status_code=409,
         )
-    query = f"?assignment_id={assignment_id}" if assignment_id is not None else ""
-    return RedirectResponse(f"/practice/{lesson_id}/result{query}", status_code=303)
+    return RedirectResponse(_practice_path(lesson_id, assignment_id, "/result"), status_code=303)
 
 
 @router.get("/practice/{lesson_id}/result", response_class=HTMLResponse)
@@ -98,5 +123,6 @@ def practice_result(lesson_id: int, request: Request,
          "submission": last, "review": review, "assignment": asg,
          "history": svc.history(db, user, lesson_id, asg.id if asg is not None else None),
          "attempts_left": state["attempts_left"],
-         "answers_hidden": svc.answers_hidden(asg, state["attempts_left"])},
+         "answers_hidden": svc.answers_hidden(asg, state["attempts_left"]),
+         "exam_url": _practice_path(lesson_id, assignment_id)},
     )

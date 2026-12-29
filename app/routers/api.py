@@ -214,6 +214,7 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
     return {"items": [
         {"id": t["assignment"].id, "title": t["assignment"].title,
          "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
+         "standalone_practice": t["assignment"].standalone_practice,
          "status": t["assignment"].status, "state": t["state"], "policy": t["policy"],
          "deadline": asg_svc.deadline_iso(t["deadline"]),
          "max_attempts": t["max_attempts"],
@@ -335,6 +336,16 @@ def api_assignment_result(assignment_id: int, user: User = Depends(api_user),
 @router.get("/practice/{lesson_id}")
 def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession = Depends(get_db),
                  assignment_id: int | None = None):
+    return _practice_exam(lesson_id, assignment_id, user, db)
+
+
+@router.get("/assignments/{assignment_id}/practice")
+def api_standalone_practice(assignment_id: int, user: User = Depends(api_user),
+                            db: OrmSession = Depends(get_db)):
+    return _practice_exam(None, assignment_id, user, db)
+
+
+def _practice_exam(lesson_id, assignment_id, user, db):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     state = practice_svc.practice_state(db, user, lesson_id, assignment_id)
@@ -363,6 +374,16 @@ def api_practice(lesson_id: int, user: User = Depends(api_user), db: OrmSession 
 def api_practice_submit(lesson_id: int, payload: dict = Body(...),
                         user: User = Depends(api_user), db: OrmSession = Depends(get_db),
                         assignment_id: int | None = None):
+    return _submit_practice(lesson_id, assignment_id, payload, user, db)
+
+
+@router.post("/assignments/{assignment_id}/practice/submit")
+def api_standalone_practice_submit(assignment_id: int, payload: dict = Body(...),
+                                   user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
+    return _submit_practice(None, assignment_id, payload, user, db)
+
+
+def _submit_practice(lesson_id, assignment_id, payload, user, db):
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     raw = payload.get("answers") or {}

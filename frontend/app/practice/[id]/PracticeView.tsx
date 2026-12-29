@@ -11,7 +11,7 @@ import { api, ApiError, mediaUrl } from "@/lib/api";
 
 type Question = { id: number; prompt: string; options: string[] };
 type Exam = {
-  lesson: { id: number; title: string };
+  lesson: { id: number | null; title: string };
   title?: string;
   is_self?: boolean;
   policy?: string;
@@ -28,7 +28,7 @@ type Exam = {
 };
 const LETTERS = ["A", "B", "C", "D"];
 
-export default function PracticeView({ lessonId, assignmentId }: { lessonId: string; assignmentId?: string }) {
+export default function PracticeView({ lessonId, assignmentId }: { lessonId?: string; assignmentId?: string }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
@@ -37,17 +37,19 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const requestIdRef = useRef("");
+  const endpoint = lessonId ? `/api/practice/${lessonId}` : `/api/assignments/${assignmentId}/practice`;
+
 
   useEffect(() => {
     requestIdRef.current = crypto.randomUUID();
-    const query = assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
-    api<Exam>(`/api/practice/${lessonId}${query}`)
+    const query = lessonId && assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
+    api<Exam>(endpoint + query)
       .then(setExam)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) router.replace("/login");
         else setError(err instanceof ApiError ? err.message : "Lỗi tải đề");
       });
-  }, [lessonId, assignmentId, router]);
+  }, [endpoint, lessonId, assignmentId, router]);
 
   async function submit() {
     if (!exam || busy) return;
@@ -55,8 +57,8 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
     setError("");
     try {
       const targetId = assignmentId ?? (exam.assignment_id ? String(exam.assignment_id) : "");
-      const query = targetId ? `?assignment_id=${encodeURIComponent(targetId)}` : "";
-      const res = await api<PracticeResult>(`/api/practice/${lessonId}/submit${query}`, {
+      const query = lessonId && targetId ? `?assignment_id=${encodeURIComponent(targetId)}` : "";
+      const res = await api<PracticeResult>(`${endpoint}/submit${query}`, {
         method: "POST",
         body: JSON.stringify({ answers, request_id: requestIdRef.current }),
       });
@@ -123,14 +125,14 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId: str
       {materials?.audio_url && (
         <section className="card" aria-labelledby="practice-listening">
           <h2 id="practice-listening">{t("Phần nghe")}</h2>
-          <p className="muted">{t("Nghe đoạn âm thanh này để trả lời câu {1}.", materials.listening_questions.join(", "))}</p>
+          {materials.listening_questions.length > 0 && <p className="muted">{t("Nghe đoạn âm thanh này để trả lời câu {1}.", materials.listening_questions.join(", "))}</p>}
           <audio controls preload="none" src={mediaUrl(materials.audio_url)} aria-labelledby="practice-listening" />
         </section>
       )}
       {materials?.reading && (
         <section className="card" aria-labelledby="practice-reading">
           <h2 id="practice-reading">{t("Bài đọc")}</h2>
-          <p className="muted">{t("Đọc đoạn văn này để trả lời câu {1}.", materials.reading_questions.join(", "))}</p>
+          {materials.reading_questions.length > 0 && <p className="muted">{t("Đọc đoạn văn này để trả lời câu {1}.", materials.reading_questions.join(", "))}</p>}
           <p lang="en" style={{ whiteSpace: "pre-line" }}>{materials.reading}</p>
         </section>
       )}

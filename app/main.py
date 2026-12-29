@@ -47,6 +47,9 @@ app.include_router(api_class_revision.router)
 from app.routers import api_classwork  # noqa: E402
 
 app.include_router(api_classwork.router)
+from app.routers import api_classwork_audio  # noqa: E402
+
+app.include_router(api_classwork_audio.router)
 from app.routers import api_misc  # noqa: E402
 
 app.include_router(api_misc.router)

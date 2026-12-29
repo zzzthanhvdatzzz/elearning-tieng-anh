@@ -47,7 +47,7 @@ class Question(Base):
     __tablename__ = "questions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
     qtype: Mapped[str] = mapped_column(String(16), default="mcq")  # mcq|gap|essay
     skill: Mapped[str] = mapped_column(String(16), default="grammar")  # grammar|reading|listening
     prompt: Mapped[str] = mapped_column(Text)
@@ -56,4 +56,4 @@ class Question(Base):
     explanation: Mapped[str] = mapped_column(Text, default="")
     order_no: Mapped[int] = mapped_column(default=1)
 
-    lesson: Mapped[Lesson] = relationship(back_populates="questions")
+    lesson: Mapped[Lesson | None] = relationship(back_populates="questions")

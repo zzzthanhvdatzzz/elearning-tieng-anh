@@ -8,7 +8,9 @@ const demoPassword = "matkhau123";
 let browser;
 
 before(async () => {
-  browser = await chromium.launch();
+  browser = process.env.PLAYWRIGHT_CDP_URL
+    ? await chromium.connectOverCDP(process.env.PLAYWRIGHT_CDP_URL)
+    : await chromium.launch();
 });
 
 after(async () => {
@@ -33,7 +35,7 @@ async function login(page, email) {
   await page.waitForURL("**/dashboard");
 }
 
-test("P0-1: composing U1-L2 1 question survives switching tabs/reloading roster and publishes exact 1 question", { timeout: 60_000 }, async (t) => {
+test("P0-1: authored questions survive switching tabs and publish without a lesson", { timeout: 60_000 }, async (t) => {
   const teacherCtx = await openContext(t, { viewport: { width: 1280, height: 900 } });
   const teacher = await teacherCtx.newPage();
   await login(teacher, "gv.an@truong.edu.vn");
@@ -41,46 +43,48 @@ test("P0-1: composing U1-L2 1 question survives switching tabs/reloading roster 
   await teacher.goto("/teacher/classes");
   const card = teacher.locator("section.card").filter({ hasText: "8A1X21" });
   await card.getByRole("button", { name: "Quản lý →" }).click();
-  await teacher.getByRole("heading", { name: "Giao bài", exact: true }).waitFor();
-
   const title = `Kiểm tra đúng đề ${Date.now()}`;
+  const prompt = "What does Lina buy?";
   await teacher.getByLabel("Tên bài giao").fill(title);
-  const lessonSelect = teacher.locator("label").filter({ hasText: /^Bài học/ }).locator("select");
-  const u1l2Value = await lessonSelect.locator("option").filter({ hasText: "U1-L2" }).first().getAttribute("value");
-  assert.ok(u1l2Value, "U1-L2 lesson option must exist");
-  await lessonSelect.selectOption(u1l2Value);
+  await teacher.getByRole("button", { name: "Thêm câu hỏi", exact: true }).click();
+  await teacher.getByLabel("Nội dung câu hỏi").fill(prompt);
+  const options = ["A pear", "An apple", "A peach", "A lemon"];
+  for (const [i, letter] of [..."ABCD"].entries()) {
+    await teacher.getByLabel(`Phương án ${letter}`).fill(options[i]);
+  }
+  await teacher.getByLabel("Đáp án đúng").selectOption("B");
+  await teacher.getByLabel("Kỹ năng").selectOption("reading");
+  await teacher.getByLabel("Đoạn đọc", { exact: true }).fill("Lina buys an apple.");
 
-  await teacher.getByLabel("Chọn từng câu thay vì toàn bộ bài học").check();
-  const firstQuestionBox = teacher.locator("fieldset details input[type='checkbox']").first();
-  await firstQuestionBox.waitFor();
-  await firstQuestionBox.check();
-
-  // Switch to Roster & Published tabs, reload page, and return to Compose — draft must remain intact (U1-L2, 1 question, same title)
   await teacher.getByRole("button", { name: /^Học sinh/ }).click();
   await teacher.getByRole("button", { name: /^Bài đã giao/ }).click();
   await teacher.getByRole("button", { name: "Giao bài", exact: true }).click();
   assert.equal(await teacher.getByLabel("Tên bài giao").inputValue(), title);
-  assert.equal(await lessonSelect.inputValue(), u1l2Value);
-  await teacher.getByText(/U1-L2 · 1 câu/).first().waitFor();
+  assert.equal(await teacher.getByLabel("Nội dung câu hỏi").inputValue(), prompt);
 
-  // Open preview dialog and publish
   await teacher.getByRole("button", { name: "Xem trước", exact: true }).click();
   const dialog = teacher.locator("dialog[open]");
-  await dialog.waitFor();
-  await dialog.getByText(/U1-L2 · 1 câu/).first().waitFor();
+  await dialog.getByText(prompt, { exact: false }).waitFor();
+  await dialog.getByText("Đoạn đọc", { exact: true }).click();
+  await dialog.getByText("Lina buys an apple.", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Giao bài cho lớp", exact: true }).click();
-  await teacher.getByRole("status").filter({ hasText: /Đã giao bài.*U1-L2.*1 câu/ }).waitFor();
+  await teacher.getByRole("status").filter({ hasText: /Đã giao bài.*1 câu/ }).waitFor();
 
-  // Verify student actually receives U1-L2 with exactly 1 question!
   const studentCtx = await openContext(t);
   const student = await studentCtx.newPage();
   await login(student, "an.nm@truong.edu.vn");
   const list = await (await studentCtx.request.get(`${apiOrigin}/api/assignments`)).json();
   const published = list.items.find((a) => a.title === title);
-  assert.ok(published, "Student must receive published assignment");
-  assert.equal(String(published.lesson_id), u1l2Value);
-  const exam = await (await studentCtx.request.get(`${apiOrigin}/api/practice/${published.lesson_id}?assignment_id=${published.id}`)).json();
-  assert.equal(exam.questions.length, 1);
+  assert.ok(published);
+  assert.equal(published.lesson_id, null);
+  assert.equal(published.standalone_practice, true);
+  await student.goto("/assignments");
+  await student.getByRole("row").filter({ hasText: title }).getByRole("link", { name: "Làm bài →" }).click();
+  await student.getByText("Lina buys an apple.", { exact: true }).waitFor();
+  assert.equal(await student.getByRole("radio").count(), 4);
+  await student.getByRole("radio", { name: /^B\. An apple$/ }).check();
+  await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
+  await student.locator(".score").filter({ hasText: "10/10" }).waitFor();
 });
 
 test("P0-2: typing continuously over 11 seconds still autosaves writing draft and survives reload", { timeout: 60_000 }, async (t) => {
