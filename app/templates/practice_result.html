@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Kết quả luyện tập{% endblock %}
 {% block content %}
-<p class="muted"><a href="/lessons/{{ lesson.id }}">← Về bài học</a> · <a href="/units">Lộ trình</a></p>
+<p class="muted">{% if lesson.id %}<a href="/lessons/{{ lesson.id }}">← Về bài học</a>{% else %}<a href="/assignments">← Về bài được giao</a>{% endif %} · <a href="/units">Lộ trình</a></p>
 <h1>Kết quả luyện tập</h1>
 
 {% if submission %}
@@ -38,7 +38,7 @@
 
   <div class="card actions">
     {% if attempts_left > 0 %}
-      <a class="btn" href="/practice/{{ lesson.id }}{% if assignment %}?assignment_id={{ assignment.id }}{% endif %}">Làm lại (còn {{ attempts_left }} lượt)</a>
+      <a class="btn" href="{{ exam_url }}">Làm lại (còn {{ attempts_left }} lượt)</a>
     {% else %}
       <p class="muted">Đã hết lượt làm bài. Nhờ giáo viên mở lại nếu cần (BR7).</p>
     {% endif %}
@@ -50,6 +50,6 @@
   </div>
 {% else %}
   <div class="card"><p>Bạn chưa làm bài luyện tập này.</p>
-    <p><a class="btn" href="/practice/{{ lesson.id }}{% if assignment %}?assignment_id={{ assignment.id }}{% endif %}">Làm bài</a></p></div>
+    <p><a class="btn" href="{{ exam_url }}">Làm bài</a></p></div>
 {% endif %}
 {% endblock %}

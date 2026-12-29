@@ -93,15 +93,15 @@ def ensure_practice_assignment(db: OrmSession, klass, lesson, questions: list[Qu
     return assignment
 
 
-def practice_state(db: OrmSession, student: User, lesson_id: int,
+def practice_state(db: OrmSession, student: User, lesson_id: int | None,
                    assignment_id: int | None = None, *, allow_withdrawn: bool = False) -> dict | None:
     """Trả None nếu bài không thuộc khối lớp / học sinh không thuộc danh sách nhận bài."""
-    detail = lesson_detail(db, student, lesson_id)
-    if detail is None:
-        return None
-    lesson = detail["lesson"]
     klass = active_class(db, student.id)
-    if klass is None:
+    detail = lesson_detail(db, student, lesson_id) if lesson_id is not None else None
+    if klass is None or (lesson_id is not None and detail is None):
+        return None
+    lesson = detail["lesson"] if detail is not None else None
+    if lesson is None and assignment_id is None:
         return None
 
     if assignment_id is None:
@@ -113,9 +113,17 @@ def practice_state(db: OrmSession, student: User, lesson_id: int,
         eff_max = assignment.max_attempts if assignment is not None else DEFAULT_MAX_ATTEMPTS
         eff_deadline = None
     else:
-        assignment = asg_svc.assignment_for_lesson(
-            db, assignment_id, klass, lesson, "practice", student_id=student.id, allow_withdrawn=allow_withdrawn,
+        assignment = (
+            asg_svc.assignment_for_lesson(
+                db, assignment_id, klass, lesson, "practice", student_id=student.id, allow_withdrawn=allow_withdrawn,
+            ) if lesson is not None else db.get(Assignment, assignment_id)
         )
+        if lesson is None:
+            if (assignment is None or not assignment.standalone_practice or assignment.class_id != klass.id
+                    or not asg_svc.is_recipient(db, assignment, student.id)
+                    or (not allow_withdrawn and assignment.status != "published")):
+                return None
+            lesson = SimpleNamespace(id=None, title=assignment.title, audio_url=None)
         if assignment is None:
             return None
         questions = assigned_questions(db, assignment)
@@ -143,7 +151,7 @@ def practice_state(db: OrmSession, student: User, lesson_id: int,
 
     return {
         "lesson": lesson,
-        "reading": (materials_raw.get("reading") if materials_raw is not None else detail["content"].get("reading")),
+        "reading": (materials_raw.get("reading") if materials_raw is not None else (detail["content"].get("reading") if detail else None)),
         "audio_url": (materials_raw.get("audio_url") if materials_raw is not None else lesson.audio_url),
         "questions": questions,
         "assignment": assignment,
@@ -166,10 +174,11 @@ def practice_materials(state: dict) -> dict:
     ]
     reading_numbers = [i for i, question in enumerate(questions, 1) if question.skill == "reading"]
     audio_url = state.get("audio_url", state["lesson"].audio_url)
+    standalone = state["assignment"] is not None and state["assignment"].standalone_practice
     return {
-        "audio_url": audio_url if listening_numbers else None,
+        "audio_url": audio_url if listening_numbers or standalone else None,
         "listening_questions": listening_numbers,
-        "reading": state["reading"] if reading_numbers else None,
+        "reading": state["reading"] if reading_numbers or standalone else None,
         "reading_questions": reading_numbers,
     }
 
@@ -185,7 +194,7 @@ def snapshot_questions(submission, fallback):
 
 
 def submit_practice(
-    db: OrmSession, student: User, lesson_id: int, answers: dict[int, str],
+    db: OrmSession, student: User, lesson_id: int | None, answers: dict[int, str],
     assignment_id: int | None = None, *, request_id: str | None = None,
 ) -> tuple[Submission | None, str | None]:
     # Khóa người dùng trước khi kiểm tra số lượt và ghi bài nộp (chống nộp đúp).
@@ -294,7 +303,7 @@ def submission_review(db: OrmSession, submission: Submission) -> list[dict]:
     ]
 
 
-def history(db: OrmSession, student: User, lesson_id: int, assignment_id: int | None = None) -> list[Submission]:
+def history(db: OrmSession, student: User, lesson_id: int | None, assignment_id: int | None = None) -> list[Submission]:
     klass = active_class(db, student.id)
     if klass is None:
         return []

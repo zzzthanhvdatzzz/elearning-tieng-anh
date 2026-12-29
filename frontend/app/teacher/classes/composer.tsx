@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, mediaUrl } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { stageAssignmentAudio } from "@/lib/upload";
+import AuthoredQuestions, { type DraftQuestion } from "./AuthoredQuestions";
 import { useLanguage } from "@/lib/language";
-import { skillLabels } from "@/lib/messages";
 import type { Detail } from "./page";
 import styles from "./classes.module.css";
 
 type Material = {
-  revision: string; reading: string | null; audio_url: string | null; writing_prompt: string; speaking_prompt: string;
-  items: { id: number; prompt: string; skill: string; options: string[]; correct_key: string; explanation: string }[];
+  revision: string; writing_prompt: string; speaking_prompt: string;
 };
 
 type Draft = {
   title: string; lesson_id: string; kind: string; deadline: string; max_attempts: string; policy: string;
-  hide_answers: boolean; question_ids: number[] | null; student_ids: number[] | null;
+  hide_answers: boolean; student_ids: number[] | null; questions: DraftQuestion[]; reading: string;
   writing: string | null; speaking: string | null; request_id: string;
 };
 
@@ -20,11 +20,14 @@ function restore(key: string, empty: Draft) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return { draft: empty, failed: false };
-    const d: Draft = JSON.parse(raw);
+    const d: Draft = { ...empty, ...JSON.parse(raw) };
     if ([d.title, d.lesson_id, d.deadline, d.max_attempts, d.request_id].every(s => typeof s === "string")
       && ["practice", "writing", "speaking"].includes(d.kind) && ["best", "latest"].includes(d.policy)
       && [d.writing, d.speaking].every(s => s === null || typeof s === "string")
-      && [d.student_ids, d.question_ids].every(ids => ids === null || Array.isArray(ids) && ids.every(Number.isSafeInteger))
+      && (d.student_ids === null || Array.isArray(d.student_ids) && d.student_ids.every(Number.isSafeInteger))
+      && typeof d.reading === "string" && Array.isArray(d.questions)
+      && d.questions.every(q => q && [q.id, q.prompt, q.correct_key, q.skill, q.explanation].every(v => typeof v === "string")
+        && Array.isArray(q.options) && q.options.length === 4 && q.options.every(v => typeof v === "string"))
       && typeof d.hide_answers === "boolean") return { draft: d, failed: false };
   } catch { /* Report unavailable storage or a damaged draft below. */ }
   return { draft: empty, failed: true };
@@ -43,7 +46,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
   const key = `englishhub.assignment.v3.${detail.teacher_id}.${klass.id}`;
   const empty: Draft = {
     title: "", lesson_id: String(lessons[0]?.id ?? ""), kind: "practice", deadline: "",
-    max_attempts: "3", policy: "best", hide_answers: false, question_ids: null, student_ids: null,
+    max_attempts: "3", policy: "best", hide_answers: false, student_ids: null, questions: [], reading: "",
     writing: null, speaking: null, request_id: "",
   };
   // Mounted only after the teacher and class have been loaded on the client.
@@ -54,29 +57,47 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const preview = useRef<HTMLDialogElement>(null);
-  const { lesson_id, kind, student_ids, question_ids } = draft;
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioPreview, setAudioPreview] = useState<string | null>(null);
+  const staged = useRef<{ file: File; key: string } | null>(null);
+  const { lesson_id, kind, student_ids, questions, reading } = draft;
   const lesson = lessons.find(l => String(l.id) === lesson_id);
   const quiz = kind === "practice";
   const writing = kind === "writing";
   const instructions = writing ? draft.writing ?? material?.writing_prompt : draft.speaking ?? material?.speaking_prompt;
-  const questions = material?.items.filter(q => !question_ids || question_ids.includes(q.id)) ?? [];
   const recipients = roster.filter(s => !student_ids || student_ids.includes(s.id));
-  const stale = (student_ids && student_ids.length !== recipients.length)
-    || (quiz && material && question_ids && question_ids.length !== questions.length);
-  const summary = [klass.name, lesson?.code, quiz ? t("{1} câu", questions.length) : writing ? t("Viết") : t("Nói"),
-    t("{1} người nhận", recipients.length)].join(" · ");
-  const canPreview = lesson && material && recipients.length && !stale && (quiz ? questions.length : instructions?.trim());
+  const stale = student_ids !== null && student_ids.length !== recipients.length;
+  const needsAudio = questions.some(q => q.skill === "listening") && !audioFile;
+  const needsReading = questions.some(q => q.skill === "reading") && !reading.trim();
+  const hasQuestions = questions.length > 0 && questions.every(q =>
+    q.prompt.trim() && /^[ABCD]$/.test(q.correct_key) && q.options.every(o => o.trim())
+    && new Set(q.options.map(o => o.trim())).size === 4,
+  );
+  const summary = [klass.name, quiz ? t("{1} câu", questions.length) : lesson?.code,
+    quiz ? null : writing ? t("Viết") : t("Nói"), t("{1} người nhận", recipients.length)].filter(Boolean).join(" · ");
+  const canPreview = draft.title.trim() && recipients.length && !stale
+    && (quiz ? hasQuestions && !needsAudio && !needsReading : lesson && material && instructions?.trim());
   const path = `/api/teacher/classes/${klass.id}`;
   useEffect(() => { onDirty(Boolean(draft.request_id)); }, [draft.request_id, onDirty]);
 
   useEffect(() => {
-    if (!lesson) return;
+    if (quiz || !lesson) return;
     let active = true;
     api<Material>(`${path}/lessons/${lesson.id}/question-options`)
       .then(m => { if (active) setMaterial(m); })
       .catch(() => { if (active) setLoadFailed(true); });
     return () => { active = false; };
-  }, [path, lesson?.id, retry]);
+  }, [path, lesson?.id, quiz, retry]);
+
+  useEffect(() => {
+    if (!audioFile) {
+      setAudioPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(audioFile);
+    setAudioPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [audioFile]);
 
   function save(changes: Partial<Draft> | null) {
     const next = changes ? { ...draft, ...changes, request_id: crypto.randomUUID() } : empty;
@@ -93,27 +114,34 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
     setBusy(true);
     setError("");
     try {
+      if (quiz && audioFile && staged.current?.file !== audioFile) {
+        staged.current = { file: audioFile, key: await stageAssignmentAudio(`${path}/assignment-audio`, audioFile) };
+      }
       const result = await api<{ id: number }>(`${path}/assignments`, {
         method: "POST",
         body: JSON.stringify({
-          title: draft.title.trim(), lesson_id: lesson.id, kind, policy: draft.policy, deadline: draft.deadline || null,
-          max_attempts: Number(draft.max_attempts), request_id: draft.request_id, lesson_revision: material.revision,
-          student_ids: recipients.map(s => s.id), question_ids: quiz ? questions.map(q => q.id) : null,
+          title: draft.title.trim(), lesson_id: quiz ? null : lesson?.id, kind, policy: draft.policy, deadline: draft.deadline || null,
+          max_attempts: Number(draft.max_attempts), request_id: draft.request_id, lesson_revision: quiz ? null : material?.revision,
+          student_ids: recipients.map(s => s.id),
+          authored_questions: quiz ? questions.map(({ id, ...question }) => question) : null,
+          reading: quiz ? reading.trim() : null, audio_key: quiz && audioFile ? staged.current?.key : null,
           instructions: quiz ? "" : instructions?.trim(), hide_answers: quiz && draft.hide_answers,
         }),
       });
       preview.current?.close();
       save(null);
+      setAudioFile(null);
+      staged.current = null;
       onPublished(result.id, t("Đã giao bài · {1}", summary));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Chưa xác nhận được kết quả. Thử gửi lại cùng bản nháp.");
     } finally { setBusy(false); }
   }
 
-  const materials = material && <>
-    {material.reading && <details className={styles.item}><summary>{t("Đoạn đọc")}</summary>
-      <p className={styles.text}>{material.reading}</p></details>}
-    {material.audio_url && <audio preload="none" aria-label={t("Bài nghe")} controls src={mediaUrl(material.audio_url)} />}
+  const materials = <>
+    {reading.trim() && <details className={styles.item}><summary>{t("Đoạn đọc")}</summary>
+      <p className={styles.text}>{reading}</p></details>}
+    {audioPreview && <audio preload="none" aria-label={t("Bài nghe")} controls src={audioPreview} />}
   </>;
   const criteria = writing
     ? t("Có thể nộp từ 20 từ. Chấm theo yêu cầu đề, ngữ pháp, từ vựng và liên kết câu.")
@@ -125,6 +153,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
       <h2>{t("Giao bài")}</h2>
       {draft.request_id && !failed && <small>{t("Đã lưu nháp trên máy này")}</small>}
     </div>
+    {error && !preview.current?.open && <p role="alert" className="alert alert-error">{t(error)}</p>}
     {failed && <p role="alert">{t("Không thể đọc hoặc lưu nháp trên máy này.")}</p>}
     <form onSubmit={e => { e.preventDefault(); if (canPreview) preview.current?.showModal(); }}>
       <label>{t("Tên bài giao")}
@@ -132,17 +161,17 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
           value={draft.title} onChange={e => save({title: e.target.value})} />
       </label>
       <div className={styles.grid}>
-        <label>{t("Bài học")}
+        {!quiz && <label>{t("Bài học")}
           <select required value={lesson?.id ?? ""} onChange={e => {
-            if ((draft.writing || draft.speaking || question_ids?.length)
+            if ((draft.writing || draft.speaking)
               && !confirm(t("Đổi bài học sẽ đặt lại câu hỏi và đề riêng. Tiếp tục?"))) return;
             setLoadFailed(false); setMaterial(null);
-            save({ lesson_id: e.target.value, question_ids: null, writing: null, speaking: null });
+            save({ lesson_id: e.target.value, writing: null, speaking: null });
           }}>
             <option value="" disabled>{t("Chọn bài học")}</option>
             {lessons.map(l => <option key={l.id} value={l.id}>{l.code} — {l.title}</option>)}
           </select>
-        </label>
+        </label>}
         <label>{t("Loại")}
           <select value={kind} onChange={e => save({kind: e.target.value})}>
             <option value="practice">{t("Trắc nghiệm (chấm tự động)")}</option>
@@ -151,31 +180,39 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
           </select>
         </label>
       </div>
-      {loadFailed ? <p role="alert">{t("Không tải được học liệu.")} <button type="button" className="link"
+      {!quiz && (loadFailed ? <p role="alert">{t("Không tải được học liệu.")} <button type="button" className="link"
         onClick={() => {setLoadFailed(false); setRetry(r => r + 1);}}>{t("Thử lại")}</button></p>
-        : lesson && !material && <p role="status">{t("Đang tải…")}</p>}
-      {quiz ? <fieldset className={styles.group}>
-        <legend>{t("Câu hỏi của bài giao")}</legend>
-        <label className={styles.check}><input type="checkbox" checked={question_ids !== null}
-          onChange={e => save({question_ids: e.target.checked ? [] : null})} />
-          {t("Chọn từng câu thay vì toàn bộ bài học")}</label>
-        {materials}
-        {material && (!material.items.length ? <p>{t("Bài học chưa có câu hỏi.")}</p> :
-          <details key={String(!!question_ids)} open={!!question_ids}>
-            <summary>{t("Xem câu hỏi và đáp án")} · {questions.length}/{material.items.length}</summary>
-            {material.items.map((q, i) => <div key={q.id} className={styles.item}>
-              <label className={styles.check}>
-                <input type="checkbox" disabled={!question_ids} checked={!question_ids || question_ids.includes(q.id)}
-                  onChange={() => save({question_ids: toggle(question_ids ?? [], q.id)})} />
-                {i + 1}. {q.prompt}
-              </label>
-              <details><summary>{t(skillLabels[q.skill] ?? q.skill)} · {t("Phương án và giải thích")}</summary>
-                <ol type="A">{q.options.map((o, index) => <li key={index}>{o}</li>)}</ol>
-                <strong>{t("Đáp án đúng")} {q.correct_key}</strong> {q.explanation}
-              </details>
-            </div>)}
-          </details>)}
-      </fieldset> : <fieldset className={styles.group}>
+        : lesson && !material && <p role="status">{t("Đang tải…")}</p>)}
+      {quiz ? <>
+        <AuthoredQuestions questions={questions} onChange={next => save({questions: next})} />
+        <fieldset className={styles.group}>
+          <legend>{t("Học liệu đính kèm")}</legend>
+          <label>{t("Đoạn đọc")}
+            <textarea rows={4} maxLength={12000} value={reading} onChange={event => save({reading: event.target.value})} />
+          </label>
+          {needsReading && <p className="muted">{t("Hãy nhập đoạn đọc cho câu hỏi đọc hiểu.")}</p>}
+          <label>{t("File nghe (.mp3, .m4a, .wav, .ogg · tối đa 10 MB)")}
+            <input key={audioFile?.name ?? ""} type="file" accept=".mp3,.m4a,.wav,.ogg"
+              onChange={event => {
+                const file = event.target.files?.[0] ?? null;
+                setError("");
+                if (file && (!/\.(mp3|m4a|wav|ogg)$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024)) {
+                  event.target.value = "";
+                  setError(t("Định dạng hoặc dung lượng tệp không hợp lệ"));
+                  return;
+                }
+                setAudioFile(file);
+                save({});
+              }} />
+          </label>
+          {audioFile && <><div className={styles.row}>
+            <span>{audioFile.name}</span>
+            <button type="button" className="link" onClick={() => { setAudioFile(null); save({}); }}>{t("Bỏ file nghe")}</button>
+          </div><small>{t("Tệp âm thanh cần chọn lại nếu tải lại trang.")}</small></>}
+          {audioPreview && <audio preload="none" controls src={audioPreview} aria-label={t("Bài nghe")} />}
+          {needsAudio && <p className="muted">{t("Hãy tải file nghe cho câu hỏi nghe.")}</p>}
+        </fieldset>
+      </> : <fieldset className={styles.group}>
         <legend>{writing ? t("Viết") : t("Nói")}</legend>
         <label>{t("Đề bài và ví dụ đầu ra")}
           <textarea rows={5} required disabled={!material} value={instructions ?? ""}

@@ -2,9 +2,11 @@ export type AssignmentLink = {
   id: number;
   kind: string;
   lesson_id: number | null;
+  standalone_practice?: boolean;
 };
 
 export function assignmentHref(assignment: AssignmentLink): string | null {
+  if (assignment.standalone_practice) return `/assignments/${assignment.id}/practice`;
   if (!assignment.lesson_id) return null;
   const route = assignment.kind === "writing"
     ? "writing"

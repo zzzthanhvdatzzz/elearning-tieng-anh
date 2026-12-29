@@ -909,5 +909,17 @@
   "Đã giao bài · {1}": "Assignment published · {1}",
   "{1} câu": "{1} questions",
   "{1} người nhận": "{1} recipients",
-  "{1} lượt": "{1} attempts"
+  "{1} lượt": "{1} attempts",
+  "Soạn câu hỏi": "Write questions",
+  "Câu {1}": "Question {1}",
+  "Phương án {1}": "Option {1}",
+  "Chọn đáp án": "Select the correct answer",
+  "Giải thích đáp án (không bắt buộc)": "Answer explanation (optional)",
+  "Xoá câu {1}": "Remove question {1}",
+  "Học liệu đính kèm": "Attachments",
+  "File nghe (.mp3, .m4a, .wav, .ogg · tối đa 10 MB)": "Listening file (.mp3, .m4a, .wav, .ogg \u00b7 up to 10 MB)",
+  "Hãy nhập đoạn đọc cho câu hỏi đọc hiểu.": "Add a passage for the reading questions.",
+  "Hãy tải file nghe cho câu hỏi nghe.": "Upload a file for the listening questions.",
+  "Bỏ file nghe": "Remove listening file",
+  "Tệp âm thanh cần chọn lại nếu tải lại trang.": "Select the audio file again after reloading the page."
 }

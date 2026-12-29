@@ -34,6 +34,11 @@ class Assignment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+    @property
+    def standalone_practice(self) -> bool:
+        return self.kind == "practice" and self.lesson_id is None and bool(self.question_snapshot)
+
+
 class AssignmentRecipient(Base):
     __tablename__ = "assignment_recipients"
 
