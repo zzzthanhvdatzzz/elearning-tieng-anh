@@ -16,19 +16,42 @@ def main():
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("INSERT INTO users(email,password_hash,full_name,role) VALUES('s@example.invalid','fixture','Synthetic S','student')")
             db.execute("INSERT INTO users(email,password_hash,full_name,role) VALUES('p@example.invalid','fixture','Synthetic P','parent')")
-            db.execute("INSERT INTO parent_links(parent_id,student_id,status) VALUES(2,1,'approved')")
+            db.executemany(
+                "INSERT INTO parent_links(parent_id,student_id,status) VALUES(2,1,?)",
+                [("approved",), ("pending",), ("rejected",)],
+            )
             db.execute("INSERT INTO users(email,password_hash,full_name,role) VALUES('t@example.invalid','fixture','Synthetic T','teacher')")
             db.execute("INSERT INTO classes(name,grade,join_code,teacher_id) VALUES('Fixture A',8,'FIX001',3),('Fixture B',8,'FIX002',3)")
             db.execute("INSERT INTO enrollments(class_id,student_id,status) VALUES(1,1,'active'),(2,1,'active')")
+            db.execute("INSERT INTO units(code,grade,title) VALUES('AUD1',8,'Historical unit')")
+            db.execute("INSERT INTO lessons(unit_id,code,title,skill) VALUES(1,'AUD1-L1','Fixture lesson','vocab')")
+            db.executemany(
+                """INSERT INTO assignments(class_id,teacher_id,lesson_id,title,kind,max_attempts,weight_auto,weight_teacher)
+                   VALUES(?,3,1,?,?,?,?,?)""",
+                [
+                    (1, "Luyện tập — Fixture lesson", "practice", 3, 1, 0),
+                    (2, "Luyện tập — Fixture lesson", "practice", 3, 1, 0),
+                    (1, "Bài viết — Fixture lesson", "writing", 2, 0, 1),
+                    (1, "Bài nói — Fixture lesson", "speaking", 2, 0, 1),
+                    (1, "Teacher-created quiz", "practice", 3, 1, 0),
+                ],
+            )
+            db.execute("UPDATE assignments SET created_at=datetime('now','-1 day') WHERE id=1")
+            db.execute("INSERT INTO notifications(user_id,title,body) VALUES(1,'Bài mới: Luyện tập — Fixture lesson','Hạn nộp: không có hạn.')")
+            db.execute("INSERT INTO submissions(assignment_id,student_id,attempt_no,final_score) VALUES(1,1,1,8.5)")
+
         upgrade("head"); upgrade("head")
         with closing(sqlite3.connect(path)) as db:
-            link = db.execute("SELECT status,student_authorized_at FROM parent_links").fetchone()
-            assert link == ("legacy_hold", None), link
+            links = db.execute("SELECT status, student_authorized_at, legacy_approved FROM parent_links ORDER BY id").fetchall()
+            assert links == [("approved", None, 1), ("legacy_hold", None, 0), ("rejected", None, 0)], links
+            sources = db.execute("SELECT source FROM assignments ORDER BY id").fetchall()
+            assert sources == [("self",), ("legacy",), ("self",), ("self",), ("legacy",)], sources
+            assert db.execute("SELECT assignment_id, final_score FROM submissions").fetchone() == (1, 8.5)
             assert db.execute("SELECT status FROM enrollments ORDER BY id").fetchall()==[("review",),("review",)]
             assert db.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_active_student_enrollment'").fetchone()
             for t in ("parent_invitations", "section_study_time","login_history","study_events"):
                 assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone()
-            print("Legacy synthetic pair preserved, held without consent. Alembic head:", db.execute(
+            print("Historical approvals, self-practice and scores verified. Alembic head:", db.execute(
                 "SELECT version_num FROM alembic_version").fetchone()[0], "; idempotent second upgrade.")
         other = Path(temp, "clean.sqlite"); env["DATABASE_URL"] = "sqlite:///" + other.as_posix()
         upgrade("head"); print("Fresh SQLite to head: OK")

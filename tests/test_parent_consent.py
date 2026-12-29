@@ -47,3 +47,29 @@ def test_invitation_lifecycle_without_historical_consent(db, student_client, tea
     assert parent.get(deny).status_code == 403
     assert len(parent.get("/api/notifications").json()["items"]) < len(before)
     assert weekly_email.run_weekly(send=False)["created"] == 0
+
+
+def test_legacy_approved_parent_keeps_report_access(student, db):
+    from sqlalchemy import select
+    from app.models import ParentLink, User
+    from app.services.parent import can_view, visible_links
+
+    teacher = db.scalar(select(User).where(User.role == "teacher"))
+    parent = User(email="legacy-parent@example.invalid", full_name="Legacy parent",
+                  role="parent", password_hash="fixture")
+    db.add(parent)
+    db.flush()
+    link = ParentLink(student_id=student.id, parent_id=parent.id, status="approved",
+                      approved_by=teacher.id, legacy_approved=True)
+    db.add(link)
+    db.commit()
+
+    assert link.student_authorized_at is None
+    assert can_view(db, parent, student.id)
+    assert visible_links(db, parent) == [link]
+    link.approved_by = None
+    db.commit()
+    assert can_view(db, parent, student.id)
+    link.status = "pending"
+    db.commit()
+    assert not can_view(db, parent, student.id)

@@ -6,7 +6,7 @@ Căn cứ: Word do chủ dự án chỉ định tại E:\Project\DATTHT\Nhom05_D
 |---|---|---|---|
 | F1 / US1 | Đăng ký bằng email + mã lớp, cookie phiên, đăng nhập/đăng xuất | `routers/auth.py`, `routers/api.py`; `test_auth`, `test_api`; UAT ST-01/02. | Đã thử trên tài khoản giả; không dùng tài khoản trường. |
 | F2 / US2 | Quản trị tài khoản, vai trò chính/phụ, khoá phiên và nhật ký | `services/security.py`, `services/audit.py`, `test_account`, `test_admin`, `test_r1_gaps`. | Phân biệt nhật ký quản trị với lịch sử mọi lần đăng nhập; không xác nhận lịch sử cơ sở thật. |
-| F3 / US3 | Học sinh tạo mã, phụ huynh nhập mã, GV duyệt; huỷ thì hết quyền | `parent_invitations`, `api_parent_invitations`, migration 0005; `test_parent_consent`, `test_parent`; UAT PH/Chromium. | Mã một lần 24h gắn đúng tài khoản; không có mã/đã thu hồi/hết hạn không được đọc. Không cấp lại mặc định cho dữ liệu cũ. |
+| F3 / US3 | Học sinh tạo mã, phụ huynh nhập mã, GV duyệt; huỷ thì hết quyền | `parent_invitations`, `api_parent_invitations`, migration 0005; `test_parent_consent`, `test_parent`; UAT PH/Chromium. | Mã một lần 24h gắn đúng tài khoản; không có mã/đã thu hồi/hết hạn không được đọc. Giữ liên kết cũ đã duyệt khi còn đủ điều kiện truy cập trường học. Yêu cầu cũ chưa duyệt cần mã mới. |
 | F4 / US4 | 25 câu + bài viết, điểm thành phần và xác nhận CEFR | `services/placement.py`, `services/scoring.py`, `test_placement`, `test_r1_gaps`, kiểm thử trình duyệt. | Có F4 trong Word hiện tại. Đã kiểm hai khoá kỳ độc lập và chuyển lớp trong cùng kỳ; lịch/mốc thực của trường vẫn cần chủ hệ thống đặt. |
 | F5 / US5 | Lộ trình theo lớp, đánh dấu xong, gợi ý theo kỹ năng | `services/learning.py`, `test_learning`, `test_class_revision`. | Ưu tiên kỹ năng có điểm thấp nhất còn bài chưa học, hoà điểm có thứ tự ổn định; không có điểm dùng thứ tự chương trình. |
 | F6 / US6 | Nghe/đọc, transcript, tiến độ phần bài | `services/learning.py`, `LessonView.tsx`, `templates/lesson.html`, migration 0006; `test_class_revision`, `test_content_pack`. | Ước tính giây khi tab hiển thị theo phần ở giữa màn hình, không suy đoán mức chú ý. Không bịa phân bổ thời gian cũ; máy thật cần xác nhận. |
@@ -26,7 +26,7 @@ Căn cứ: Word do chủ dự án chỉ định tại E:\Project\DATTHT\Nhom05_D
 
 - BR1: một vai trò chính + quyền bổ sung; email duy nhất, các ca tài khoản/quản trị.
 - BR2: một lớp tiếng Anh đang hoạt động trong phạm vi demo, chặn ghi danh trùng. Không coi đó là chứng minh khoá theo nhiều môn/nhiều học kỳ đồng thời.
-- BR3/BR9: đồng ý từ học sinh + đúng phụ huynh + GV hiện phụ trách; `test_parent_consent.py`. Không cấp mặc định cho liên kết cũ. Huỷ không thu hồi email đã gửi ra khỏi hệ thống.
+- BR3/BR9: đồng ý từ học sinh + đúng phụ huynh + GV hiện phụ trách; `test_parent_consent.py`. Liên kết đã duyệt trước nâng cấp giữ quyền theo kiểm tra lớp và tài khoản hiện tại. Huỷ không thu hồi email đã gửi ra khỏi hệ thống.
 - BR4: chặn nộp lại theo học sinh và khoá kỳ (kể cả chuyển lớp); GV mở lại có lý do. Hạ tầng đặt SCHOOL_TERM theo học kỳ đã phê duyệt, ví dụ 2026-HK1. Để trống hoặc có bài cũ chưa phân kỳ: bảo thủ, không tự mở lượt mới. Trường phải đối soát hồ sơ cũ, không tự quy đổi theo ngày giả định.
 - BR5/BR6/BR8: `services/scoring.py`, `tests/test_scoring.py` kiểm thang 10, 0,7/0,3 khi có đủ 2 phần, phạt muộn. Điểm trắc nghiệm thuần/viết thuần dùng thành phần phù hợp.
 - BR7: HS hết lượt bị chặn; GV lớp tăng **tổng** lượt của bài, lặp cùng giá trị không cấp dư; không áp dụng cho placement.
@@ -53,5 +53,5 @@ Python 3.12; Node theo workflow hoặc bản Node 24 đã thử. Tạo venv mớ
 1. `python -m pytest -q --cov=app --cov-fail-under=80` (POSIX cron riêng; không bật job thật).
 2. Build Next với `NEXT_TELEMETRY_DISABLED=1`, `BACKEND_URL=http://127.0.0.1:18765`, `npm --prefix frontend run build`; chạy `npm --prefix frontend run test:messages`.
 3. `python scripts/local_acceptance.py --out <thư_mục_bằng_chứng_mới>`: hai bộ dữ liệu giả tách riêng cho Chromium và HTTP UAT, cổng 18765/18766 để trống. App/Chrome không dùng hồ sơ trình duyệt của người dùng. Không gửi SMTP, không kết nối S3.
-4. `python scripts/check_candidate_migrations.py`: dựng DB cũ giả rồi nâng nhiều lần; xác nhận lịch sử giữ lại nhưng PH chưa có đồng ý không được cấp quyền; dựng lại từ trống. Dùng migration Alembic, không “stamp head” thay cho nâng cấp.
+4. `python scripts/check_candidate_migrations.py`: dựng DB cũ giả rồi nâng nhiều lần; xác nhận quyền của liên kết cũ đã duyệt, giữ điểm và phân loại bài tự luyện lịch sử; dựng lại từ trống. Dùng migration Alembic, không “stamp head” thay cho nâng cấp.
 5. Khi cắt sang môi trường thực, **chưa được phép**: phải backup, diễn tập khôi phục, kiểm tài khoản/SMTP/bucket, quy định học kỳ và thiết bị/tải; chỉ kích hoạt sau phê duyệt của chủ hệ thống. Việc đã có khuôn dự án không thay cho đồng ý xử lý hồ sơ trẻ em.

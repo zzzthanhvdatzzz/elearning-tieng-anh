@@ -17,14 +17,18 @@ def current_school(link=ParentLink, require_approver=True):
         t, t.id == Class.teacher_id).where(Enrollment.student_id == link.student_id,
         Enrollment.status == "active", t.is_active.is_(True), role_sql(t, "teacher"))
     if require_approver:
-        school = school.where(Class.teacher_id == link.approved_by)
+        school = school.where(or_(
+            Class.teacher_id == link.approved_by,
+            link.legacy_approved.is_(True) & link.approved_by.is_(None),
+        ))
     return (select(p.id).where(p.id==link.parent_id,p.is_active.is_(True),role_sql(p,"parent")).correlate(link).exists()
             & select(s.id).where(s.id==link.student_id,s.is_active.is_(True),role_sql(s,"student")).correlate(link).exists()
             & school.correlate(link).exists())
 
 
 def valid_approval(link=ParentLink):
-    return (link.status == "approved") & link.student_authorized_at.is_not(None) & current_school(link)
+    authorized = or_(link.student_authorized_at.is_not(None), link.legacy_approved.is_(True))
+    return (link.status == "approved") & authorized & current_school(link)
 
 
 def request_link(db: OrmSession, parent: User, invite_code: str):
@@ -39,8 +43,11 @@ def approved_student_ids(db, parent):
 
 def visible_links(db,parent):
     return list(db.scalars(select(ParentLink).where(ParentLink.parent_id==parent.id,
-        ParentLink.student_authorized_at.is_not(None), current_school(require_approver=False),
-        or_(ParentLink.status=="pending", valid_approval()))))
+        or_(
+            (ParentLink.status == "pending") & ParentLink.student_authorized_at.is_not(None)
+            & current_school(require_approver=False),
+            valid_approval(),
+        ))))
 
 
 def children(db,parent):

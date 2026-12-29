@@ -351,6 +351,3 @@ def student_todo(db: OrmSession, student: User) -> list[dict]:
         out.append(student_assignment_status(a, rec, subs, now))
     out.sort(key=lambda item: (item["deadline"] is None, item["deadline"] or datetime.max, -item["assignment"].id))
     return out
-
-
-

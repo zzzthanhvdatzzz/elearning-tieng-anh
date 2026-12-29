@@ -38,16 +38,20 @@ def redeem(db, parent, code: str):
     if not student or not student.is_active or not has_role(student,"student") or not active_class(db,student.id):
         db.rollback()
         return None, "Mã mời không hợp lệ hoặc đã hết hạn."
-    # Historical installations did not enforce pair uniqueness. Keep history but leave
-    # at most one consented row. Never infer consent from an old pending/approved state.
-    rows = list(db.scalars(select(ParentLink).where(
-        ParentLink.parent_id == parent.id, ParentLink.student_id == student_id).order_by(ParentLink.id)))
-    link = rows[0] if rows else ParentLink(parent_id=parent.id, student_id=student_id)
-    for other in rows[1:]:
-        other.student_authorized_at = None
-    from app.services.parent import can_view
-    if not (link.student_authorized_at and link.status == "approved" and can_view(db,parent,student_id)):
+    from app.services.parent import valid_approval
+    pair = (ParentLink.parent_id == parent.id, ParentLink.student_id == student_id)
+    approved = db.scalar(select(ParentLink).where(*pair, valid_approval()).order_by(ParentLink.id).limit(1))
+    rows = list(db.scalars(select(ParentLink).where(*pair).order_by(ParentLink.id)))
+    link = approved or (rows[0] if rows else ParentLink(parent_id=parent.id, student_id=student_id))
+    for other in rows:
+        if other is not link:
+            other.student_authorized_at = None
+            other.legacy_approved = False
+    if approved is None:
         link.status, link.approved_by = "pending", None
+        link.legacy_approved = False
+    elif link.approved_by is not None:
+        link.legacy_approved = False
     link.student_authorized_at = datetime.utcnow()
     db.add(link)
     db.commit()

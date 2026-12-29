@@ -1,7 +1,7 @@
 """Lớp, ghi danh, liên kết phụ huynh — nhóm "Người dùng"."""
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -49,6 +49,7 @@ class ParentLink(Base):
     requested_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
     student_authorized_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    legacy_approved: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class ParentInvitation(Base):

@@ -97,5 +97,6 @@ def practice_result(lesson_id: int, request: Request,
         {"user": user, "title": "Kết quả luyện tập", "lesson": state["lesson"],
          "submission": last, "review": review, "assignment": asg,
          "history": svc.history(db, user, lesson_id, asg.id if asg is not None else None),
-         "attempts_left": state["attempts_left"]},
+         "attempts_left": state["attempts_left"],
+         "answers_hidden": svc.answers_hidden(asg, state["attempts_left"])},
     )

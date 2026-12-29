@@ -119,6 +119,6 @@ def remove_student(db: OrmSession, klass: Class, student_id: int) -> bool:
         return False
     row.status = "removed"
     db.execute(update(ParentLink).where(ParentLink.student_id==student_id,ParentLink.status=="approved")
-        .values(status="pending",approved_by=None))
+        .values(status="pending",approved_by=None,legacy_approved=False))
     db.commit()
     return True

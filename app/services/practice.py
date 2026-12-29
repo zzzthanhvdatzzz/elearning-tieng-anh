@@ -268,6 +268,10 @@ def submit_practice(
     return submission, None
 
 
+def answers_hidden(assignment: Assignment | None, attempts_left: int) -> bool:
+    return bool(assignment and assignment.hide_answers and attempts_left > 0)
+
+
 def submission_review(db: OrmSession, submission: Submission) -> list[dict]:
     """Chi tiết từng câu để hiện sau khi nộp: đã chọn gì, đáp án, giải thích."""
     assignment = db.get(Assignment, submission.assignment_id)

@@ -239,7 +239,7 @@ def _practice_result(
     attempts_used: int | None = None,
 ) -> dict:
     assignment = assignment or db.get(Assignment, submission.assignment_id)
-    hide = bool(assignment and assignment.hide_answers and attempts_left > 0)
+    hide = practice_svc.answers_hidden(assignment, attempts_left)
     review = practice_svc.submission_review(db, submission)
     eff_deadline = asg_svc.effective_deadline(db, assignment, submission.student_id) if assignment else None
     return {
@@ -267,7 +267,7 @@ def _practice_result(
                 "options": json.loads(row["question"].options or "[]"),
                 "chosen": row["choice"],
                 "correct_key": "" if hide else row["question"].correct_key,
-                "is_correct": row["is_correct"],
+                "is_correct": None if hide else row["is_correct"],
                 "explanation": "" if hide else row["question"].explanation,
             }
             for row in review

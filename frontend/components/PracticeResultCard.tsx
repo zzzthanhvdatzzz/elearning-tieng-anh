@@ -26,7 +26,7 @@ export type PracticeResult = {
     options?: string[];
     chosen: string;
     correct_key: string;
-    is_correct: boolean;
+    is_correct: boolean | null;
     explanation: string;
   }[];
 };
@@ -75,18 +75,17 @@ export default function PracticeResultCard({ result }: { result: PracticeResult 
           <p className="muted">{t("Giáo viên đang ẩn đáp án cho đến khi hết lượt làm bài.")}</p>
         )}
         {result.review.map((r, i) => (
-          <div key={r.question_id} className={`q review ${r.is_correct ? "ok" : "bad"}`}>
+          <div key={r.question_id} className={`q review ${r.is_correct === null ? "" : r.is_correct ? "ok" : "bad"}`}>
             <p><b>{i + 1}.</b> {r.prompt}</p>
             <p className="muted">
               {t("Bạn chọn:") + " "}<b>{answerLabel(r.chosen, r.options)}</b>
               {!result.answers_hidden && (
                 <>
                   {" " + t("· Đáp án đúng:") + " "}
-                  <b className="done">{answerLabel(r.correct_key, r.options)}</b>
+                  <b className="done">{answerLabel(r.correct_key, r.options)}</b>{" "}
+                  {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
                 </>
               )}
-              {" "}
-              {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
             </p>
             {!result.answers_hidden && r.explanation && (
               <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>
