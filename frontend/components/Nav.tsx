@@ -11,7 +11,7 @@ import { api, hasRole, Me } from "@/lib/api";
 import Bell from "@/components/Bell";
 
 const ROLE_LABEL: Record<string, string> = {
-  student: "Học sinh", teacher: "Giáo viên", admin: "Quản trị",
+  student: "Học sinh", teacher: "Giáo viên", admin: "Quản trị", parent: "Phụ huynh",
 };
 
 type NavItem = { href: string; label: string; mobileLabel?: string; match?: string[] };
@@ -41,6 +41,9 @@ function primaryItems(me: Me): NavItem[] {
       },
       { href: "/teacher/videos", label: "Video", mobileLabel: "Video" },
     ];
+  }
+  if (me.role === "parent") {
+    return [{ href: "/parent", label: "Báo cáo của con", mobileLabel: "Báo cáo", match: ["/parent"] }];
   }
   return [
     { href: "/dashboard", label: "Tổng quan", mobileLabel: "Tổng quan" },
@@ -99,7 +102,7 @@ function NavInner() {
   return (
     <>
       <header className={`topbar${isExamRoute(pathname) ? " topbar-focus" : ""}`}>
-        <Link className="brand" href={me ? "/dashboard" : "/"}>English<span>Hub</span></Link>
+        <Link className="brand" href={me?.home ?? "/"}>English<span>Hub</span></Link>
 
         {me ? (
           <nav className="nav-desktop" aria-label={t("Điều hướng chính")}>

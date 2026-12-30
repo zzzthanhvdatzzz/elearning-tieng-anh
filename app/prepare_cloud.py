@@ -7,9 +7,8 @@ def main() -> None:
     from botocore.exceptions import ClientError
     from sqlalchemy import select, text
 
-    from app import content_pack
     from app.db import SessionLocal, engine
-    from app.models import Unit, User
+    from app.models import User
     from app.services.admin import create_user
     from app.services import object_storage
 
@@ -40,8 +39,6 @@ def main() -> None:
         connection.execute(text("SELECT pg_advisory_xact_lock(54027702)"))
         command.upgrade(Config("alembic.ini"), "head")
         with SessionLocal() as db:
-            if db.scalar(select(Unit.id).where(Unit.grade > 0).limit(1)) is None:
-                print(content_pack.ensure_content(db))
             email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
             password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
             if email and password and db.scalar(select(User.id).where(User.email == email)) is None:

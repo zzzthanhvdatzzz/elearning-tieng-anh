@@ -3,13 +3,16 @@ from app.services.security import create_session, get_session_user, hash_passwor
 from tests.conftest import PASSWORD
 
 
-def test_old_approval_does_not_create_contact_or_grant_access(db, student, student_client):
+def test_unverified_legacy_link_does_not_create_contact_or_grant_report(db, student, student_client):
+    from app.services.parent import can_view
+
     old = User(email="old@example.invalid", role="parent", password_hash=hash_password(PASSWORD))
     db.add(old)
     db.flush()
     db.add(ParentLink(parent_id=old.id, student_id=student.id, status="approved"))
     db.commit()
-    assert get_session_user(db, create_session(db, old)) is None
+    assert get_session_user(db, create_session(db, old)).id == old.id
+    assert not can_view(db, old, student.id)
     assert student_client.get("/api/student/family-contact").json().get("contact") is None
 
 

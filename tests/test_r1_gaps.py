@@ -477,13 +477,15 @@ def test_api_dashboard_all_roles_and_admin_misc_edges(
     a_dash = admin_client.get("/api/dashboard").json()
     assert a_dash["role"] == "admin" and a_dash["users"] >= 1
 
-    # Legacy parent accounts can no longer sign in and are hidden from admin users
+    # Existing parent accounts return to their own reports, outside the admin area.
     parent = User(email="ph.dash@test.vn", password_hash=hash_password(PASSWORD), full_name="PH Dash", role="parent")
     db.add(parent)
     db.flush()
     db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
-    assert anon_client.post("/api/auth/login", json={"email": parent.email, "password": PASSWORD}, headers=HDR).status_code == 401
+    response = anon_client.post("/api/auth/login", json={"email": parent.email, "password": PASSWORD}, headers=HDR)
+    assert response.status_code == 200 and response.json()["home"] == "/parent"
+    assert anon_client.get("/api/admin/users").status_code == 403
     assert all(item["role"] != "parent" for item in admin_client.get("/api/admin/users").json()["items"])
 
     # Admin misc endpoints

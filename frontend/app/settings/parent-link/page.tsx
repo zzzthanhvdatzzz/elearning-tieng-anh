@@ -69,17 +69,6 @@ export default function ParentLinkSettings() {
     } finally { setBusy(false); }
   }
 
-  async function pauseReporting() {
-    setBusy(true); setError(""); setStatusMsg("");
-    try {
-      await api("/api/student/family-contact/pause", { method: "POST" });
-      setStatusMsg("Đã tạm dừng gửi báo cáo học tập tháng tới địa chỉ phụ huynh.");
-      await load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tạm dừng gửi báo cáo.");
-    } finally { setBusy(false); }
-  }
-
   return (
     <>
       <h1>{t("Email phụ huynh nhận báo cáo tháng")}</h1>
@@ -114,18 +103,14 @@ export default function ParentLinkSettings() {
                   {t("Xác nhận đúng email gia đình em")}
                 </button>
               )}
-              {["verified", "pending_parent", "pending_teacher"].includes(contact.status) && (
-                <button type="button" className="btn ghost" disabled={busy} onClick={pauseReporting}>
-                  {t("Tạm dừng nhận báo cáo")}
-                </button>
-              )}
             </div>
+            <p className="muted">{t("Hãy nhờ giáo viên phụ trách cập nhật email phụ huynh hiện có.")}</p>
           </div>
         )}
       </section>
 
-      <section className="card form">
-        <h2>{contact ? t("Đề xuất đổi email phụ huynh") : t("Đề xuất email phụ huynh")}</h2>
+      {!contact && <section className="card form">
+        <h2>{t("Đề xuất email phụ huynh")}</h2>
         <form onSubmit={proposeFamily}>
           <label>{t("Họ và tên phụ huynh")}
             <input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder={t("VD: Nguyễn Văn An")} />
@@ -142,10 +127,10 @@ export default function ParentLinkSettings() {
             <input required type="email" value={familyEmail} onChange={(e) => setFamilyEmail(e.target.value)} placeholder="phuhuynh@gmail.com" />
           </label>
           <button type="submit" disabled={busy}>
-            {contact ? t("Gửi yêu cầu đổi email cho giáo viên duyệt") : t("Gửi đề xuất cho giáo viên duyệt")}
+            {t("Gửi đề xuất cho giáo viên duyệt")}
           </button>
         </form>
-      </section>
+      </section>}
 
     </>
   );

@@ -126,14 +126,20 @@ def test_wrong_person_email_change_transfer_and_monthly_idempotency(db, teacher_
     deliv.last_error = "SMTP timeout"
     db.commit()
 
-    # Đổi sang email khác -> liên hệ cũ tạm dừng & bản ghi lỗi cũ bị hủy (cancelled)
-    c_new, err = fc_svc.propose_by_student(db, student, "bo.minh.moi@gmail.com", "Anh Minh", "Bố")
-    assert err is None and c_new.status == "pending_teacher"
+    # Học sinh không thể tạm dừng gián tiếp bằng cách đổi email.
+    rejected, err = fc_svc.propose_by_student(db, student, "bo.minh.moi@gmail.com", "Anh Minh", "Bố")
+    assert rejected is None and err
+    assert db.get(FamilyContact, c.id).status == "verified"
+    assert db.get(MonthlyReportDelivery, deliv.id).status == "failed"
+    c_new, err = fc_svc.propose_by_teacher(
+        db, teacher_and_class, klass, student.id, "bo.minh.moi@gmail.com", "Anh Minh", "Bố",
+    )
+    assert err is None and c_new.status == "pending_student"
     db.expire_all()
     assert db.get(MonthlyReportDelivery, deliv.id).status == "cancelled"
 
     # Duyệt & xác nhận email mới rồi kiểm tra chuyển lớp tự tạm dừng
-    res_new, _ = fc_svc.teacher_approve(db, teacher_and_class, klass, c_new.id)
+    res_new, _ = fc_svc.student_confirm(db, student)
     ok_new, _ = fc_svc.confirm_by_parent(db, res_new["verify_token"])
     assert db.get(FamilyContact, c_new.id).status == "verified"
 
@@ -334,7 +340,7 @@ class _NoCloseSession:
 
 
 def test_family_and_admin_http_api_end_to_end(
-    db, teacher_and_class, student, teacher_client, student_client, anon_client, monkeypatch, tmp_path,
+    db, teacher_and_class, student, teacher_client, student_client, anon_client, other_teacher, monkeypatch, tmp_path,
 ):
     from fastapi.testclient import TestClient
     from app.main import app
@@ -405,10 +411,26 @@ def test_family_and_admin_http_api_end_to_end(
     r_run = admin_client.post("/api/admin/family-reports/run", json={"month_key": "2026-10", "send": True}, headers=hdr)
     assert r_run.status_code == 200 and r_run.json()["created"] == 1
 
-    r_adm = admin_client.get("/api/admin/family-reports")
+    other_month = admin_client.post(
+        "/api/admin/family-reports/run", json={"month_key": "2026-11", "send": True}, headers=hdr,
+    )
+    assert other_month.status_code == 200 and other_month.json()["created"] == 1
+    failed = db.scalar(select(MonthlyReportDelivery).where(MonthlyReportDelivery.month_key == "2026-11"))
+    failed.status = "failed"
+    db.commit()
+    teacher_path = f"/api/teacher/classes/{klass.id}/family-contacts"
+    first_month = teacher_client.get(f"{teacher_path}?month=2026-10").json()
+    assert first_month["items"][0]["delivery_month"] == "2026-10"
+    assert first_month["counts"]["failed"] == 0
+    assert teacher_client.get(f"{teacher_path}?month=2026-11").json()["counts"]["failed"] == 1
+    assert teacher_client.get(f"{teacher_path}?month=2026-09").json()["items"][0]["delivery_status"] is None
+    assert teacher_client.get(f"{teacher_path}?month=2026-13").status_code == 422
+    r_adm = admin_client.get("/api/admin/family-reports?month=2026-10")
     assert r_adm.status_code == 200
     delivs = r_adm.json()["deliveries"]
-    assert len(delivs) >= 1
+    assert len(delivs) == 1 and delivs[0]["month_key"] == "2026-10"
+    assert r_adm.json()["delivery_counts"].get("failed", 0) == 0
+    assert admin_client.get("/api/admin/family-reports?month=2026-11").json()["delivery_counts"] == {"failed": 1}
     r_retry = admin_client.post(f"/api/admin/family-reports/deliveries/{delivs[0]['id']}/retry", headers=hdr)
     assert r_retry.status_code == 200
 
@@ -420,9 +442,29 @@ def test_family_and_admin_http_api_end_to_end(
     )
     assert r_bulk.status_code == 200 and len(r_bulk.json()["errors"]) == 1
 
-    r_pause = teacher_client.post(
-        f"/api/teacher/classes/{klass.id}/family-contacts/{item['contact_id']}/pause",
-        json={"reason": "Kiểm thử tạm dừng"}, headers=hdr,
-    )
+    teacher_pause = f"{teacher_path}/{item['contact_id']}/pause"
+    admin_pause = f"/api/admin/family-reports/contacts/{item['contact_id']}/pause"
+    assert student_client.post("/api/student/family-contact/pause", headers=hdr).status_code == 404
+    assert student_client.post(teacher_pause, headers=hdr).status_code == 403
+    assert student_client.post(admin_pause, headers=hdr).status_code == 403
+    assert teacher_client.post(admin_pause, headers=hdr).status_code == 403
+    outside = TestClient(app)
+    assert outside.post("/api/auth/login", json={"email": other_teacher.email, "password": "matkhau123"},
+                        headers=hdr).status_code == 200
+    assert outside.post(teacher_pause, headers=hdr).status_code == 404
+    assert student_client.get("/api/student/family-contact").json()["contact"]["status"] == "verified"
+
+    r_pause = teacher_client.post(teacher_pause, json={"reason": "Kiểm thử tạm dừng"}, headers=hdr)
     assert r_pause.status_code == 200 and r_pause.json()["status"] == "paused"
+    db.refresh(failed)
+    assert failed.status == "cancelled"
+
+    next_contact, err = fc_svc.propose_by_teacher(db, teacher_and_class, klass, student.id, "new-parent@test.vn")
+    assert err is None
+    past_delivery = teacher_client.get(f"{teacher_path}?month=2026-11").json()["items"][0]
+    assert past_delivery["contact_id"] == next_contact.id
+    assert past_delivery["delivery_status"] == "cancelled"
+    assert past_delivery["delivery_email"] == fc_svc.mask_email("api.parent@gmail.com")
+    admin_pause_next = f"/api/admin/family-reports/contacts/{next_contact.id}/pause"
+    assert admin_client.post(admin_pause_next, headers=hdr).json()["status"] == "paused"
 

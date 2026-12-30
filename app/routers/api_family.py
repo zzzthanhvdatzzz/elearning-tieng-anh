@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -21,6 +22,18 @@ from app.services.security import has_role
 router = APIRouter(prefix="/api", tags=["api-family"])
 
 
+def _report_month(month: str | None) -> str:
+    if not month:
+        return mr_svc.previous_month_key()
+    try:
+        if re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month):
+            mr_svc.month_bounds_utc(month)
+            return month
+    except (ValueError, OverflowError):
+        pass
+    raise HTTPException(422, "Kỳ tháng không hợp lệ. Hãy dùng định dạng YYYY-MM.")
+
+
 def _owned_class(db: OrmSession, teacher: User, class_id: int) -> Class:
     klass = cls_svc.owned_class(db, teacher, class_id)
     if klass is None:
@@ -37,7 +50,7 @@ def teacher_family_contacts(
     user: User = Depends(teacher_only), db: OrmSession = Depends(get_db),
 ):
     klass = _owned_class(db, user, class_id)
-    month_key = month or mr_svc.previous_month_key()
+    month_key = _report_month(month)
     roster = cls_svc.roster(db, klass)
     student_ids = [r["student"].id for r in roster]
 
@@ -48,15 +61,18 @@ def teacher_family_contacts(
         ):
             contacts_by_student[c.student_id] = c
 
-    deliveries_by_contact: dict[int, MonthlyReportDelivery] = {}
-    contact_ids = [c.id for c in contacts_by_student.values()]
-    if contact_ids:
+    deliveries_by_student: dict[int, MonthlyReportDelivery] = {}
+    if student_ids:
         for d in db.scalars(
             select(MonthlyReportDelivery)
-            .where(MonthlyReportDelivery.contact_id.in_(contact_ids))
-            .order_by(MonthlyReportDelivery.id.asc())
+            .join(FamilyContact, FamilyContact.id == MonthlyReportDelivery.contact_id)
+            .where(
+                MonthlyReportDelivery.student_id.in_(student_ids),
+                FamilyContact.class_id == klass.id,
+                MonthlyReportDelivery.month_key == month_key,
+            ).order_by(MonthlyReportDelivery.id)
         ):
-            deliveries_by_contact[d.contact_id] = d
+            deliveries_by_student[d.student_id] = d
 
     notes_by_student = {
         n.student_id: n
@@ -72,7 +88,7 @@ def teacher_family_contacts(
     for r in roster:
         st = r["student"]
         c = contacts_by_student.get(st.id)
-        deliv = deliveries_by_contact.get(c.id) if c else None
+        deliv = deliveries_by_student.get(st.id)
         note = notes_by_student.get(st.id)
         status = c.status if c else "missing"
         if status == "verified":
@@ -103,6 +119,7 @@ def teacher_family_contacts(
             "parent_confirmed": bool(c and c.parent_confirmed_at),
             "delivery_status": deliv.status if deliv else None,
             "delivery_month": deliv.month_key if deliv else None,
+            "delivery_email": fc_svc.mask_email(deliv.recipient_email) if deliv else None,
             "delivery_error": deliv.last_error if deliv else None,
             "teacher_note": note.note if note else "",
             "teacher_action_tip": note.action_tip if note else "",
@@ -202,10 +219,11 @@ def teacher_pause_contact(
 ):
     klass = _owned_class(db, user, class_id)
     contact = db.get(FamilyContact, contact_id)
-    if contact is None or contact.class_id != klass.id:
+    if (contact is None or contact.class_id != klass.id
+            or not fc_svc._active_enrollment_in_class(db, klass, contact.student_id)):
         raise HTTPException(404, "Không tìm thấy liên hệ gia đình.")
     fc_svc.pause_contact(db, user, contact, str(payload.get("reason", "Giáo viên tạm dừng gửi")))
-    return {"ok": True, "status": "paused"}
+    return {"ok": True, "status": contact.status}
 
 
 @router.put("/teacher/classes/{class_id}/monthly-notes/{student_id}")
@@ -216,7 +234,7 @@ def save_monthly_note(
     klass = _owned_class(db, user, class_id)
     if not fc_svc._active_enrollment_in_class(db, klass, student_id):
         raise HTTPException(404, "Học sinh không thuộc lớp này.")
-    month_key = str(payload.get("month_key") or mr_svc.previous_month_key()).strip()[:7]
+    month_key = _report_month(str(payload.get("month_key") or "").strip() or None)
     note_text = str(payload.get("note") or "").strip()[:1000]
     tip_text = str(payload.get("action_tip") or "").strip()[:500]
     row = db.scalar(select(TeacherMonthlyNote).where(
@@ -245,7 +263,7 @@ def teacher_monthly_preview(
 ):
     """Giáo viên xem trước số người đủ điều kiện, chưa xác nhận và 1 thư mẫu của kỳ tháng."""
     klass = _owned_class(db, user, class_id)
-    month_key = month or mr_svc.previous_month_key()
+    month_key = _report_month(month)
     roster = cls_svc.roster(db, klass)
     eligible = unverified = missing = 0
     sample_student = None
@@ -339,17 +357,6 @@ def student_confirm_contact(user: User = Depends(api_user), db: OrmSession = Dep
     return out
 
 
-@router.post("/student/family-contact/pause")
-def student_pause_contact(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
-    if not has_role(user, "student"):
-        raise HTTPException(403, "Chỉ dành cho học sinh.")
-    c = fc_svc.current_contact_for_student(db, user.id)
-    if c is None:
-        raise HTTPException(404, "Chưa có liên hệ phụ huynh nào.")
-    fc_svc.pause_contact(db, user, c, "Học sinh yêu cầu tạm dừng gửi báo cáo")
-    return {"ok": True, "status": "paused"}
-
-
 # ------------------------------------------------------------------ công khai (không cần đăng nhập): phụ huynh xác nhận / báo nhầm / dừng nhận
 
 
@@ -400,20 +407,28 @@ def public_unsubscribe(payload: dict = Body(...), db: OrmSession = Depends(get_d
 def admin_family_reports(
     month: str | None = None, user: User = Depends(role_only("admin")), db: OrmSession = Depends(get_db),
 ):
-    month_key = month or mr_svc.previous_month_key()
+    month_key = _report_month(month)
     contact_counts = dict(
         db.execute(select(FamilyContact.status, func.count()).group_by(FamilyContact.status)).all()
     )
     deliveries = list(db.scalars(
         select(MonthlyReportDelivery)
+        .where(MonthlyReportDelivery.month_key == month_key)
         .order_by(MonthlyReportDelivery.created_at.desc(), MonthlyReportDelivery.id.desc())
         .limit(100)
     ))
     student_ids = {d.student_id for d in deliveries}
     students = {u.id: u for u in db.scalars(select(User).where(User.id.in_(student_ids)))} if student_ids else {}
-    deliv_counts: dict[str, int] = {}
-    for d in deliveries:
-        deliv_counts[d.status] = deliv_counts.get(d.status, 0) + 1
+    deliv_counts = dict(db.execute(
+        select(MonthlyReportDelivery.status, func.count())
+        .where(MonthlyReportDelivery.month_key == month_key)
+        .group_by(MonthlyReportDelivery.status)
+    ).all())
+    active_contacts = db.execute(
+        select(FamilyContact, User).join(User, User.id == FamilyContact.student_id)
+        .where(FamilyContact.status.in_(fc_svc.PAUSABLE_CONTACT_STATUSES))
+        .order_by(User.full_name, FamilyContact.id)
+    ).all()
 
     approved_lessons = db.scalar(select(func.count(Lesson.id)).where(Lesson.review_status == "approved")) or 0
     draft_lessons = db.scalar(select(func.count(Lesson.id)).where(Lesson.review_status == "draft")) or 0
@@ -425,6 +440,11 @@ def admin_family_reports(
         "contact_counts": contact_counts,
         "delivery_counts": deliv_counts,
         "content_health": {"units": units_count, "approved_lessons": approved_lessons, "draft_lessons": draft_lessons},
+        "active_contacts": [
+            {"id": c.id, "student_name": st.full_name or st.email, "email": c.email,
+             "status_label": fc_svc.STATUS_LABELS[c.status]}
+            for c, st in active_contacts
+        ],
         "deliveries": [
             {
                 "id": d.id,
@@ -441,11 +461,22 @@ def admin_family_reports(
     }
 
 
+@router.post("/admin/family-reports/contacts/{contact_id}/pause")
+def admin_pause_contact(
+    contact_id: int, user: User = Depends(role_only("admin")), db: OrmSession = Depends(get_db),
+):
+    contact = db.get(FamilyContact, contact_id)
+    if contact is None:
+        raise HTTPException(404, "Không tìm thấy liên hệ gia đình.")
+    fc_svc.pause_contact(db, user, contact, "Quản trị viên tạm dừng gửi")
+    return {"ok": True, "status": contact.status}
+
+
 @router.post("/admin/family-reports/run")
 def admin_run_monthly(payload: dict = Body(default={}), user: User = Depends(role_only("admin"))):
     from app.jobs import monthly_email
 
-    month_key = str(payload.get("month_key") or "").strip() or None
+    month_key = _report_month(str(payload.get("month_key") or "").strip() or None)
     send = bool(payload.get("send", True))
     return monthly_email.run_monthly(month_key=month_key, send=send)
 

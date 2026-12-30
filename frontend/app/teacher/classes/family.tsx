@@ -22,6 +22,7 @@ type ContactItem = {
   parent_confirmed: boolean;
   delivery_status: string | null;
   delivery_month: string | null;
+  delivery_email: string | null;
   delivery_error: string | null;
   teacher_note: string;
   teacher_action_tip: string;
@@ -54,6 +55,7 @@ const DELIVERY_LABEL: Record<string, string> = {
 export default function FamilyContactsPanel({ classId }: { classId: number }) {
   const { t } = useLanguage();
   const [data, setData] = useState<ContactsResponse | null>(null);
+  const [month, setMonth] = useState("");
   const [preview, setPreview] = useState<MonthlyPreviewResponse | null>(null);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -70,17 +72,22 @@ export default function FamilyContactsPanel({ classId }: { classId: number }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try {
-      const res = await api<ContactsResponse>(`/api/teacher/classes/${classId}/family-contacts`);
+      const params = month ? `?month=${encodeURIComponent(month)}` : "";
+      const res = await api<ContactsResponse>(`/api/teacher/classes/${classId}/family-contacts${params}`, { signal });
       setData(res);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không tải được danh sách liên hệ gia đình.");
+      if (!signal?.aborted) setError(err instanceof ApiError ? err.message : "Không tải được danh sách liên hệ gia đình.");
     }
-  }, [classId]);
+  }, [classId, month]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   async function saveContact(studentId: number, e: React.FormEvent) {
     e.preventDefault();
@@ -137,10 +144,12 @@ export default function FamilyContactsPanel({ classId }: { classId: number }) {
   }
 
   async function loadPreview(studentId?: number) {
+    if (!data) return;
     setBusy(true); setError("");
     try {
-      const q = studentId ? `?student_id=${studentId}` : "";
-      const res = await api<MonthlyPreviewResponse>(`/api/teacher/classes/${classId}/monthly-preview${q}`);
+      const q = new URLSearchParams({ month: data.month_key });
+      if (studentId) q.set("student_id", String(studentId));
+      const res = await api<MonthlyPreviewResponse>(`/api/teacher/classes/${classId}/monthly-preview?${q}`);
       setPreview(res);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không tạo được bản xem trước báo cáo tháng.");
@@ -209,6 +218,14 @@ export default function FamilyContactsPanel({ classId }: { classId: number }) {
             {t("Xem trước báo cáo tháng")}
           </button>
         </div>
+        <label>{t("Kỳ báo cáo")}
+          <input type="month" value={month || data.month_key} disabled={busy}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              setPreview(null);
+              setNoteStudent(null);
+            }} />
+        </label>
 
         <div className={styles.kpi}>
           <div className={styles.kpiBox}>
@@ -298,7 +315,8 @@ export default function FamilyContactsPanel({ classId }: { classId: number }) {
                     ? <>{item.parent_name ? `${item.parent_name} (${item.relation}) · ` : `${item.relation} · `}<code>{item.email}</code></>
                     : t("Chưa cập nhật email phụ huynh")}
                   {item.delivery_status && (
-                    <> · {t("Kỳ")} {item.delivery_month}: {t(DELIVERY_LABEL[item.delivery_status] ?? item.delivery_status)}</>
+                    <> · {t("Kỳ")} {item.delivery_month}: {t(DELIVERY_LABEL[item.delivery_status] ?? item.delivery_status)}
+                      {item.delivery_email !== item.masked_email && item.delivery_email ? ` (${item.delivery_email})` : ""}</>
                   )}
                   {item.paused_reason && <> · {item.paused_reason}</>}
                 </div>
