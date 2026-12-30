@@ -45,4 +45,8 @@
   .actions > button {
     width: 100%;
   }
+
+  .invitation code {
+    font-size: clamp(.9375rem, 4vw, 1.08rem);
+  }
 }
