@@ -101,6 +101,8 @@ class Submission(Base):
     graded_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
     question_snapshot: Mapped[str | None] = mapped_column(Text, default=None)
+    practice_materials: Mapped[str | None] = mapped_column(Text)
+    credited_from_id: Mapped[int | None] = mapped_column(ForeignKey("submissions.id", ondelete="SET NULL"), unique=True)
     answers: Mapped[list["Answer"]] = relationship(back_populates="submission", cascade="all, delete-orphan")
     rubric_scores: Mapped[list["RubricScore"]] = relationship(
         back_populates="submission", cascade="all, delete-orphan"
@@ -115,6 +117,7 @@ class Answer(Base):
     submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id", ondelete="CASCADE"), index=True)
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
     choice: Mapped[str] = mapped_column(String(8), default="")
+    response_text: Mapped[str | None] = mapped_column(Text, default=None)
     is_correct: Mapped[bool] = mapped_column(default=False)
 
     submission: Mapped[Submission] = relationship(back_populates="answers")

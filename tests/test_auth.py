@@ -46,7 +46,7 @@ def test_dang_ky_thanh_cong_tao_hoc_sinh_va_ghi_danh(anon_client, teacher_and_cl
                "password_confirmation": PASSWORD, "join_code": "TEST01", "_csrf": token}
     r = anon_client.post("/auth/register", data=payload, follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"] == "/placement"  # AC1.3
+    assert r.headers["location"] == "/units"
 
     student = db.execute(select(User).where(User.email == "hs1@test.vn")).scalar_one()
     assert student.role == "student"
@@ -73,9 +73,7 @@ def test_ma_lop_sai_khong_tao_tai_khoan(anon_client, teacher_and_class, db):
     assert db.execute(select(User).where(User.email == "hs2@test.vn")).scalar_one_or_none() is None
 
 
-@pytest.mark.parametrize("path", [
-    "/api/auth/register", "/api/auth/register-parent", "/auth/register", "/auth/register-parent",
-])
+@pytest.mark.parametrize("path", ["/api/auth/register", "/auth/register"])
 def test_registration_requires_exact_password_confirmation(path, anon_client, teacher_and_class, db):
     email = "confirmation@test.vn"
     payload = {"email": email, "password": PASSWORD, "full_name": "Confirmation Test", "join_code": "TEST01"}
@@ -95,6 +93,11 @@ def test_registration_requires_exact_password_confirmation(path, anon_client, te
         assert db.scalar(select(User).where(User.email == email)) is None
 
 
+def test_legacy_parent_registration_removed(anon_client):
+    assert anon_client.post("/api/auth/register-parent", json={}, headers={"X-Requested-With": "fetch"}).status_code == 404
+    assert anon_client.post("/auth/register-parent", data={}, follow_redirects=False).status_code == 404
+
+
 def test_thieu_csrf_bi_tu_choi(anon_client, teacher_and_class):
     anon_client.get("/auth/login")
     r = anon_client.post("/auth/login", data={"email": "gv@test.vn", "password": PASSWORD},
@@ -111,6 +114,5 @@ def test_dang_xuat_xoa_phien_trong_csdl(anon_client, teacher_and_class, db):
 
     r = anon_client.post("/auth/logout", data={"_csrf": csrf_of(anon_client)}, follow_redirects=False)
     assert r.status_code == 303
-    # Thu hồi thật ở server, không chỉ xoá cookie ở trình duyệt
     assert db.execute(select(Session).where(Session.token == sid)).scalar_one_or_none() is None
     assert anon_client.get("/me", follow_redirects=False).status_code == 303

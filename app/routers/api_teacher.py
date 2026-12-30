@@ -42,34 +42,6 @@ def _owned(db: OrmSession, teacher: User, submission_id: int, kinds=None) -> Sub
     return submission
 
 
-@router.get("/teacher/parent-requests")
-def parent_requests(user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    from app.services import parent as parent_svc
-
-    return {"items": [
-        {"id": r["link"].id, "student": r["student"].full_name or r["student"].email,
-         "student_id": r["student"].id,
-         "klass": r["klass"].name,
-         "parent": (r["parent"].full_name or r["parent"].email) if r["parent"] else "",
-         "parent_email": r["parent"].email if r["parent"] else "",
-         "at": r["link"].requested_at.strftime("%d/%m/%Y %H:%M") if r["link"].requested_at else ""}
-        for r in parent_svc.pending_for_teacher(db, user)
-    ]}
-
-
-@router.post("/teacher/parent-requests/{link_id}")
-def decide_parent(link_id: int, payload: dict = Body(...),
-                  user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    from app.services import parent as parent_svc
-
-    if type(payload.get("approve")) is not bool:
-        raise HTTPException(422, "approve must be a boolean")
-    ok, error = parent_svc.decide(db, user, link_id, payload["approve"])
-    if not ok:
-        raise HTTPException(status_code=422, detail=error)
-    return {"ok": True}
-
-
 @router.post("/teacher/classes")
 def create_class(payload: dict = Body(...), user: User = Depends(teacher_only),
                  db: OrmSession = Depends(get_db)):
@@ -98,10 +70,26 @@ def class_detail(class_id: int, user: User = Depends(teacher_only), db: OrmSessi
         "klass": {"id": klass.id, "name": klass.name, "grade": klass.grade,
                   "join_code": klass.join_code},
         "roster": [{"id": r["student"].id, "name": r["student"].full_name or r["student"].email,
-                    "email": r["student"].email, "cefr": r["student"].cefr_level}
+                    "email": r["student"].email}
                    for r in cls_svc.roster(db, klass)],
-        "lessons": [{"id": l.id, "code": l.code, "title": l.title}
-                    for l in asg_svc.lessons_for_class(db, klass)],
+        "lessons": [
+            {
+                "id": l.id,
+                "code": l.code,
+                "title": l.title,
+                "skill": l.skill,
+                "unit_id": l.unit_id,
+                "unit_code": l.unit.code if l.unit else "",
+                "unit_title": l.unit.title if l.unit else "",
+                "duration_min": getattr(l, "duration_min", 10),
+                "is_unit_test": bool(getattr(l, "is_unit_test", False)),
+                "review_status": getattr(l, "review_status", "approved"),
+                "question_count": len(l.approved_questions),
+                "qtypes": sorted({q.qtype or "mcq" for q in l.approved_questions}),
+                "has_audio": bool(l.audio_url),
+            }
+            for l in asg_svc.lessons_for_class(db, klass)
+        ],
         "assignments": cw_svc.class_assignments_overview(db, klass),
     }
 
@@ -142,6 +130,7 @@ class AssignmentCreate(BaseModel):
     student_ids: list[int] | None = None
     policy: str = "best"
     instructions: str = ""
+    accept_practice: bool = False
     hide_answers: bool = False
     request_id: str | None = None
     lesson_revision: str | None = None
@@ -164,13 +153,16 @@ def create_assignment(class_id: int, payload: AssignmentCreate,
         db, user, klass, lesson, payload.title, deadline, payload.max_attempts,
         payload.kind, payload.question_ids,
         student_ids=payload.student_ids, policy=payload.policy,
+        accept_practice=payload.accept_practice,
         instructions=payload.instructions, hide_answers=payload.hide_answers,
         request_id=payload.request_id, lesson_revision=payload.lesson_revision,
         authored=payload.authored_questions, reading=payload.reading, audio_key=payload.audio_key,
     )
     if error:
         raise HTTPException(status_code=422, detail=error)
-    return {"ok": True, "id": assignment.id}
+    credited = db.scalars(select(Submission.id).where(Submission.assignment_id == assignment.id,
+                                                     Submission.credited_from_id.is_not(None))).all()
+    return {"ok": True, "id": assignment.id, "credited": len(credited)}
 
 
 class AssignmentLesson(BaseModel):
@@ -258,18 +250,22 @@ def teacher_classes(user: User = Depends(teacher_only), db: OrmSession = Depends
 
 @router.get("/teacher/submissions")
 def teacher_queue(kind: str = "writing", q: str = "", class_id: int | None = None,
+                  assignment_id: int | None = None,
                   user: User = Depends(teacher_only), db: OrmSession = Depends(get_db)):
-    """Hàng đợi chấm. Lọc theo tên/email học sinh và theo lớp (q, class_id)."""
+    """Hàng đợi chấm. Lọc theo tên/email học sinh, theo lớp và theo bài giao."""
     rows = []
     if kind == "writing":
         queue = writing_svc.teacher_queue(db, user)
     else:
         queue = []
     needle = q.strip().lower()
+    class_names = {c.id: c.name for c in db.scalars(select(Class).where(Class.teacher_id == user.id))}
     for s in queue:
         assignment = db.get(Assignment, s.assignment_id)
         student = db.get(User, s.student_id)
         if class_id is not None and (assignment is None or assignment.class_id != class_id):
+            continue
+        if assignment_id is not None and (assignment is None or assignment.id != assignment_id):
             continue
         if needle and needle not in ((student.full_name or "") + " " + (student.email or "")).lower():
             continue
@@ -277,6 +273,9 @@ def teacher_queue(kind: str = "writing", q: str = "", class_id: int | None = Non
             "id": s.id, "student": student.full_name or student.email if student else "",
             "title": assignment.title if assignment else "",
             "kind": assignment.kind if assignment else "",
+            "class_id": assignment.class_id if assignment else None,
+            "class_name": class_names.get(assignment.class_id, "") if assignment else "",
+            "assignment_id": assignment.id if assignment else None,
             "words": writing_svc.word_count(s.text_content or ""),
             "has_audio": bool(s.audio_path),
             "submitted_at": asg_svc.deadline_iso(s.submitted_at), "wait_hours": grading_svc.wait_hours(s),

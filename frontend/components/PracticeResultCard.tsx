@@ -1,7 +1,19 @@
 "use client";
 
+import { Fragment } from "react";
 import { useLanguage } from "@/lib/language";
 import { assignmentDeadline } from "@/lib/assignments";
+
+export type PracticeReviewItem = {
+  question_id: number;
+  qtype?: string;
+  prompt: string;
+  options?: string[];
+  chosen: string;
+  correct_key: string;
+  is_correct: boolean | null;
+  explanation: string;
+};
 
 export type PracticeResult = {
   submission_id?: number;
@@ -20,19 +32,22 @@ export type PracticeResult = {
   correct: number;
   total: number;
   attempts_left: number;
-  review: {
-    question_id: number;
-    prompt: string;
-    options?: string[];
-    chosen: string;
-    correct_key: string;
-    is_correct: boolean | null;
-    explanation: string;
-  }[];
+  wrong_question_ids?: number[];
+  review: PracticeReviewItem[];
 };
 
-function answerLabel(key: string, options?: string[]) {
+export function renderUnderlined(text: string) {
+  const parts = text.split(/(\[[A-Za-z]{1,4}\])/g);
+  return parts.map((part, idx) =>
+    /^\[[A-Za-z]{1,4}\]$/.test(part)
+      ? <u key={idx} style={{ textUnderlineOffset: "3px", fontWeight: 700 }}>{part.slice(1, -1)}</u>
+      : <Fragment key={idx}>{part}</Fragment>,
+  );
+}
+
+function answerLabel(key: string, options?: string[], qtype?: string) {
   if (!key) return "—";
+  if (qtype && qtype !== "mcq") return key;
   const text = options?.[["A", "B", "C", "D"].indexOf(key)];
   return text ? `${key}. ${text}` : key;
 }
@@ -74,23 +89,26 @@ export default function PracticeResultCard({ result }: { result: PracticeResult 
           </p>
         )}
       </div>
-      {!result.answers_hidden && <div className="card">
-        <h2>{t("Xem lại từng câu")}</h2>
-        {result.review.map((r, i) => (
-          <div key={r.question_id} className={`q review ${r.is_correct === null ? "" : r.is_correct ? "ok" : "bad"}`}>
-            <p><b>{i + 1}.</b> {r.prompt}</p>
-            <p className="muted">
-              {t("Bạn chọn:") + " "}<b>{answerLabel(r.chosen, r.options)}</b>
-              {" " + t("· Đáp án đúng:") + " "}
-              <b className="done">{answerLabel(r.correct_key, r.options)}</b>{" "}
-              {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
-            </p>
-            {r.explanation && (
-              <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>
-            )}
-          </div>
-        ))}
-      </div>}
+      {!result.answers_hidden && (
+        <div className="card">
+          <h2>{t("Xem lại từng câu")}</h2>
+          {result.review.map((r, i) => (
+            <div key={r.question_id} className={`q review ${r.is_correct === null ? "" : r.is_correct ? "ok" : "bad"}`}>
+              <p><b>{i + 1}.</b> {renderUnderlined(r.prompt)}</p>
+              <p className="muted">
+                {t("Bạn chọn:") + " "}
+                <b>{renderUnderlined(answerLabel(r.chosen, r.options, r.qtype))}</b>
+                {" " + t("· Đáp án đúng:") + " "}
+                <b className="done">{renderUnderlined(answerLabel(r.correct_key, r.options, r.qtype))}</b>{" "}
+                {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
+              </p>
+              {r.explanation && (
+                <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

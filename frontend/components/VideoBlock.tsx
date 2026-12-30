@@ -1,5 +1,6 @@
 "use client";
 
+import { pauseOnExit } from "./pauseOnExit";
 import { useLanguage } from "@/lib/language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,6 +49,11 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
   const [quizMsg, setQuizMsg] = useState("");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const attachVideo = useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node;
+    const detach = pauseOnExit(node);
+    return () => { detach?.(); videoRef.current = null; };
+  }, []);
   const maxAllowedRef = useRef(0);
   const lastSentRef = useRef(0);
 
@@ -199,9 +205,9 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
 
       {(flash || error || warn) && (
         <div className="video-notices">
-          {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+          {flash && <div className="alert alert-ok">{t(flash)}</div>}
           {error && <div className="alert alert-error">{t(error)}</div>}
-          {warn && <div className="alert" style={{ background: "#fff6e5", color: "#8a5a00" }}>{t(warn)}</div>}
+          {warn && <div className="alert alert-warn">{t(warn)}</div>}
         </div>
       )}
 
@@ -223,10 +229,11 @@ export default function VideoBlock({ lessonId, onChanged }: { lessonId: string; 
 
       {info.kind === "file" && info.stream && (
         <video
-          ref={videoRef}
+          ref={attachVideo}
           className="video-player"
           controls
           preload="metadata"
+          poster="/meadow/step-2.webp"
           src={`${API}${info.stream}`}
           onSeeking={onSeeking}
           onPause={onPause}

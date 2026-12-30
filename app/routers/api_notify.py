@@ -1,4 +1,6 @@
 """routers/api_notify.py — API thông báo trong ứng dụng cho mọi vai trò."""
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as OrmSession
 
@@ -16,7 +18,7 @@ def _row(n) -> dict:
         "title": n.title, "assignment_id": n.assignment_id,
         "body": n.body or "",
         "is_read": bool(n.is_read),
-        "at": n.created_at.strftime("%d/%m/%Y %H:%M"),
+        "at": (n.created_at + timedelta(hours=7)).strftime("%d/%m/%Y %H:%M"),
     }
 
 

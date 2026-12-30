@@ -28,7 +28,7 @@ def test_xuat_bang_diem_lop_ra_excel(student, db, teacher_client, teacher_and_cl
     wb = load_workbook(io.BytesIO(r.content))
     ws = wb.active
     header = [c.value for c in ws[1]]
-    assert header[:3] == ["Học sinh", "Email", "CEFR"]
+    assert header[:3] == ["Học sinh", "Email", "Số bài đã nộp"] and "CEFR" not in header
     assert ws.max_row >= 2
     names = [ws.cell(row=i, column=1).value for i in range(2, ws.max_row + 1)]
     assert any(n and "Học Sinh" in n for n in names)

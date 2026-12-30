@@ -1,8 +1,9 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
-import Composer from "./composer";
+import Composer, { type RemedialPreset } from "./composer";
 import Assignments from "./assignments";
+import FamilyContactsPanel from "./family";
 import styles from "./classes.module.css";
 
 import { useEffect, useState } from "react";
@@ -14,25 +15,42 @@ type Klass = { id: number; name: string; grade: number; join_code: string; stude
 export type Detail = {
   teacher_id: number;
   klass: { id: number; name: string; grade: number; join_code: string };
-  roster: { id: number; name: string; email: string; cefr: string | null }[];
-  lessons: { id: number; code: string; title: string }[];
-  assignments: { id: number; title: string; kind: string; lesson_id: number | null; deadline: string | null; max_attempts: number;
-    status: string; policy: string; instructions: string; assigned_count: number; submitted_count: number }[];
+  roster: { id: number; name: string; email: string }[];
+  lessons: {
+    id: number;
+    code: string;
+    title: string;
+    skill?: string;
+    unit_id?: number;
+    unit_code?: string;
+    unit_title?: string;
+    duration_min?: number;
+    is_unit_test?: boolean;
+    review_status?: string;
+    question_count?: number;
+    qtypes?: string[];
+    has_audio?: boolean;
+  }[];
+  assignments: {
+    id: number; title: string; kind: string; lesson_id: number | null; deadline: string | null; max_attempts: number;
+    status: string; policy: string; instructions: string; assigned_count: number; submitted_count: number;
+  }[];
 };
 
 export default function TeacherClassesPage() {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const router = useRouter();
   const [items, setItems] = useState<Klass[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [form, setForm] = useState({ name: "", grade: "8" });
   const [panel, setPanel] = useState("compose");
   const [assignmentId, setAssignmentId] = useState(0);
+  const [remedialPreset, setRemedialPreset] = useState<RemedialPreset | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [added, setAdded] = useState(false);
   const [batchEmails, setBatchEmails] = useState("");
-  const [batchResult, setBatchResult] = useState<{ added: number; errors: {row: number; message: string}[] } | null>(null);
+  const [batchResult, setBatchResult] = useState<{ added: number; errors: { row: number; message: string }[] } | null>(null);
   const [studentEmail, setStudentEmail] = useState("");
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
@@ -54,7 +72,25 @@ export default function TeacherClassesPage() {
     const id = Number(params.get("class_id"));
     if (Number.isSafeInteger(id) && id > 0) {
       const assignment = Number(params.get("assignment_id"));
-      if (assignment > 0) { setPanel("published"); setAssignmentId(assignment); }
+      const tab = params.get("tab");
+      const remedialStudents = (params.get("remedial_students") ?? "")
+        .split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+      const remedialTitle = params.get("remedial_title") ?? "";
+      const remedialLesson = Number(params.get("remedial_lesson"));
+      if (remedialStudents.length > 0) {
+        setPanel("compose");
+        setRemedialPreset({
+          token: Date.now(),
+          title: remedialTitle || "Bài tập bổ trợ",
+          lesson_id: Number.isSafeInteger(remedialLesson) && remedialLesson > 0 ? remedialLesson : null,
+          student_ids: remedialStudents,
+        });
+      } else if (assignment > 0) {
+        setPanel("published");
+        setAssignmentId(assignment);
+      } else if (tab === "published" || tab === "roster" || tab === "family") {
+        setPanel(tab);
+      }
       open(id, assignment);
     } else load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,13 +111,19 @@ export default function TeacherClassesPage() {
     } finally { setBusy(false); }
   }
 
-  function show(panel: string, assignment = 0) {
-    setPanel(panel);
+  function show(nextPanel: string, assignment = 0) {
+    if (nextPanel !== "compose") document.querySelectorAll<HTMLMediaElement>("main audio").forEach(el => el.pause());
+    setPanel(nextPanel);
     setAssignmentId(assignment);
     setError("");
     setFlash("");
-    window.history.replaceState(null, "", detail && panel !== "list"
-      ? `?class_id=${detail.klass.id}${assignment ? "&assignment_id=" + assignment : ""}` : location.pathname);
+    window.history.replaceState(
+      null,
+      "",
+      detail && nextPanel !== "list"
+        ? `?class_id=${detail.klass.id}${assignment ? "&assignment_id=" + assignment : nextPanel !== "compose" ? "&tab=" + nextPanel : ""}`
+        : location.pathname,
+    );
   }
 
   function back() {
@@ -91,11 +133,13 @@ export default function TeacherClassesPage() {
     setDetail(null);
     setDirty(false);
     setAdded(false);
+    setRemedialPreset(null);
     setBatchEmails("");
     setStudentEmail("");
     setBatchResult(null);
     load();
   }
+
   async function createClass(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setFlash("");
@@ -128,7 +172,7 @@ export default function TeacherClassesPage() {
     const emails = batchEmails.trim().split(/\r?\n/).map(line => line.trim());
     setBatchResult(null); setError(""); setFlash(""); setBusy(true);
     try {
-      const r = await api<{added: number; errors: {row: number; message: string}[]}>(
+      const r = await api<{ added: number; errors: { row: number; message: string }[] }>(
         `/api/teacher/classes/${detail.klass.id}/students/bulk`, { method: "POST", body: JSON.stringify({ emails }) });
       await open(detail.klass.id);
       setBatchResult(r);
@@ -140,7 +184,7 @@ export default function TeacherClassesPage() {
 
   async function removeStudent(id: number) {
     if (!detail) return;
-    if (!confirm(t("Xoá {1} khỏi lớp?", detail.roster.find(s => s.id === id)?.name))) return;
+    if (!confirm(t("Xoá {1} khỏi lớp? Liên hệ báo cáo tháng của em này sẽ tạm dừng.", detail.roster.find(s => s.id === id)?.name))) return;
     setBusy(true);
     setError(""); setFlash("");
     try {
@@ -162,12 +206,12 @@ export default function TeacherClassesPage() {
           <details className="card form"><summary>{t("Tạo lớp mới")}</summary>
             <form onSubmit={createClass}>
               <label>{t("Tên lớp")}<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                       required placeholder={t("VD: 8A3 — Tiếng Anh")} />
+                required placeholder={t("VD: 8A3 — Tiếng Anh")} />
               </label>
               <label>{t("Khối")}<select value={form.grade} onChange={(e) => setForm((f) => ({ ...f, grade: e.target.value }))}>
-                  <option value="8">{t("Khối 8 (THCS)")}</option>
-                  <option value="10">{t("Khối 10 (THPT)")}</option>
-                </select>
+                <option value="8">{t("Khối 8 (THCS)")}</option>
+                <option value="10">{t("Khối 10 (THPT)")}</option>
+              </select>
               </label>
               <button type="submit">{t("Tạo lớp và sinh mã")}</button>
             </form>
@@ -197,19 +241,32 @@ export default function TeacherClassesPage() {
             ["compose", t("Giao bài")],
             ["published", t("Bài đã giao") + " (" + detail.assignments.length + ")"],
             ["roster", t("Học sinh") + " (" + detail.roster.length + ")"],
+            ["family", t("Liên hệ gia đình")],
           ].map(([key, name]) => <button key={key} disabled={busy} type="button"
             aria-pressed={panel === key} onClick={() => show(key)}>{name}</button>)}
         </div>
         <div hidden={panel !== "compose"}>
-          <Composer key={detail.klass.id} detail={detail} onDirty={setDirty}
+          <Composer key={detail.klass.id} detail={detail} preset={remedialPreset} onDirty={setDirty}
             onRoster={() => show("roster")} onPublished={async (id, summary) => {
+              setRemedialPreset(null);
               show("published", id);
               setFlash(summary);
               await open(detail.klass.id);
             }} />
         </div>
-        {panel === "published" && <Assignments detail={detail} current={assignmentId}
-          select={id => show("published", id)} refresh={() => open(detail.klass.id)} />}
+        {panel === "published" && (
+          <Assignments
+            detail={detail}
+            current={assignmentId}
+            select={id => show("published", id)}
+            refresh={() => open(detail.klass.id)}
+            onRemedial={(studentIds, title, lessonId) => {
+              setRemedialPreset({ token: Date.now(), title, lesson_id: lessonId, student_ids: studentIds });
+              show("compose");
+            }}
+          />
+        )}
+        {panel === "family" && <FamilyContactsPanel classId={detail.klass.id} />}
         {panel === "roster" && <fieldset className={styles.plain} disabled={busy}>
           {added && detail.assignments.some(a => a.status === "published") && <div className={styles.note}>
             <p>{t("Học sinh mới chưa nhận bài cũ. Chọn bài và đặt hạn giao bù nếu cần.")}</p>
@@ -219,7 +276,7 @@ export default function TeacherClassesPage() {
             <h2>{t("Thêm học sinh")}</h2>
             <form onSubmit={addStudent}>
               <label>{t("Email học sinh (em đó phải tự đăng ký trước)")}<input type="email" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)}
-                       required placeholder="hs@truong.edu.vn" />
+                required placeholder="hs@truong.edu.vn" />
               </label>
               <button type="submit">{t("Thêm vào lớp")}</button>
             </form>
@@ -233,11 +290,16 @@ export default function TeacherClassesPage() {
           </div>
 
           <div className="card">
-            <h2>{t("Danh sách (")}{detail.roster.length})</h2>
+            <div className={styles.row}>
+              <h2>{t("Danh sách (")}{detail.roster.length})</h2>
+              <button type="button" className="btn ghost sm" onClick={() => show("family")}>
+                {t("Quản lý email phụ huynh →")}
+              </button>
+            </div>
             {detail.roster.length === 0 ? <p className="muted">{t("Chưa có học sinh nào.")}</p> : (
               detail.roster.map(r => <div className={styles.item} key={r.id}>
                 <div className={styles.row}>
-                  <div><strong>{r.name}</strong> · {r.cefr ?? t("chưa xếp")}<br />{r.email}</div>
+                  <div><strong>{r.name}</strong><br />{r.email}</div>
                   <button type="button" className="link" onClick={() => removeStudent(r.id)}>{t("Xoá khỏi lớp")}</button>
                 </div>
               </div>)

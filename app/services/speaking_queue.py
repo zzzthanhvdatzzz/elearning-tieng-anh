@@ -1,12 +1,13 @@
 """services/speaking_queue.py — hàng đợi chấm bài nói cho giáo viên (nửa còn lại của F7)."""
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
-from app.models import Assignment, Class, Enrollment, Lesson, Submission, User
+from app.models import Assignment, AssignmentRecipient, Class, Enrollment, Lesson, Submission, User
 from app.services import assignments as asg_svc
 from app.services import grading, storage
 from app.services.ownership import active_pair, owns_submission
@@ -20,7 +21,17 @@ def queue(db: OrmSession, teacher: User, only_pending: bool = True) -> list[dict
         .join(Class, Class.id == Assignment.class_id)
         .outerjoin(Lesson, Lesson.id == Assignment.lesson_id)
         .join(Enrollment, active_pair())
-        .where(Assignment.kind == "speaking", Class.teacher_id == teacher.id)
+        .outerjoin(
+            AssignmentRecipient,
+            (AssignmentRecipient.assignment_id == Assignment.id)
+            & (AssignmentRecipient.student_id == Submission.student_id),
+        )
+        .where(
+            Assignment.kind == "speaking",
+            Assignment.status == "published",
+            Class.teacher_id == teacher.id,
+            AssignmentRecipient.student_id.is_(None) | AssignmentRecipient.exempt.is_(False),
+        )
     )
     if only_pending:
         stmt = stmt.where(Submission.status == "awaiting_teacher", Submission.audio_path.is_not(None))
@@ -34,6 +45,7 @@ def queue(db: OrmSession, teacher: User, only_pending: bool = True) -> list[dict
         has_file = storage.has_audio(sub.audio_path)
         if only_pending and not has_file:
             continue
+        vn_at = (sub.submitted_at + timedelta(hours=7)).strftime("%d/%m %H:%M") if sub.submitted_at else ""
         out.append({
             "id": sub.id,
             "student": student.full_name or student.email,
@@ -44,7 +56,7 @@ def queue(db: OrmSession, teacher: User, only_pending: bool = True) -> list[dict
             "attempt_no": sub.attempt_no,
             "score": sub.final_score,
             "late_days": sub.late_days,
-            "at": sub.submitted_at.strftime("%d/%m %H:%M") if sub.submitted_at else "",
+            "at": vn_at,
             "submitted_at": asg_svc.deadline_iso(sub.submitted_at),
             "wait_hours": grading.wait_hours(sub),
             "is_self": assignment.source == "self",

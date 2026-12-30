@@ -84,9 +84,7 @@ def test_bao_cao_phu_huynh_co_video(student, db, student_client, teacher_client)
     db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
 
-    r = client_for(parent.email).get(f"/api/parent/report/{student.id}")
-    assert r.status_code == 200
-    assert r.json()["videos"]["videos_completed"] == 1
+    assert student_client.get(f"/api/parent/report/{student.id}").status_code == 404
 
 
 def test_chua_co_video_thi_khong_hien_khoi(student, db, student_client):

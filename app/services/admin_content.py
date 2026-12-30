@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.services import audit
 
-SKILLS = ("grammar", "reading", "listening", "vocab", "writing", "speaking")
+SKILLS = ("grammar", "reading", "listening", "vocab", "phonetics", "writing", "speaking", "mixed")
 VALID_KEYS = ("A", "B", "C", "D")
 
 
@@ -106,6 +106,9 @@ def list_tree(db: OrmSession) -> list[dict]:
             "skill": ls.skill,
             "audio_url": ls.audio_url,
             "order_no": ls.order_no,
+            "duration_min": getattr(ls, "duration_min", 10),
+            "review_status": getattr(ls, "review_status", "approved"),
+            "is_unit_test": bool(getattr(ls, "is_unit_test", False)),
             "question_count": int(counts.get(ls.id, 0)),
         })
     return [
@@ -163,6 +166,13 @@ def update_unit(
         if not title:
             return None, 422, "Tiêu đề Unit không được để trống."
         unit.title = title
+    if "review_status" in data and data["review_status"] in ("draft", "approved"):
+        ls.review_status = str(data["review_status"])
+    if "duration_min" in data and data["duration_min"] is not None:
+        d_min, err = _parse_int(data["duration_min"])
+        if err or d_min is None or not 1 <= d_min <= 180:
+            return None, 422, "Thời lượng dự kiến phải từ 1 đến 180 phút."
+        ls.duration_min = d_min
     if "order_no" in data and data["order_no"] is not None:
         order_no, err = _parse_int(data["order_no"])
         if err or order_no is None:
@@ -209,6 +219,10 @@ def get_lesson(db: OrmSession, lesson_id: int) -> dict | None:
         "audio_url": ls.audio_url,
         "transcript": ls.transcript,
         "order_no": ls.order_no,
+        "duration_min": getattr(ls, "duration_min", 10),
+        "review_status": getattr(ls, "review_status", "approved"),
+        "is_unit_test": bool(getattr(ls, "is_unit_test", False)),
+        "source_meta": ls.source_meta,
         "question_count": int(q_count),
     }
 
@@ -282,6 +296,13 @@ def update_lesson(
         ls.audio_url = str(data["audio_url"] or "").strip()[:255] or None
     if "transcript" in data:
         ls.transcript = str(data["transcript"] or "").strip() or None
+    if "review_status" in data and data["review_status"] in ("draft", "approved"):
+        ls.review_status = str(data["review_status"])
+    if "duration_min" in data and data["duration_min"] is not None:
+        d_min, err = _parse_int(data["duration_min"])
+        if err or d_min is None or not 1 <= d_min <= 180:
+            return None, 422, "Thời lượng dự kiến phải từ 1 đến 180 phút."
+        ls.duration_min = d_min
     if "order_no" in data and data["order_no"] is not None:
         order_no, err = _parse_int(data["order_no"])
         if err or order_no is None:
@@ -401,6 +422,13 @@ def update_question(
         q.correct_key = key
     if "explanation" in data and data["explanation"] is not None:
         q.explanation = str(data["explanation"]).strip()
+    if "review_status" in data and data["review_status"] in ("draft", "approved"):
+        ls.review_status = str(data["review_status"])
+    if "duration_min" in data and data["duration_min"] is not None:
+        d_min, err = _parse_int(data["duration_min"])
+        if err or d_min is None or not 1 <= d_min <= 180:
+            return None, 422, "Thời lượng dự kiến phải từ 1 đến 180 phút."
+        ls.duration_min = d_min
     if "order_no" in data and data["order_no"] is not None:
         order_no, err = _parse_int(data["order_no"])
         if err or order_no is None:

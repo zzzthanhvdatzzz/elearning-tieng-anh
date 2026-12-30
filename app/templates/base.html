@@ -14,14 +14,10 @@
       {% if user %}
         {% if user.role == "student" %}<a href="/units">Lộ trình</a>
           <a href="/assignments">Bài được giao</a>
-          <a href="/parent/invitations">Mời phụ huynh</a>
           <a href="/reports/student/{{ user.id }}">Báo cáo</a>
-          <a href="/placement">Kiểm tra đầu vào</a>{% endif %}
+        {% endif %}
         {% if user.role == "teacher" %}<a href="/teacher/classes">Lớp</a>
-          <a href="/teacher/placement">Chấm placement</a>
           <a href="/teacher/writing">Chấm bài viết</a><a href="/teacher/speaking">Chấm bài nói</a>{% endif %}
-        {% if user.role in ("teacher", "admin") %}<a href="/teacher/parents">Phụ huynh</a>{% endif %}
-        {% if user.role == "parent" %}<a href="/parent">Báo cáo của con</a>{% endif %}
         {% if user.role == "admin" %}<a href="/admin/users">Tài khoản</a>
           <a href="/admin/import">Import câu hỏi</a>{% endif %}
         <span class="who">{{ user.full_name or user.email }} · {{ role_label(user.role) }}</span>

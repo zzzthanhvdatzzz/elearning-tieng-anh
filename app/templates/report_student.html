@@ -3,7 +3,7 @@
 {% block content %}
 <h1>{{ report.student.full_name or report.student.email }}</h1>
 <p class="muted">
-  {{ role_label(report.student.role) }} · trình độ {{ report.student.cefr_level or "chưa xếp" }} ·
+  {{ role_label(report.student.role) }} ·
   tổng {{ report.minutes }} phút học
 </p>
 

@@ -30,7 +30,6 @@ from app.models import (
     User,
     VideoProgress,
 )
-from app.services import badges as badges_svc
 from app.services import placement as placement_svc
 from app.services import storage
 from app.services.security import hash_password
@@ -61,156 +60,6 @@ def _api_login(client, email, password=PASSWORD):
     r = client.post("/api/auth/login", json={"email": email, "password": password}, headers=HDR)
     assert r.status_code == 200, r.text
     return r
-
-
-# ------------------------------------------------------------------ A. Placement API + Reopen (BR4)
-
-
-def test_placement_api_full_flow_regrade_and_retake(
-    student, teacher_and_class, other_teacher, db, anon_client, student_client, teacher_client
-):
-    # Dead placeholder removed -> student gets real exam on /placement
-    html_res = student_client.get("/placement")
-    assert html_res.status_code == 200
-    assert "Phần 1 — Ngữ pháp" in html_res.text
-
-    # Student without active class gets 403 on /api/placement
-    lonely = User(email="lonely@test.vn", password_hash=hash_password(PASSWORD), full_name="Lonely", role="student")
-    db.add(lonely)
-    db.commit()
-    lonely_c = client_for(lonely.email)
-    assert lonely_c.get("/api/placement").status_code == 403
-
-    # Active student fetches /api/placement — no answer leak
-    p_res = student_client.get("/api/placement")
-    assert p_res.status_code == 200
-    p_data = p_res.json()
-    assert p_data["submitted"] is False
-    assert p_data["total_questions"] == 25
-    assert "correct_key" not in p_res.text
-    assert "explanation" not in p_res.text
-    assert [g["key"] for g in p_data["groups"]] == ["grammar", "reading", "listening"]
-
-    # Empty submit -> 422
-    bad_sub = student_client.post("/api/placement/submit", json={"answers": {}, "essay": "hello"}, headers=HDR)
-    assert bad_sub.status_code == 422
-
-    # Submit all correct answers
-    qs = placement_svc.placement_questions(db)
-    answers = {str(q.id): q.correct_key for q in qs}
-    sub_res = student_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "My city is peaceful with parks and friendly neighbors."},
-        headers=HDR,
-    )
-    assert sub_res.status_code == 200
-    sub_id = sub_res.json()["submission_id"]
-    assert sub_res.json()["result"]["submission"]["status"] == "awaiting_teacher"
-
-    # BR4: duplicate submission rejected with 409
-    dup = student_client.post("/api/placement/submit", json={"answers": answers, "essay": "again"}, headers=HDR)
-    assert dup.status_code == 409
-
-    # GET /api/placement now returns submitted: True + result
-    after = student_client.get("/api/placement").json()
-    assert after["submitted"] is True
-    assert after["result"]["submission"]["id"] == sub_id
-
-    # GET /api/placement/result works
-    res_api = student_client.get("/api/placement/result").json()
-    assert res_api["submission"]["id"] == sub_id
-    assert set(res_api["parts"].keys()) == {"grammar", "reading", "listening"}
-
-    # Teacher queue & detail
-    q_list = teacher_client.get("/api/teacher/placement").json()["items"]
-    assert len(q_list) == 1 and q_list[0]["id"] == sub_id
-
-    other_c = client_for(other_teacher.email)
-    assert other_c.get(f"/api/teacher/placement/{sub_id}").status_code == 403
-
-    detail = teacher_client.get(f"/api/teacher/placement/{sub_id}").json()
-    assert detail["id"] == sub_id and len(detail["questions"]) == 25
-
-    # Low score without comment -> 422
-    bad_grade = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/grade",
-        json={"task": 0.5, "grammar": 0.5, "vocab": 0.5, "coherence": 0.5, "level_override": 0, "comment": ""},
-        headers=HDR,
-    )
-    assert bad_grade.status_code == 422
-
-    # Valid grade
-    ok_grade = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/grade",
-        json={
-            "task": 2.5,
-            "grammar": 2.0,
-            "vocab": 2.0,
-            "coherence": 2.0,
-            "level_override": 0,
-            "comment": "Bài viết mạch lạc, từ vựng phù hợp.",
-        },
-        headers=HDR,
-    )
-    assert ok_grade.status_code == 200
-    assert ok_grade.json()["cefr"] == "B2"
-
-    # Reopen with short reason (< 10 chars) -> 422
-    short_reopen = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/reopen",
-        json={"reason": "ngắn", "mode": "regrade"},
-        headers=HDR,
-    )
-    assert short_reopen.status_code == 422
-
-    # Reopen mode=regrade -> status awaiting_teacher, re-grading succeeds without uq_rubric IntegrityError
-    regrade_reopen = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/reopen",
-        json={"reason": "Cần chấm lại phần diễn đạt bài viết.", "mode": "regrade"},
-        headers=HDR,
-    )
-    assert regrade_reopen.status_code == 200
-    regraded = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/grade",
-        json={
-            "task": 1.5,
-            "grammar": 1.5,
-            "vocab": 1.5,
-            "coherence": 1.5,
-            "level_override": -1,
-            "comment": "Điều chỉnh lại điểm bài viết sau khi rà soát.",
-        },
-        headers=HDR,
-    )
-    assert regraded.status_code == 200
-    assert len(db.execute(select(RubricScore).where(RubricScore.submission_id == sub_id)).scalars().all()) == 4
-
-    # Reopen mode=retake -> resets CEFR, allows attempt_no == 2
-    retake_reopen = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/reopen",
-        json={"reason": "Học sinh gặp sự cố âm thanh khi làm bài nghe.", "mode": "retake"},
-        headers=HDR,
-    )
-    assert retake_reopen.status_code == 200
-    db.expire_all()
-    assert db.get(User, student.id).cefr_level is None
-
-    # Queue with only_pending=false shows graded/reopened items
-    all_items = teacher_client.get("/api/teacher/placement?only_pending=false").json()["items"]
-    assert any(i["id"] == sub_id and i["status"] == "reopened" for i in all_items)
-
-    # Student sees reopened_reason & can submit attempt 2
-    re_exam = student_client.get("/api/placement").json()
-    assert re_exam["submitted"] is False
-    assert "sự cố âm thanh" in (re_exam["reopened_reason"] or "")
-
-    sub2 = student_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "Second attempt essay with better structure."},
-        headers=HDR,
-    )
-    assert sub2.status_code == 200
-    assert sub2.json()["result"]["submission"]["attempt_no"] == 2
 
 
 # ------------------------------------------------------------------ B. Admin Users, Audit Actor, BR1 Multi-Role
@@ -496,7 +345,7 @@ def test_admin_content_crud_and_409_fk_guards(admin_client, student, teacher_and
 # ------------------------------------------------------------------ E. Badges & Dashboard/Report Integration
 
 
-def test_badges_awarded_and_returned_in_dashboard_and_report(
+def test_lesson_progress_no_longer_awards_badges(
     student, student_client, db
 ):
     from app.seed import ensure_demo_unit
@@ -509,8 +358,7 @@ def test_badges_awarded_and_returned_in_dashboard_and_report(
     # Complete 1st lesson -> first_lesson badge
     learning_svc.add_progress(db, student, lessons[0].id, seconds=120, completed=True)
     dash1 = student_client.get("/api/dashboard").json()
-    earned1 = {b["code"] for b in dash1["badges"]["earned"]}
-    assert "first_lesson" in earned1
+    assert "badges" not in dash1
 
     # Complete 5 lessons -> five_lessons badge
     for ls in lessons[1:5]:
@@ -526,12 +374,8 @@ def test_badges_awarded_and_returned_in_dashboard_and_report(
     assert sub.status_code == 200 and sub.json()["score"] == 10.0
 
     rep = student_client.get(f"/api/reports/student/{student.id}").json()
-    earned_codes = {b["code"] for b in rep["badges"]["earned"]}
-    assert {"first_lesson", "five_lessons", "high_score"}.issubset(earned_codes)
-
-    # Idempotent: calling evaluate_badges again does not duplicate StudentBadge or Notification
-    again = badges_svc.evaluate_badges(db, student)
-    assert again == []
+    assert "badges" not in rep
+    assert not db.scalar(select(StudentBadge).where(StudentBadge.student_id == student.id))
 
 
 # ------------------------------------------------------------------ F. Schema / check_backend Route Parity
@@ -633,15 +477,14 @@ def test_api_dashboard_all_roles_and_admin_misc_edges(
     a_dash = admin_client.get("/api/dashboard").json()
     assert a_dash["role"] == "admin" and a_dash["users"] >= 1
 
-    # Parent dashboard
+    # Legacy parent accounts can no longer sign in and are hidden from admin users
     parent = User(email="ph.dash@test.vn", password_hash=hash_password(PASSWORD), full_name="PH Dash", role="parent")
     db.add(parent)
     db.flush()
     db.add(ParentLink(parent_id=parent.id, student_id=student.id, status="approved", approved_by=db.scalar(select(User.id).where(User.role == "teacher")), student_authorized_at=datetime.utcnow()))
     db.commit()
-    p_c = client_for(parent.email)
-    p_dash = p_c.get("/api/dashboard").json()
-    assert p_dash["role"] == "parent" and len(p_dash["children"]) == 1
+    assert anon_client.post("/api/auth/login", json={"email": parent.email, "password": PASSWORD}, headers=HDR).status_code == 401
+    assert all(item["role"] != "parent" for item in admin_client.get("/api/admin/users").json()["items"])
 
     # Admin misc endpoints
     assert admin_client.get("/api/admin/lessons").status_code == 200
@@ -674,8 +517,7 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
     # Register student via JSON API
     reg = anon_client.post(
         "/api/auth/register",
-        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD,
-              "join_code": "TEST01", "full_name": "API Stu"},
+        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD, "join_code": "TEST01", "full_name": "API Stu"},
         headers=HDR,
     )
     assert reg.status_code == 200 and reg.json()["role"] == "student"
@@ -683,8 +525,7 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
     # Duplicate email -> 409 (BR1)
     dup = anon_client.post(
         "/api/auth/register",
-        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD,
-              "join_code": "TEST01", "full_name": "Dup"},
+        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD, "join_code": "TEST01", "full_name": "Dup"},
         headers=HDR,
     )
     assert dup.status_code == 409
@@ -706,10 +547,10 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
 
     reg_p = anon_client.post(
         "/api/auth/register-parent",
-        json={"email": "api.par@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD, "full_name": "API Par"},
+        json={"email": "api.par@test.vn", "password": PASSWORD, "full_name": "API Par"},
         headers=HDR,
     )
-    assert reg_p.status_code == 200 and reg_p.json()["role"] == "parent"
+    assert reg_p.status_code == 404
 
 
 def test_gate2_regression_audio_403_before_404_and_br1_secondary_endpoints(
@@ -762,44 +603,17 @@ def test_gate2_regression_audio_403_before_404_and_br1_secondary_endpoints(
 
     # Extra teacher role on a student who owns a class grants /audio/{id} access
     # (for a class owned by teacher_and_class, grant extra_roles=["teacher"] doesn't own TEST01,
-    #  while teacher_and_class with primary role changed to parent + extra_roles=["teacher"] still owns TEST01)
-    teacher_and_class.role = "parent"
+    # Secondary teacher permissions still work for an active primary role.
+    teacher_and_class.role = "student"
     teacher_and_class.extra_roles = "teacher"
     db.commit()
     assert t_c.get(f"/audio/{sub_id}", follow_redirects=False).status_code == 404
     assert t_c.get(f"/api/lessons/{lesson.id}/video").status_code == 200
 
 
-def test_gate2_regression_reopened_placement_cannot_grade_and_non_int_order_no_422(
+def test_gate2_regression_non_int_order_no_422(
     student, teacher_and_class, admin_client, student_client, teacher_client, db
 ):
-    qs = placement_svc.placement_questions(db)
-    answers = {str(q.id): q.correct_key for q in qs}
-    sub_id = student_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "My hometown is peaceful and green."},
-        headers=HDR,
-    ).json()["submission_id"]
-
-    # Detail includes klass info
-    detail = teacher_client.get(f"/api/teacher/placement/{sub_id}").json()
-    assert detail["klass"]["name"] == "Lớp Test" and detail["klass"]["grade"] == 8
-
-    # Reopen for retake -> status == "reopened"
-    assert teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/reopen",
-        json={"reason": "Học sinh mất kết nối khi đang làm bài.", "mode": "retake"},
-        headers=HDR,
-    ).status_code == 200
-
-    # Attempting to grade a "reopened" submission must be rejected with 422
-    bad_grade = teacher_client.post(
-        f"/api/teacher/placement/{sub_id}/grade",
-        json={"task": 2.0, "grammar": 2.0, "vocab": 2.0, "coherence": 2.0, "level_override": 0, "comment": "OK"},
-        headers=HDR,
-    )
-    assert bad_grade.status_code == 422
-
     # Non-integer order_no in Admin Content CRUD -> 422 (never 500)
     u_id = admin_client.post(
         "/api/admin/units", json={"grade": 8, "code": "U88", "title": "Order Test", "order_no": 88}, headers=HDR

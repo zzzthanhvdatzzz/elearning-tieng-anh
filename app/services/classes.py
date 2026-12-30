@@ -95,15 +95,26 @@ def add_student_by_email(db: OrmSession, klass: Class, email: str, *, commit: bo
 
 
 def pending_grades(db: OrmSession, klass: Class, student_id: int) -> list[str]:
-    from app.services.placement import configured_term
+    from app.models import AssignmentRecipient
 
-    rows = db.execute(select(Submission.id, Assignment.title).join(
-        Assignment, Assignment.id == Submission.assignment_id
-    ).where(
-        Assignment.class_id == klass.id, Submission.student_id == student_id,
-        Submission.status == "awaiting_teacher",
-        (Assignment.kind != "placement") | (Assignment.placement_term == configured_term()),
-    ).order_by(Submission.submitted_at, Submission.id))
+    rows = db.execute(
+        select(Submission.id, Assignment.title)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .outerjoin(
+            AssignmentRecipient,
+            (AssignmentRecipient.assignment_id == Assignment.id)
+            & (AssignmentRecipient.student_id == Submission.student_id),
+        )
+        .where(
+            Assignment.class_id == klass.id,
+            Submission.student_id == student_id,
+            Submission.status == "awaiting_teacher",
+            Assignment.status == "published",
+            AssignmentRecipient.student_id.is_(None) | AssignmentRecipient.exempt.is_(False),
+            Assignment.kind != "placement",
+        )
+        .order_by(Submission.submitted_at, Submission.id)
+    )
     return [f"{title} (#{sid})" for sid, title in rows]
 
 
@@ -120,5 +131,8 @@ def remove_student(db: OrmSession, klass: Class, student_id: int) -> bool:
     row.status = "removed"
     db.execute(update(ParentLink).where(ParentLink.student_id==student_id,ParentLink.status=="approved")
         .values(status="pending",approved_by=None,legacy_approved=False))
+    from app.services import family_contacts as fc_svc
+
+    fc_svc.pause_for_class_transfer(db, student_id, reason="Học sinh chuyển hoặc rời lớp")
     db.commit()
     return True

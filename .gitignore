@@ -16,3 +16,4 @@ frontend/next-env.d.ts
 data/certs/
 .vercel
 .env*
+evidence/

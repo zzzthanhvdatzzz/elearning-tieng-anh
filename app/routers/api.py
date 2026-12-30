@@ -6,7 +6,6 @@ Khác router HTML ở một điểm: chưa đăng nhập trả 401 JSON thay vì
 from __future__ import annotations
 
 import json
-from datetime import datetime
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -18,7 +17,6 @@ from app.models import Assignment, Class, Enrollment, Submission, User
 from app.services import assignments as asg_svc
 from app.services import grading as grading_svc
 from app.services import learning as learning_svc
-from app.services import placement as placement_svc
 from app.services import practice as practice_svc
 from app.services.security import (
     COOKIE_NAME,
@@ -36,8 +34,7 @@ from app.services.security import (
 
 router = APIRouter(prefix="/api", tags=["api"])
 
-ROLE_HOME = {"student": "/dashboard", "teacher": "/dashboard", "parent": "/dashboard",
-             "admin": "/dashboard"}
+ROLE_HOME = {"student": "/dashboard", "teacher": "/dashboard", "admin": "/dashboard"}
 
 
 def api_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
@@ -51,7 +48,7 @@ def _user_json(user: User) -> dict:
     return {
         "id": user.id, "email": user.email, "full_name": user.full_name,
         "role": user.role, "extra_roles": parse_extra_roles(getattr(user, "extra_roles", "")),
-        "cefr": user.cefr_level, "home": ROLE_HOME.get(user.role, "/"),
+        "home": ROLE_HOME.get(user.role, "/"),
     }
 
 
@@ -71,7 +68,7 @@ def api_login(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     email = str(payload.get("email", "")).strip().lower()
     password = str(payload.get("password", ""))
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None or user.role == "parent" or not verify_password(password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email hoặc mật khẩu không đúng")
     if not user.is_active:
         raise HTTPException(status_code=423, detail="Tài khoản đã bị khoá")
@@ -85,8 +82,8 @@ def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     join_code = str(payload.get("join_code", "")).strip().upper()
     full_name = str(payload.get("full_name", "")).strip()
     from app.services.security import valid_email
-    if not valid_email(email): raise HTTPException(422, detail="Email không hợp lệ.")
-
+    if not valid_email(email):
+        raise HTTPException(422, detail="Email không hợp lệ.")
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
     if error := registration_password_error(password, payload.get("password_confirmation")):
@@ -102,27 +99,6 @@ def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     db.add(Enrollment(class_id=klass.id, student_id=user.id))
     db.commit()
     return _session_response(user, create_session(db, user))
-
-
-@router.post("/auth/register-parent")
-def api_register_parent(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
-    """Phụ huynh tự đăng ký (không cần mã lớp); liên kết với con phải chờ giáo viên duyệt."""
-    email = str(payload.get("email", "")).strip().lower()
-    password = payload.get("password")
-    full_name = str(payload.get("full_name", "")).strip()
-    from app.services.security import valid_email
-    if not valid_email(email): raise HTTPException(422, detail="Email không hợp lệ.")
-    if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
-    if error := registration_password_error(password, payload.get("password_confirmation")):
-        raise HTTPException(status_code=422, detail=error)
-
-    parent = User(email=email, password_hash=hash_password(password),
-                  full_name=full_name, role="parent")
-    db.add(parent)
-    db.commit()
-    db.refresh(parent)
-    return _session_response(parent, create_session(db, parent))
 
 
 @router.post("/auth/logout")
@@ -162,15 +138,36 @@ def api_units(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     plan = learning_svc.units_for_student(db, user)
     nxt = learning_svc.next_lesson(db, user, plan)
+    todo_items = asg_svc.student_todo(db, user)
+    pending_by_lesson: dict[int, int] = {}
+    for item in todo_items:
+        lid = item["assignment"].lesson_id
+        if lid and item["needs_action"]:
+            pending_by_lesson[lid] = pending_by_lesson.get(lid, 0) + 1
     return {
         "next": ({"id": nxt["lesson"].id, "title": nxt["lesson"].title} if nxt else None),
         "summary": learning_svc.progress_summary(db, user),
         "units": [
-            {"id": u["unit"].id, "code": u["unit"].code, "title": u["unit"].title,
-             "percent": u["percent"],
-             "lessons": [{"id": i["lesson"].id, "code": i["lesson"].code,
-                          "title": i["lesson"].title, "skill": i["lesson"].skill,
-                          "percent": i["percent"]} for i in u["lessons"]]}
+            {
+                "id": u["unit"].id,
+                "code": u["unit"].code,
+                "title": u["unit"].title,
+                "percent": u["percent"],
+                "assigned_pending": sum(pending_by_lesson.get(i["lesson"].id, 0) for i in u["lessons"]),
+                "lessons": [
+                    {
+                        "id": i["lesson"].id, "code": i["lesson"].code, "title": i["lesson"].title,
+                        "skill": i["lesson"].skill, "percent": i["percent"], "seconds": i["seconds"],
+                        "duration_min": getattr(i["lesson"], "duration_min", 10),
+                        "is_unit_test": bool(getattr(i["lesson"], "is_unit_test", False)),
+                        "question_count": len(i["lesson"].approved_questions),
+                        "qtypes": sorted({q.qtype or "mcq" for q in i["lesson"].approved_questions}),
+                        "has_audio": bool(i["lesson"].audio_url),
+                        "assigned_pending": pending_by_lesson.get(i["lesson"].id, 0),
+                    }
+                    for i in u["lessons"]
+                ],
+            }
             for u in plan
         ],
     }
@@ -220,7 +217,7 @@ def api_assignments(user: User = Depends(api_user), db: OrmSession = Depends(get
          "deadline": asg_svc.deadline_iso(t["deadline"]),
          "max_attempts": t["max_attempts"],
          "attempts_used": t["attempts_used"], "attempts_left": t["attempts_left"],
-         "best": t["official_score"], "official_score": t["official_score"],
+         "credited": t["credited"], "best": t["official_score"], "official_score": t["official_score"],
          "latest_score": t["latest_score"], "submitted": t["submitted"],
          "on_time": t["on_time"], "overdue": t["overdue"],
          "awaiting_grade": t["awaiting_grade"], "needs_revision": t["needs_revision"],
@@ -242,8 +239,25 @@ def _practice_result(
 ) -> dict:
     assignment = assignment or db.get(Assignment, submission.assignment_id)
     hide = practice_svc.answers_hidden(assignment, attempts_left)
+    if not hide and assignment and assignment.source == "self" and assignment.lesson_id:
+        student = db.get(User, submission.student_id)
+        if student and practice_svc.has_active_hidden_assignment(db, student, assignment.lesson_id):
+            hide = True
     review = practice_svc.submission_review(db, submission)
     eff_deadline = asg_svc.effective_deadline(db, assignment, submission.student_id) if assignment else None
+    review_items = [] if hide else [
+        {
+            "question_id": row["question"].id,
+            "qtype": getattr(row["question"], "qtype", "mcq") or "mcq",
+            "prompt": row["question"].prompt,
+            "options": json.loads(row["question"].options or "[]"),
+            "chosen": row.get("chosen_display", row["choice"]),
+            "correct_key": row.get("correct_display", row["question"].correct_key),
+            "is_correct": row["is_correct"],
+            "explanation": row["question"].explanation,
+        }
+        for row in review
+    ]
     return {
         "submission_id": submission.id,
         "assignment_id": submission.assignment_id,
@@ -262,18 +276,8 @@ def _practice_result(
         "answers_hidden": hide,
         "correct": sum(1 for row in review if row["is_correct"]),
         "total": len(review),
-        "review": [] if hide else [
-            {
-                "question_id": row["question"].id,
-                "prompt": row["question"].prompt,
-                "options": json.loads(row["question"].options or "[]"),
-                "chosen": row["choice"],
-                "correct_key": row["question"].correct_key,
-                "is_correct": row["is_correct"],
-                "explanation": row["question"].explanation,
-            }
-            for row in review
-        ],
+        "wrong_question_ids": [] if hide else [r["question_id"] for r in review_items if not r["is_correct"]],
+        "review": review_items,
         "attempts_left": attempts_left,
     }
 
@@ -347,6 +351,8 @@ def api_standalone_practice(assignment_id: int, user: User = Depends(api_user),
 
 
 def _practice_exam(lesson_id, assignment_id, user, db):
+    from app.services.scoring import public_question_payload
+
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
     state = practice_svc.practice_state(db, user, lesson_id, assignment_id)
@@ -356,7 +362,8 @@ def _practice_exam(lesson_id, assignment_id, user, db):
     questions = state["questions"]
     a = state["assignment"]
     return {
-        "lesson": {"id": lesson.id, "title": lesson.title},
+        "lesson": {"id": lesson.id, "title": lesson.title, "code": getattr(lesson, "code", None),
+                   "is_unit_test": bool(getattr(lesson, "is_unit_test", False))},
         "title": a.title if a is not None else f"Tự luyện — {lesson.title}",
         "is_self": state["is_self"],
         "policy": state["policy"],
@@ -366,8 +373,7 @@ def _practice_exam(lesson_id, assignment_id, user, db):
         "assignment_id": a.id if a is not None else None,
         "attempts_used": state["attempts_used"],
         "attempts_left": state["attempts_left"], "max_attempts": state["max_attempts"],
-        "questions": [{"id": q.id, "prompt": q.prompt, "options": json.loads(q.options or "[]")}
-                      for q in questions],
+        "questions": [public_question_payload(q) for q in questions],
     }
 
 
@@ -385,16 +391,11 @@ def api_standalone_practice_submit(assignment_id: int, payload: dict = Body(...)
 
 
 def _submit_practice(lesson_id, assignment_id, payload, user, db):
+    from app.routers.api_v4_learning import parse_practice_answers
+
     if not has_role(user, "student"):
         raise HTTPException(status_code=403, detail="Chỉ dành cho học sinh")
-    raw = payload.get("answers") or {}
-    answers = {}
-    for k, v in raw.items():
-        try:
-            answers[int(k)] = str(v).upper()[:1]
-        except (TypeError, ValueError):
-            continue
-
+    answers = parse_practice_answers(payload.get("answers"))
     submission, error = practice_svc.submit_practice(
         db, user, lesson_id, answers, assignment_id, request_id=payload.get("request_id"),
     )

@@ -197,7 +197,7 @@ def checkpoint_question(db: OrmSession, lesson: Lesson):
 
     Không bắt giáo viên soạn thêm gì — mọi bài đã có câu hỏi luyện tập.
     """
-    rows = list(lesson.questions)
+    rows = list(lesson.approved_questions)
     return rows[0] if rows else None
 
 

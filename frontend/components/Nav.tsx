@@ -5,20 +5,71 @@ import { normalizeLanguage } from "@/lib/messages";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { api, hasRole, Me } from "@/lib/api";
 import Bell from "@/components/Bell";
 
 const ROLE_LABEL: Record<string, string> = {
-  student: "Học sinh", teacher: "Giáo viên", parent: "Phụ huynh", admin: "Quản trị",
+  student: "Học sinh", teacher: "Giáo viên", admin: "Quản trị",
 };
 
-function NavLinks() {
-  const { t } = useLanguage();
+type NavItem = { href: string; label: string; mobileLabel?: string; match?: string[] };
+
+function isExamRoute(pathname: string) {
+  return ["/practice/", "/writing/", "/speaking/"].some(
+    (p) => pathname === p || pathname.startsWith(p),
+  ) || /^\/assignments\/\d+\/practice(\/|$)/.test(pathname);
+}
+
+function primaryItems(me: Me): NavItem[] {
+  if (hasRole(me, "student") && me.role === "student") {
+    return [
+      { href: "/dashboard", label: "Tổng quan", mobileLabel: "Trang chủ" },
+      { href: "/assignments", label: "Bài được giao", mobileLabel: "Bài tập" },
+      { href: "/units", label: "Lộ trình", mobileLabel: "Tự học", match: ["/units", "/lesson"] },
+      { href: `/reports/student/${me.id}`, label: "Báo cáo", mobileLabel: "Tiến độ", match: ["/reports/student"] },
+    ];
+  }
+  if (hasRole(me, "teacher") && me.role === "teacher") {
+    return [
+      { href: "/dashboard", label: "Tổng quan", mobileLabel: "Tổng quan" },
+      { href: "/teacher/classes", label: "Lớp", mobileLabel: "Lớp học" },
+      {
+        href: "/teacher/writing", label: "Chấm bài", mobileLabel: "Chấm bài",
+        match: ["/teacher/writing", "/teacher/speaking"],
+      },
+      { href: "/teacher/videos", label: "Video", mobileLabel: "Video" },
+    ];
+  }
+  return [
+    { href: "/dashboard", label: "Tổng quan", mobileLabel: "Tổng quan" },
+    { href: "/admin/users", label: "Tài khoản", mobileLabel: "Tài khoản" },
+    { href: "/admin/content", label: "Nội dung", mobileLabel: "Nội dung" },
+    { href: "/admin/audit", label: "Nhật ký", mobileLabel: "Nhật ký" },
+  ];
+}
+
+function NavInner() {
+  const { language, setLanguage, t } = useLanguage();
   const [me, setMe] = useState<Me | null>(null);
-  const pathname = usePathname();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDetailsElement>(null);
+  const pathname = usePathname() || "/";
 
   useEffect(() => {
+    setDrawerOpen(false);
+    if (accountMenuRef.current) accountMenuRef.current.open = false;
+    // Stop any playing lesson audio/video or speech synthesis when leaving a route.
+    document.querySelectorAll<HTMLMediaElement>("audio, video").forEach((el) => {
+      if (!el.paused) el.pause();
+    });
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (pathname === "/login" || pathname === "/register") {
+      setMe(null);
+      return;
+    }
     api<Me>("/api/me").then(setMe).catch(() => setMe(null));
   }, [pathname]);
 
@@ -27,84 +78,170 @@ function NavLinks() {
     window.location.href = "/login";
   }
 
+  const isActive = (item: NavItem) => {
+    const prefixes = item.match ?? [item.href];
+    return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  };
+
   const name = me ? (me.full_name || me.email) : "";
-  const initial = name.trim().charAt(0).toUpperCase();
-  const cls = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? "active" : "");
+  const shortName = name.trim().split(/\s+/).slice(-2).join(" ") || name;
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
   const roleNames = me
     ? Array.from(new Set([me.role, ...(me.extra_roles ?? [])]))
         .map((role) => t(ROLE_LABEL[role] ?? role))
         .join(" + ")
     : "";
+  const items = me ? primaryItems(me) : [];
+  const hideBottomBar = !me || isExamRoute(pathname);
 
   return (
-    <nav>
-      {me ? (
-        <>
-          <Link className={cls("/dashboard")} href="/dashboard">{t("Tổng quan")}</Link>
-          {hasRole(me, "student") && (
+    <>
+      <header className={`topbar${isExamRoute(pathname) ? " topbar-focus" : ""}`}>
+        <Link className="brand" href={me ? "/dashboard" : "/"}>English<span>Hub</span></Link>
+
+        {me ? (
+          <nav className="nav-desktop" aria-label={t("Điều hướng chính")}>
+            {items.map((item) => (
+              <Link key={item.href} className={isActive(item) ? "active" : ""} href={item.href}>
+                {t(item.label)}
+              </Link>
+            ))}
+            {hasRole(me, "teacher") && me.role !== "teacher" && (
+              <Link className={pathname.startsWith("/teacher/videos") ? "active" : ""} href="/teacher/videos">
+                {t("Video")}
+              </Link>
+            )}
+            {hasRole(me, "admin") && (
+              <>
+                <Link className={pathname.startsWith("/admin/import") ? "active" : ""} href="/admin/import">
+                  Import
+                </Link>
+                <Link className={pathname.startsWith("/admin/family-reports") ? "active" : ""} href="/admin/family-reports">
+                  {t("Báo cáo tháng")}
+                </Link>
+              </>
+            )}
+          </nav>
+        ) : (
+          <nav className="nav-guest" aria-label={t("Tài khoản")}>
+            <Link className={pathname === "/login" ? "active" : ""} href="/login">{t("Đăng nhập")}</Link>
+            <Link className={pathname === "/register" ? "active" : ""} href="/register">{t("Đăng ký")}</Link>
+          </nav>
+        )}
+
+        <div className="topbar-tools">
+          {me && <Bell unread={me.unread ?? 0} />}
+          <select
+            className="language-select"
+            aria-label={t("Ngôn ngữ")}
+            value={language}
+            onChange={(event) => setLanguage(normalizeLanguage(event.target.value))}
+          >
+            <option value="vi" lang="vi">Tiếng Việt</option>
+            <option value="en" lang="en">English</option>
+          </select>
+
+          {me && (
             <>
-              <Link className={cls("/units")} href="/units">{t("Lộ trình")}</Link>
-              <Link className={cls("/placement")} href="/placement">{t("Đầu vào")}</Link>
-              <Link className={cls("/assignments")} href="/assignments">{t("Bài được giao")}</Link>
-              <Link className={cls(`/reports/student/${me.id}`)} href={`/reports/student/${me.id}`}>{t("Báo cáo")}</Link>
+              <details className="account-menu" ref={accountMenuRef}>
+                <summary className="who" title={`${name} · ${roleNames}`}>
+                  <span className="avatar" aria-hidden>{initial}</span>
+                  <span className="who-name">{shortName}</span>
+                </summary>
+                <div className="account-drop">
+                  <div className="account-head">
+                    <strong>{name}</strong>
+                    <small className="muted">{roleNames}</small>
+                  </div>
+                  {hasRole(me, "student") && (
+                    <Link href="/settings/parent-link">{t("Email phụ huynh")}</Link>
+                  )}
+                  {hasRole(me, "teacher") && (
+                    <>
+                      <Link href="/teacher/writing">{t("Chấm bài viết")}</Link>
+                      <Link href="/teacher/speaking">{t("Chấm bài nói")}</Link>
+                      <Link href="/teacher/videos">{t("Video bài giảng")}</Link>
+                    </>
+                  )}
+                  {hasRole(me, "admin") && (
+                    <>
+                      <Link href="/admin/import">{t("Import câu hỏi")}</Link>
+                      <Link href="/admin/family-reports">{t("Báo cáo tháng phụ huynh")}</Link>
+                    </>
+                  )}
+                  <Link href="/notifications">{t("Thông báo")}</Link>
+                  <Link href="/settings/password">{t("Đổi mật khẩu")}</Link>
+                </div>
+              </details>
+              <button type="button" className="link nav-signout" onClick={logout}>
+                {t("Đăng xuất")}
+              </button>
+              <button
+                type="button"
+                className="menu-toggle"
+                aria-label={t("Mở menu tài khoản")}
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen((v) => !v)}
+              >
+                {drawerOpen ? "✕" : "☰"}
+              </button>
             </>
           )}
-          {hasRole(me, "teacher") && (
-            <>
-              <Link className={cls("/teacher/classes")} href="/teacher/classes">{t("Lớp")}</Link>
-              <Link className={cls("/teacher/placement")} href="/teacher/placement">{t("Chấm đầu vào")}</Link>
-              <Link className={cls("/teacher/writing")} href="/teacher/writing">{t("Chấm bài viết")}</Link>
-              <Link className={cls("/teacher/speaking")} href="/teacher/speaking">{t("Chấm bài nói")}</Link>
-              <Link className={cls("/teacher/videos")} href="/teacher/videos">{t("Video bài giảng")}</Link>
-            </>
-          )}
-          {(hasRole(me, "teacher") || hasRole(me, "admin")) && (
-            <Link className={cls("/teacher/parents")} href="/teacher/parents">{t("Phụ huynh")}</Link>
-          )}
-          {hasRole(me, "parent") && <Link className={cls("/parent")} href="/parent">{t("Báo cáo của con")}</Link>}
-          {hasRole(me, "admin") && (
-            <>
-              <Link className={cls("/admin/users")} href="/admin/users">{t("Tài khoản")}</Link>
-              <Link className={cls("/admin/content")} href="/admin/content">{t("Nội dung")}</Link>
-              <Link className={cls("/admin/import")} href="/admin/import">Import</Link>
-              <Link className={cls("/admin/audit")} href="/admin/audit">{t("Nhật ký")}</Link>
-            </>
-          )}
-          <Link className={cls("/settings/password")} href="/settings/password">{t("Mật khẩu")}</Link>
-          <span className="who">
+        </div>
+      </header>
+
+      {me && drawerOpen && (
+        <div className="mobile-drawer" role="region" aria-label={t("Menu tài khoản")}>
+          <div className="mobile-drawer-head">
             <span className="avatar" aria-hidden>{initial}</span>
-            {name} · {roleNames}
-          </span>
-          <Bell unread={me.unread ?? 0} />
-          <button type="button" className="link" onClick={logout}>{t("Đăng xuất")}</button>
-        </>
-      ) : (
-        <>
-          <Link className={cls("/login")} href="/login">{t("Đăng nhập")}</Link>
-          <Link className={cls("/register")} href="/register">{t("Đăng ký")}</Link>
-        </>
+            <div>
+              <strong>{name}</strong>
+              <div className="muted" style={{ fontSize: ".84rem" }}>{roleNames}</div>
+            </div>
+          </div>
+          <div className="mobile-drawer-links">
+            {hasRole(me, "student") && (
+              <Link href="/settings/parent-link">{t("Email phụ huynh")}</Link>
+            )}
+            {hasRole(me, "teacher") && (
+              <>
+                <Link href="/teacher/writing">{t("Chấm bài viết")}</Link>
+                <Link href="/teacher/speaking">{t("Chấm bài nói")}</Link>
+                <Link href="/teacher/videos">{t("Video bài giảng")}</Link>
+              </>
+            )}
+            {hasRole(me, "admin") && (
+              <>
+                <Link href="/admin/import">{t("Import câu hỏi")}</Link>
+                <Link href="/admin/family-reports">{t("Báo cáo tháng phụ huynh")}</Link>
+              </>
+            )}
+            <Link href="/notifications">{t("Thông báo")}</Link>
+            <Link href="/settings/password">{t("Đổi mật khẩu")}</Link>
+            <button type="button" className="btn danger sm" onClick={logout}>
+              {t("Đăng xuất")}
+            </button>
+          </div>
+        </div>
       )}
-    </nav>
+
+      {!hideBottomBar && items.length > 0 && (
+        <nav className="bottom-nav" aria-label={t("Điều hướng nhanh")}>
+          {items.map((item) => (
+            <Link key={item.href} className={isActive(item) ? "active" : ""} href={item.href}>
+              <span>{t(item.mobileLabel ?? item.label)}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
   );
 }
 
 export default function Nav() {
-  const { language, setLanguage, t } = useLanguage();
   return (
-    <header className="topbar">
-      <Link className="brand" href="/">English<span>Hub</span></Link>
-      <Suspense fallback={<nav />}>
-        <NavLinks />
-      </Suspense>
-      <select
-        className="language-select"
-        aria-label={t("Ngôn ngữ")}
-        value={language}
-        onChange={(event) => setLanguage(normalizeLanguage(event.target.value))}
-      >
-        <option value="vi" lang="vi">Tiếng Việt</option>
-        <option value="en" lang="en">English</option>
-      </select>
-    </header>
+    <Suspense fallback={<header className="topbar"><Link className="brand" href="/">English<span>Hub</span></Link></header>}>
+      <NavInner />
+    </Suspense>
   );
 }

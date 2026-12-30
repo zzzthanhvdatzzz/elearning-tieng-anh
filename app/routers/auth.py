@@ -45,7 +45,7 @@ def login(
 ):
     user = db.execute(select(User).where(User.email == email.strip().lower())).scalar_one_or_none()
     # Thông báo chung cho cả hai trường hợp: không tiết lộ email nào đã tồn tại.
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None or user.role == "parent" or not verify_password(password, user.password_hash):
         return _render_error(request, "auth_login.html", "Email hoặc mật khẩu không đúng", 401,
                              next_path=next_path)
     if not user.is_active:
@@ -110,48 +110,11 @@ def register(
     db.commit()
 
     token = create_session(db, user)
-    # AC1.3 — đăng ký xong vào thẳng bài kiểm tra đầu vào (S3)
-    resp = RedirectResponse("/placement", status_code=status.HTTP_303_SEE_OTHER)
+    resp = RedirectResponse("/units", status_code=status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
         COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
         max_age=SESSION_HOURS * 3600, path="/"
     )
-    return resp
-
-
-@router.get("/register-parent", response_class=HTMLResponse)
-def register_parent_form(request: Request):
-    return templates.TemplateResponse(request, "auth_register_parent.html", {})
-
-
-@router.post("/register-parent")
-def register_parent(request: Request,
-                    email: str = Form(...),
-                    password: str = Form(...),
-                    password_confirmation: str = Form(""),
-                    full_name: str = Form(""),
-                    db: OrmSession = Depends(get_db)):
-    email = email.strip().lower()
-    from app.services.security import valid_email
-    if not valid_email(email):
-        return _render_error(request,"auth_register_parent.html","Email không hợp lệ.",422,email=email,full_name=full_name)
-    if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
-        return _render_error(request, "auth_register_parent.html", "Email này đã được đăng ký", 409,
-                             email=email, full_name=full_name)
-    if error := registration_password_error(password, password_confirmation):
-        return _render_error(request, "auth_register_parent.html", error, 422,
-                             email=email, full_name=full_name)
-
-    parent = User(email=email, password_hash=hash_password(password),
-                  full_name=full_name.strip(), role="parent")
-    db.add(parent)
-    db.commit()
-    db.refresh(parent)
-
-    token = create_session(db, parent)
-    resp = RedirectResponse("/parent", status_code=status.HTTP_303_SEE_OTHER)
-    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax", secure=SECURE_COOKIES,
-                    max_age=SESSION_HOURS * 3600, path="/")
     return resp
 
 

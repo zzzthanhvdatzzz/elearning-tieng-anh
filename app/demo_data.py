@@ -4,15 +4,16 @@
 
 Tạo (idempotent, chạy lại không nhân đôi):
 - 3 lớp của giáo viên (đã có từ seed) + 12 học sinh rải ở 8A1 và 10A1
-- mỗi học sinh: 1 bài kiểm tra đầu vào đã chấm (có CEFR), tiến độ học, 1-2 lượt luyện tập
+- mỗi học sinh có tiến độ học và lượt tự luyện.
 - 2 bài viết đang chờ giáo viên chấm, 1 bài đã chấm có nhận xét
-- 1 phụ huynh đã được duyệt liên kết với 1 học sinh
+- 1 liên hệ email gia đình đã xác nhận để xem trước báo cáo tháng
 - 1 bài giao có deadline cho lớp 8A1
 
 Mật khẩu mọi tài khoản demo: matkhau123
 """
 from __future__ import annotations
 
+import json
 import random
 from datetime import datetime, timedelta
 
@@ -21,10 +22,10 @@ from sqlalchemy import select
 from app.content_pack import ensure_content
 from app.db import Base, SessionLocal, engine
 from app.models import (
-    Answer, Assignment, AssignmentQuestion, Class, Enrollment, Lesson, ParentLink,
+    Answer, Assignment, AssignmentQuestion, Class, Enrollment, FamilyContact, Lesson,
     Progress, Question, RubricScore, Submission, Unit, User,
 )
-from app.seed import ensure_demo_unit, ensure_placement_content, ensure_users_and_classes
+from app.seed import ensure_demo_unit, ensure_users_and_classes
 from app.services.security import hash_password
 
 PASSWORD = "matkhau123"
@@ -75,50 +76,8 @@ def _enroll(db, klass: Class, student: User) -> None:
         db.commit()
 
 
-def _graded_placement(db, student: User, klass: Class, teacher: User, rng: random.Random) -> None:
-    """Nộp và chấm bài placement để học sinh có CEFR + báo cáo có số liệu."""
-    from app.services.placement import ensure_placement_assignment, grade_placement, placement_questions
-
-    assignment = ensure_placement_assignment(db, klass)
-    if assignment is None:
-        return
-    exists = db.execute(select(Submission).where(
-        Submission.assignment_id == assignment.id, Submission.student_id == student.id)).scalar_one_or_none()
-    if exists is not None:
-        return
-
-    questions = placement_questions(db)
-    answers, detail = {}, []
-    correct = 0
-    for q in questions:
-        right = rng.random() < 0.65          # ~65% đúng cho dữ liệu trông tự nhiên
-        choice = q.correct_key if right else next(
-            (k for k in "ABCD" if k != q.correct_key), "A")
-        answers[q.id] = choice
-        correct += int(right)
-        detail.append({"question_id": q.id, "choice": choice, "is_correct": right})
-
-    from app.services.scoring import auto_score
-
-    mcq = auto_score(correct, len(questions))
-    sub = Submission(assignment_id=assignment.id, student_id=student.id, attempt_no=1,
-                     status="awaiting_teacher", auto_score=mcq, text_content=" ".join(["word"] * 70))
-    db.add(sub)
-    db.flush()
-    for d in detail:
-        db.add(Answer(submission_id=sub.id, question_id=d["question_id"],
-                      choice=d["choice"], is_correct=d["is_correct"]))
-    db.commit()
-
-    writing = round(rng.uniform(4.0, 9.5) * 2) / 2
-    rubric = {"task": min(2.5, writing / 4), "grammar": min(2.5, writing / 4),
-              "vocab": min(2.5, writing / 4), "coherence": min(2.5, writing / 4)}
-    grade_placement(db, sub, rubric, teacher, 0,
-                    "Nhận xét tự động của dữ liệu demo." if writing < 5 else "")
-
-
 def _practice(db, student: User, lesson: Lesson, rng: random.Random, attempts: int = 2) -> None:
-    from app.services.practice import ensure_practice_assignment, lesson_questions
+    from app.services.practice import ensure_practice_assignment, lesson_questions, question_snapshot
     from app.services.placement import active_class
     from app.services.scoring import auto_score
 
@@ -131,6 +90,9 @@ def _practice(db, student: User, lesson: Lesson, rng: random.Random, attempts: i
     assignment = ensure_practice_assignment(db, klass, lesson, qs)
     used = db.execute(select(Submission).where(
         Submission.assignment_id == assignment.id, Submission.student_id == student.id)).scalars().all()
+    content = json.loads(lesson.content or "{}")
+    materials_json = json.dumps({"reading": content.get("reading"), "audio_url": lesson.audio_url}, ensure_ascii=False)
+    snap = question_snapshot(qs)
 
     for n in range(len(used) + 1, attempts + 1):
         correct, answers = 0, []
@@ -142,6 +104,7 @@ def _practice(db, student: User, lesson: Lesson, rng: random.Random, attempts: i
         score = auto_score(correct, len(qs))
         sub = Submission(assignment_id=assignment.id, student_id=student.id, attempt_no=n,
                          status="graded", auto_score=score, final_score=score,
+                         question_snapshot=snap, practice_materials=materials_json,
                          graded_at=datetime.utcnow())
         db.add(sub)
         db.flush()
@@ -166,7 +129,6 @@ def main() -> None:
     try:
         ensure_users_and_classes(db)
         ensure_demo_unit(db)
-        ensure_placement_content(db)
         ensure_content(db)
 
         teacher = db.execute(select(User).where(User.role == "teacher")).scalars().first()
@@ -184,7 +146,6 @@ def main() -> None:
             _enroll(db, k10 if email in [e for _, e in STUDENTS_10] else k8, s)
             created += 1
 
-            _graded_placement(db, s, k10 if email in [e for _, e in STUDENTS_10] else k8, teacher, rng)
 
             grade = 10 if email in [e for _, e in STUDENTS_10] else 8
             lessons = db.execute(
@@ -223,15 +184,21 @@ def main() -> None:
                     grade_writing(db, sub, {"task": 2.5, "grammar": 2.0, "vocab": 2.0, "coherence": 2.0},
                                   teacher, "Diễn đạt rõ, thêm ví dụ sẽ tốt hơn.")
 
-        # phụ huynh đã duyệt với học sinh đầu tiên
-        parent = _user(db, "phuhuynh.demo@truong.edu.vn", "Phụ huynh của Minh Anh", role="parent")
-        student0 = _user(db, STUDENTS_8[0][1], STUDENTS_8[0][0])
-        link = db.execute(select(ParentLink).where(
-            ParentLink.parent_id == parent.id, ParentLink.student_id == student0.id)).scalar_one_or_none()
-        if link is None:
-            db.add(ParentLink(parent_id=parent.id, student_id=student0.id,
-                              status="approved", approved_by=teacher.id, student_authorized_at=datetime.utcnow()))
-            db.commit()
+        # 1 liên hệ email gia đình đã xác nhận (cho học sinh thứ 2) để xem trước báo cáo tháng ngay
+        huy = db.execute(select(User).where(User.email == "huy.td@truong.edu.vn")).scalar_one_or_none()
+        if huy is not None:
+            has_fc = db.execute(select(FamilyContact).where(
+                FamilyContact.student_id == huy.id, FamilyContact.class_id == k8.id
+            )).scalar_one_or_none()
+            if has_fc is None:
+                now = datetime.utcnow()
+                db.add(FamilyContact(
+                    student_id=huy.id, class_id=k8.id, email="phuhuynh.huy@truong.edu.vn",
+                    parent_name="Trần Minh Quân", relation="Bố", proposed_by="teacher",
+                    status="verified", student_confirmed_at=now, teacher_approved_by=teacher.id,
+                    teacher_approved_at=now, parent_confirmed_at=now,
+                ))
+                db.commit()
 
         # một bài giao có deadline cho lớp 8A1 (dùng create_assignment để có recipient + snapshot)
         exists = db.execute(select(Assignment).where(
@@ -248,7 +215,6 @@ def main() -> None:
         print(f"Đã chuẩn bị dữ liệu demo cho {created} học sinh.")
         print("  Giáo viên : gv.an@truong.edu.vn / matkhau123")
         print("  Học sinh  : an.nm@truong.edu.vn / matkhau123 (lớp 8A1)")
-        print("  Phụ huynh : phuhuynh.demo@truong.edu.vn / matkhau123")
         print("  Quản trị  : admin@truong.edu.vn / matkhau123")
     finally:
         db.close()

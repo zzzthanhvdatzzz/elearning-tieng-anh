@@ -27,6 +27,19 @@ ACTIONS = {
     "content_create": "Tạo học liệu",
     "content_update": "Cập nhật học liệu",
     "content_delete": "Xoá học liệu",
+    "publish": "Giao bài cho lớp",
+    "assign_catchup": "Giao bù cho học sinh",
+    "recipient_update": "Cập nhật ngoại lệ bài giao",
+    "assignment_update": "Điều chỉnh bài giao",
+    "assignment_remind": "Nhắc nộp bài",
+    "assignment_withdraw": "Thu hồi bài giao",
+    "family_contact_propose": "Đề xuất email phụ huynh",
+    "family_contact_confirm": "Xác nhận email phụ huynh",
+    "family_contact_approve": "Duyệt email phụ huynh",
+    "family_contact_pause": "Tạm dừng báo cáo tháng",
+    "family_contact_wrong_person": "Báo nhầm email phụ huynh",
+    "family_contact_unsubscribe": "Dừng nhận báo cáo tháng",
+    "monthly_report_retry": "Thử gửi lại báo cáo tháng",
 }
 
 

@@ -5,21 +5,21 @@ Mỗi vai trò trả về một cấu trúc khác nhau; frontend chỉ hiển th
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.db import get_db
-from app.models import Assignment, Class, Enrollment, ParentLink, Submission, User
+from app.models import (
+    Assignment, Class, Enrollment, FamilyContact, Lesson, MonthlyReportDelivery, Submission, User,
+)
 from app.routers.api import api_user
 from app.services import assignments as asg_svc
-from app.services import badges as badges_svc
 from app.services import learning as learning_svc
 from app.services import video as video_svc
 from app.services import placement as placement_svc
-from app.services import report as report_svc
 
 router = APIRouter(prefix="/api", tags=["api-dashboard"])
 
@@ -27,8 +27,7 @@ router = APIRouter(prefix="/api", tags=["api-dashboard"])
 @router.get("/dashboard")
 def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
     klass = placement_svc.active_class(db, user.id) if user.role == "student" else None
-    out: dict = {"role": user.role, "name": user.full_name or user.email,
-                 "cefr": user.cefr_level}
+    out: dict = {"role": user.role, "name": user.full_name or user.email}
 
     if user.role == "student":
         plan = learning_svc.units_for_student(db, user)
@@ -38,7 +37,7 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
         subs = db.execute(
             select(Submission, Assignment)
             .join(Assignment, Assignment.id == Submission.assignment_id)
-            .where(Submission.student_id == user.id,
+            .where(Submission.student_id == user.id, Assignment.kind != "placement",
                    Submission.status.in_(("graded", "awaiting_teacher", "audio_removed")))
             .order_by(Submission.submitted_at.desc(), Submission.id.desc()).limit(5)
         ).all()
@@ -59,11 +58,10 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "recent": [{"id": s.id, "assignment_id": a.id, "title": a.title, "kind": a.kind,
                         "is_self": a.source == "self", "attempt_no": s.attempt_no,
                         "score": s.final_score, "late_days": s.late_days, "status": s.status,
-                        "at": s.submitted_at.strftime("%d/%m %H:%M")} for s, a in subs],
+                        "at": (s.submitted_at + timedelta(hours=7)).strftime("%d/%m %H:%M")} for s, a in subs],
             "units": [{"id": u["unit"].id, "title": u["unit"].title, "percent": u["percent"],
                        "lessons": len(u["lessons"])} for u in plan],
             "videos": video_svc.student_summary(db, user),
-            "badges": badges_svc.badges_for_student(db, user.id),
         })
 
     elif user.role == "teacher":
@@ -77,50 +75,48 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
         from app.services import writing as writing_svc
         pending_writing = len(writing_svc.teacher_queue(db, user)) if class_ids else 0
         pending_speaking = len(speaking_q.queue(db, user, only_pending=True)) if class_ids else 0
-        pending_placement = len(placement_svc.pending_queue(db, user)) if class_ids else 0
-        pending = pending_writing + pending_speaking + pending_placement
-        parent_reqs = db.execute(
-            select(func.count()).select_from(ParentLink)
-            .join(Enrollment, Enrollment.student_id == ParentLink.student_id)
-            .where(Enrollment.class_id.in_(class_ids) if class_ids else False,
-                   ParentLink.status == "pending", ParentLink.student_authorized_at.is_not(None), Enrollment.status == "active")
+        pending = pending_writing + pending_speaking
+        pending_family = db.execute(
+            select(func.count()).select_from(FamilyContact)
+            .where(FamilyContact.class_id.in_(class_ids) if class_ids else False,
+                   FamilyContact.status == "pending_teacher")
         ).scalar_one() if class_ids else 0
+        per_class = dict(db.execute(
+            select(Enrollment.class_id, func.count())
+            .where(Enrollment.class_id.in_(class_ids), Enrollment.status == "active")
+            .group_by(Enrollment.class_id)
+        ).all()) if class_ids else {}
         out.update({
             "classes": [{"id": c.id, "name": c.name, "grade": c.grade,
-                         "join_code": c.join_code} for c in classes],
+                         "join_code": c.join_code, "students": per_class.get(c.id, 0)} for c in classes],
             "students": students,
             "pending_grading": pending,
             "pending_writing": pending_writing,
             "pending_speaking": pending_speaking,
-            "pending_placement": pending_placement,
-            "parent_requests": parent_reqs,
+            "pending_family_contacts": pending_family,
         })
-
-    elif user.role == "parent":
-        from app.services import parent as parent_svc
-        links = parent_svc.visible_links(db, user)
-        children = []
-        for link in links:
-            s = db.get(User, link.student_id)
-            if s is None:
-                continue
-            rep = report_svc.student_report(db, s) if link.status == "approved" else None
-            children.append({
-                "id": s.id, "name": s.full_name or s.email, "status": link.status,
-                "minutes": rep["minutes"] if rep else None,
-                "weakest": rep["weakest"]["label"] if rep and rep["weakest"] else None,
-            })
-        out.update({"children": children})
 
     else:  # admin
         out.update({
-            "users": db.execute(select(func.count()).select_from(User)).scalar_one(),
+            "users": db.execute(select(func.count()).select_from(User).where(User.role != "parent")).scalar_one(),
             "students": db.execute(select(func.count()).select_from(User)
                                    .where(User.role == "student")).scalar_one(),
             "teachers": db.execute(select(func.count()).select_from(User)
                                    .where(User.role == "teacher")).scalar_one(),
             "classes": db.execute(select(func.count()).select_from(Class)).scalar_one(),
             "submissions": db.execute(select(func.count()).select_from(Submission)).scalar_one(),
+            "verified_family_contacts": db.execute(
+                select(func.count()).select_from(FamilyContact).where(FamilyContact.status == "verified")
+            ).scalar_one(),
+            "failed_monthly_deliveries": db.execute(
+                select(func.count()).select_from(MonthlyReportDelivery).where(MonthlyReportDelivery.status == "failed")
+            ).scalar_one(),
+            "approved_lessons": db.execute(
+                select(func.count()).select_from(Lesson).where(Lesson.review_status == "approved")
+            ).scalar_one(),
+            "draft_lessons": db.execute(
+                select(func.count()).select_from(Lesson).where(Lesson.review_status == "draft")
+            ).scalar_one(),
         })
 
     out["server_time"] = datetime.now().strftime("%d/%m/%Y %H:%M")

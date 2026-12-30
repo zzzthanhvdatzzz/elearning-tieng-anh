@@ -15,13 +15,15 @@ router = APIRouter(prefix="/api/teacher/classes", tags=["api-teacher"])
 @router.get("/{class_id}/lessons/{lesson_id}/question-options")
 def question_options(class_id: int, lesson_id: int, teacher: User = Depends(teacher_only),
                      db: Session = Depends(get_db)):
-    from app.services.assignments import lesson_preview
+    from app.services.assignments import lesson_preview, practice_credit_candidates
 
     klass = owned_class(db, teacher, class_id)
     lesson = db.get(Lesson, lesson_id)
-    if klass is None or lesson is None or lesson.unit.grade != klass.grade:
+    if klass is None or lesson is None or lesson.review_status != "approved" or lesson.unit.grade != klass.grade:
         raise HTTPException(404, "Không tìm thấy bài học.")
-    return lesson_preview(lesson)
+    preview = lesson_preview(lesson)
+    preview["credit_candidates"] = practice_credit_candidates(db, klass, lesson, preview)
+    return preview
 
 
 class RosterBatch(BaseModel):

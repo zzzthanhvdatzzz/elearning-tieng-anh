@@ -33,7 +33,8 @@ from app.services.assignments import VIETNAM_TIME
 
 SKILL_LABELS = {
     "grammar": "Ngữ pháp", "reading": "Đọc hiểu", "listening": "Nghe",
-    "vocab": "Từ vựng", "writing": "Viết", "speaking": "Nói", "mixed": "Tổng hợp",
+    "vocab": "Từ vựng", "phonetics": "Phát âm / Ngữ âm", "writing": "Viết",
+    "speaking": "Nói", "mixed": "Tổng hợp",
 }
 PASS_MARK = 5.0
 MIN_MCQ_EVIDENCE = 3
@@ -64,6 +65,16 @@ def _skill_scores_for_sub(db: OrmSession, sub: Submission, assignment: Assignmen
     return [(skill, float(raw), 1)]
 
 
+def csv_safe(value: object) -> object:
+    """Chặn CSV/Excel Formula Injection khi tên hoặc chuỗi bắt đầu bằng =, +, -, @, tab, CR."""
+    if not isinstance(value, str):
+        return value
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def skill_rows(
     db: OrmSession, student_id: int,
     period: tuple[datetime, datetime] | None = None, class_id: int | None = None,
@@ -72,10 +83,19 @@ def skill_rows(
         select(Submission, Assignment, Lesson)
         .join(Assignment, Assignment.id == Submission.assignment_id)
         .outerjoin(Lesson, Lesson.id == Assignment.lesson_id)
+        .outerjoin(
+            AssignmentRecipient,
+            (AssignmentRecipient.assignment_id == Assignment.id)
+            & (AssignmentRecipient.student_id == Submission.student_id),
+        )
         .where(
             Submission.student_id == student_id,
             Submission.status == "graded",
             Submission.final_score.is_not(None),
+            Assignment.kind != "placement",
+            Submission.id.not_in(select(Submission.credited_from_id).where(Submission.credited_from_id.is_not(None))),
+            Assignment.status == "published",
+            AssignmentRecipient.student_id.is_(None) | AssignmentRecipient.exempt.is_(False),
         )
     )
     if class_id is not None:
@@ -231,6 +251,7 @@ def _submissions(db: OrmSession, student_id: int, limit: int = 12, class_id=None
         .join(Assignment, Assignment.id == Submission.assignment_id)
         .where(
             Submission.student_id == student_id,
+            Assignment.kind != "placement",
             Submission.status != "reopened",
             Assignment.class_id == class_id if class_id is not None else True,
         )
@@ -350,6 +371,13 @@ def class_report(db: OrmSession, klass: Class) -> dict:
                 a_counts["graded"] += 1
         assignment_summary.append(a_counts)
 
+    student_ids = [s.id for s in students]
+    sec_map = dict(db.execute(
+        select(StudyEvent.student_id, func.coalesce(func.sum(StudyEvent.seconds), 0))
+        .where(StudyEvent.class_id == klass.id, StudyEvent.student_id.in_(student_ids) if student_ids else False)
+        .group_by(StudyEvent.student_id)
+    ).all()) if student_ids else {}
+
     rows = []
     for s in students:
         official_scores: list[float] = []
@@ -383,8 +411,7 @@ def class_report(db: OrmSession, klass: Class) -> dict:
             "attempts": total_attempts,
             "overdue_missing": overdue_missing,
             "avg": avg,
-            "minutes": round((db.scalar(select(func.coalesce(func.sum(StudyEvent.seconds), 0)).where(
-                StudyEvent.student_id == s.id, StudyEvent.class_id == klass.id)) or 0) / 60),
+            "minutes": round((sec_map.get(s.id, 0) or 0) / 60),
             "reasons": reasons,
             "needs_help": bool(reasons),
         })
@@ -418,11 +445,11 @@ def class_csv(db: OrmSession, klass: Class) -> str:
     report = class_report(db, klass)
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Học sinh", "Email", "CEFR", "Số bài đã nộp", "Số lượt nộp",
+    writer.writerow(["Học sinh", "Email", "Số bài đã nộp", "Số lượt nộp",
                      "Bài quá hạn chưa nộp", "Điểm trung bình", "Phút học"])
     for r in report["rows"]:
         writer.writerow([
-            r["student"].full_name or "", r["student"].email, r["student"].cefr_level or "",
+            csv_safe(r["student"].full_name or ""), csv_safe(r["student"].email),
             r["submitted_assignments"], r["attempts"], r["overdue_missing"],
             r["avg"] if r["avg"] is not None else "", r["minutes"],
         ])

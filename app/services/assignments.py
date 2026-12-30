@@ -1,26 +1,18 @@
-"""services/assignments.py — F11: giao bài có deadline và số lần làm cho cả lớp."""
+"""services/assignments.py — F11: giao bài từ thư viện Unit hoặc tự soạn đề độc lập."""
 from __future__ import annotations
 
 import hashlib
 import json
-from uuid import uuid4
-
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
-    Assignment,
-    AssignmentQuestion, AssignmentRecipient, RubricScore,
-    Class,
-    Enrollment,
-    Lesson,
-    Submission,
-    User,
+    Assignment, AssignmentQuestion, AssignmentRecipient,
+    Class, Enrollment, Lesson, Submission, User,
 )
-
 
 VIETNAM_TIME = timezone(timedelta(hours=7))
 
@@ -48,30 +40,50 @@ def deadline_label(deadline: datetime) -> str:
 
 
 def validate_assignment_lesson(klass: Class, lesson: Lesson | None, kind: str) -> str | None:
-    if kind not in ("practice", "writing", "speaking"):
+    if kind not in Assignment.CLASSWORK_KINDS:
         return "Loại bài giao không hợp lệ."
     if lesson is None or lesson.unit.grade != klass.grade:
         return "Hãy chọn bài học thuộc khối của lớp."
-    if kind == "practice" and not lesson.questions:
+    if lesson.review_status != "approved":
+        return "Bài học chưa được duyệt."
+    if kind in Assignment.QUIZ_KINDS and not lesson.approved_questions:
         return "Bài học chưa có câu hỏi luyện tập."
     return None
 
 
 def attach_assignment_questions(db: OrmSession, assignment: Assignment, lesson: Lesson,
                                 question_ids: list[int] | None = None) -> None:
-    ids = [q.id for q in lesson.questions] if question_ids is None else question_ids
+    ids = [q.id for q in lesson.approved_questions] if question_ids is None else question_ids
     db.add_all(AssignmentQuestion(assignment_id=assignment.id, question_id=qid, order_no=i)
                for i, qid in enumerate(ids, start=1))
 
 
 def lesson_preview(lesson):
+    from app.services.scoring import canonical_answer_display
+
     content = json.loads(lesson.content or "{}")
+    source_meta = None
+    if getattr(lesson, "source_meta", None):
+        try:
+            source_meta = json.loads(lesson.source_meta)
+        except json.JSONDecodeError:
+            source_meta = None
     data = {
         "reading": content.get("reading"), "audio_url": lesson.audio_url,
+        "duration_min": getattr(lesson, "duration_min", 10),
+        "is_unit_test": bool(getattr(lesson, "is_unit_test", False)),
+        "review_status": getattr(lesson, "review_status", "approved"),
+        "source_meta": source_meta,
         "writing_prompt": content.get("writing_prompt") or f"Viết khoảng 80 từ bằng tiếng Anh về {lesson.title}.",
         "speaking_prompt": content.get("speaking_prompt") or f"Nói 45–60 giây bằng tiếng Anh về {lesson.title}.",
-        "items": [dict(id=q.id, prompt=q.prompt, skill=q.skill, options=json.loads(q.options),
-                       correct_key=q.correct_key, explanation=q.explanation or "") for q in lesson.questions],
+        "items": [
+            dict(
+                id=q.id, qtype=getattr(q, "qtype", "mcq") or "mcq", prompt=q.prompt, skill=q.skill,
+                options=json.loads(q.options or "[]"), correct_key=canonical_answer_display(q),
+                explanation=q.explanation or "",
+            )
+            for q in lesson.approved_questions
+        ],
     }
     data["revision"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
@@ -80,7 +92,7 @@ def lesson_preview(lesson):
 def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts, kind="practice",
                       question_ids=None, *, student_ids=None, policy="best", instructions="",
                       hide_answers=False, request_id=None, lesson_revision=None,
-                      authored=None, reading=None, audio_key=None):
+                      accept_practice=False, authored=None, reading=None, audio_key=None):
     from app.services import audit, classwork_material, notify, placement, practice
 
     if teacher.id != klass.teacher_id:
@@ -98,6 +110,8 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         return None, "Kiểm tra tên bài (1–200 ký tự) và cách tính điểm."
     is_quiz = kind in Assignment.QUIZ_KINDS
     if authored is not None:
+        if accept_practice:
+            return None, "Chỉ công nhận tự luyện cho bài luyện tập từ bài học trong Unit."
         if not is_quiz or question_ids is not None or not 1 <= len(authored) <= 20:
             return None, "Hãy soạn từ 1 đến 20 câu trắc nghiệm."
         if any(len(set(q.options)) != 4 for q in authored):
@@ -116,17 +130,21 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
             return None, "Hãy nhập đoạn đọc cho câu hỏi đọc hiểu."
         preview = {"reading": (reading or "").strip() or None, "audio_url": None}
         lesson = None
+        allowed = {}
     else:
         if error := validate_assignment_lesson(klass, lesson, kind):
             return None, error
         preview = lesson_preview(lesson)
         if lesson_revision and lesson_revision != preview["revision"]:
             return None, "Đề đã thay đổi. Hãy tải lại và xem trước khi giao."
-        allowed = {q.id: q for q in lesson.questions}
-        if question_ids is not None and (kind != "practice" or not question_ids
+        allowed = {q.id: q for q in lesson.approved_questions}
+        if question_ids is not None and (not is_quiz or not question_ids
                 or len(set(question_ids)) != len(question_ids) or not set(question_ids) <= allowed.keys()):
             return None, "Hãy chọn các câu hỏi khác nhau trong bài học đã chọn."
-        selected = [allowed[q] for q in (question_ids or allowed)] if kind == "practice" else []
+        selected = [allowed[q] for q in (question_ids or allowed)] if is_quiz else []
+        if accept_practice and (not is_quiz or lesson.is_unit_test or hide_answers
+                                or policy != "best" or len(selected) != len(allowed)):
+            return None, "Chỉ công nhận bài luyện đủ đề, lấy điểm cao nhất và không ẩn đáp án."
     active = set(db.scalars(select(Enrollment.student_id).where(
         Enrollment.class_id == klass.id, Enrollment.status == "active")))
     targets = active if student_ids is None else set(student_ids)
@@ -141,8 +159,9 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         weight_auto=float(is_quiz), weight_teacher=float(not is_quiz),
         source="teacher", term=placement.configured_term(), instructions=prompt, policy=policy,
         request_id=key, hide_answers=is_quiz and hide_answers,
-        materials=json.dumps({k:preview[k] for k in ("reading","audio_url")}, ensure_ascii=False),
-        question_snapshot=practice.question_snapshot(selected) if selected and authored is None else None)
+        materials=json.dumps({k: preview[k] for k in ("reading", "audio_url")}, ensure_ascii=False),
+        question_snapshot=practice.question_snapshot(selected) if selected and authored is None else None,
+    )
     db.add(assignment)
     try:
         db.flush()
@@ -165,11 +184,72 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         attach_assignment_questions(db, assignment, lesson, question_ids)
     db.add_all(AssignmentRecipient(assignment_id=assignment.id, student_id=sid) for sid in targets)
     due = deadline_label(deadline) if deadline else "không có hạn"
-    notify.push_many(db, targets, f"Bài mới: {title.strip()[:120]}",
+    credited = _credit_practice(db, assignment, targets) if accept_practice else set()
+    if credited:
+        notify.push_many(db, credited, f"Đã công nhận tự luyện: {title.strip()[:120]}",
+                         "Đã hoàn thành bài giao. Điểm tự luyện được tính là lượt đầu tiên.", assignment_id=assignment.id)
+    notify.push_many(db, targets - credited, f"Bài mới: {title.strip()[:120]}",
                      f"Hạn nộp: {due}. Số lần làm: {max_attempts}.", assignment_id=assignment.id)
     audit.log(db, teacher, "publish", f"assignment:{assignment.id}", f"{len(targets)} học sinh · {policy}")
     db.commit()
     return assignment, None
+
+
+def practice_credit_candidates(db: OrmSession, klass: Class, lesson: Lesson,
+                               preview: dict | None = None) -> list[int]:
+    """Active student IDs in `klass` who already have an unused >= 8/10 self-practice matching this lesson."""
+    from app.services import practice
+
+    if getattr(lesson, "is_unit_test", False) or not lesson.approved_questions:
+        return []
+    targets = set(db.scalars(select(Enrollment.student_id).where(
+        Enrollment.class_id == klass.id, Enrollment.status == "active",
+    )))
+    if not targets:
+        return []
+    info = preview or lesson_preview(lesson)
+    materials_json = json.dumps({k: info[k] for k in ("reading", "audio_url")}, ensure_ascii=False)
+    snap = practice.question_snapshot(lesson.approved_questions)
+    rows = db.scalars(select(Submission.student_id).join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(Assignment.class_id == klass.id, Assignment.lesson_id == lesson.id,
+               Assignment.source == "self", Assignment.kind == "practice", Assignment.status == "published",
+               Submission.student_id.in_(targets), Submission.status == "graded", Submission.final_score >= 8,
+               Submission.practice_materials == materials_json, Submission.question_snapshot == snap,
+               Submission.id.not_in(select(Submission.credited_from_id).where(Submission.credited_from_id.is_not(None))))
+        .distinct())
+    return sorted(rows)
+
+
+def _credit_practice(db, assignment, targets):
+    """Only at publication for lesson-linked quizzes. Keep the original attempt and its answers intact."""
+    from sqlalchemy.orm import selectinload
+    from app.models import Answer
+
+    if assignment.lesson_id is None:
+        return set()
+    rows = db.scalars(select(Submission).join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(Assignment.class_id == assignment.class_id, Assignment.lesson_id == assignment.lesson_id,
+               Assignment.source == "self", Assignment.kind == "practice", Assignment.status == "published",
+               Submission.student_id.in_(targets), Submission.status == "graded", Submission.final_score >= 8,
+               Submission.submitted_at <= assignment.created_at,
+               Submission.practice_materials == assignment.materials,
+               Submission.question_snapshot == assignment.question_snapshot,
+               Submission.id.not_in(select(Submission.credited_from_id).where(Submission.credited_from_id.is_not(None))))
+        .options(selectinload(Submission.answers))
+        .order_by(Submission.final_score.desc(), Submission.id.desc()))
+    credited = set()
+    for source in rows:
+        if source.student_id in credited:
+            continue
+        db.add(Submission(
+            assignment_id=assignment.id, student_id=source.student_id, credited_from_id=source.id,
+            attempt_no=1, status="graded", auto_score=source.auto_score, final_score=source.final_score,
+            question_snapshot=source.question_snapshot, graded_at=datetime.utcnow(),
+            answers=[Answer(question_id=a.question_id, choice=a.choice, response_text=a.response_text,
+                            is_correct=a.is_correct) for a in source.answers],
+        ))
+        credited.add(source.student_id)
+    return credited
 
 
 def lessons_for_class(db: OrmSession, klass: Class) -> list[Lesson]:
@@ -178,7 +258,7 @@ def lessons_for_class(db: OrmSession, klass: Class) -> list[Lesson]:
     return list(
         db.execute(
             select(Lesson).join(Unit, Unit.id == Lesson.unit_id)
-            .where(Unit.grade == klass.grade)
+            .where(Unit.grade == klass.grade, Lesson.review_status == "approved")
             .order_by(Unit.order_no, Lesson.order_no)
         ).scalars()
     )
@@ -214,12 +294,13 @@ def is_recipient(db: OrmSession, assignment: Assignment, student_id: int, *, all
 
 
 def assignment_for_lesson(
-    db: OrmSession, assignment_id: int, klass: Class, lesson: Lesson, kind: str,
+    db: OrmSession, assignment_id: int, klass: Class, lesson: Lesson, kind: str | tuple[str, ...],
     student_id: int | None = None, *, allow_withdrawn: bool = False,
 ) -> Assignment | None:
+    kind_cond = Assignment.kind.in_(kind) if isinstance(kind, tuple) else (Assignment.kind == kind)
     assignment = db.scalar(select(Assignment).where(
         Assignment.id == assignment_id, Assignment.class_id == klass.id,
-        Assignment.lesson_id == lesson.id, Assignment.kind == kind,
+        Assignment.lesson_id == lesson.id, kind_cond,
     ))
     if assignment is None:
         return None
@@ -297,28 +378,18 @@ def student_assignment_status(
         and (not submitted or needs_revision)
     )
     return {
-        "assignment": assignment,
-        "recipient": recipient,
-        "deadline": eff_deadline,
-        "max_attempts": eff_max,
+        "assignment": assignment, "recipient": recipient,
+        "deadline": eff_deadline, "max_attempts": eff_max,
         "has_custom_deadline": bool(recipient and recipient.deadline is not None),
         "has_custom_attempts": bool(recipient and recipient.max_attempts is not None),
-        "exempt": exempt,
-        "revision_after": recipient.revision_after if recipient else None,
-        "attempts_used": attempts_used,
-        "attempts_left": attempts_left,
-        "submitted": submitted,
-        "on_time": on_time,
-        "overdue": overdue,
-        "awaiting_grade": awaiting_grade,
-        "needs_revision": needs_revision,
-        "needs_action": needs_action,
-        "state": state,
-        "policy": assignment.policy,
-        "official_score": off_score,
-        "best": off_score,
-        "latest_score": latest_score,
-        "last": latest,
+        "exempt": exempt, "revision_after": recipient.revision_after if recipient else None,
+        "credited": any(s.credited_from_id is not None for s in subs),
+        "attempts_used": attempts_used, "attempts_left": attempts_left,
+        "submitted": submitted, "on_time": on_time, "overdue": overdue,
+        "awaiting_grade": awaiting_grade, "needs_revision": needs_revision,
+        "needs_action": needs_action, "state": state, "policy": assignment.policy,
+        "official_score": off_score, "best": off_score,
+        "latest_score": latest_score, "last": latest,
     }
 
 

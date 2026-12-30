@@ -34,11 +34,6 @@ def valid_approval(link=ParentLink):
     return (link.status == "approved") & authorized & current_school(link)
 
 
-def request_link(db: OrmSession, parent: User, invite_code: str):
-    from app.services.parent_invitations import redeem
-    return redeem(db,parent,invite_code)
-
-
 def approved_student_ids(db, parent):
     return list(db.scalars(select(ParentLink.student_id).where(
         ParentLink.parent_id == parent.id, valid_approval()).distinct()))

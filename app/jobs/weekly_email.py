@@ -134,6 +134,11 @@ def _run_weekly(period: date, send: bool) -> dict:
             student = db.get(User, student_id)
             if parent is None or student is None or not can_view(db,parent,student_id):
                 continue
+            from app.services import family_contacts as fc_svc
+
+            if fc_svc.has_active_monthly_email(db, student_id, parent.email):
+                skipped += 1
+                continue
             delivery = db.get(WeeklyReportDelivery, (parent_id, student_id, period))
             if delivery is None:
                 delivery = _generate_report(db, parent, student, period)
@@ -259,12 +264,22 @@ def remind_deadlines(now: datetime | None = None) -> dict:
     return {"checked": checked, "reminded": reminded, "skipped": skipped}
 
 
+def maintenance():
+    from app.services.security import purge_login_history
+    with SessionLocal() as db:
+        purge_login_history(db)
+        return storage.purge_old_audio(db, days=int(os.getenv("AUDIO_RETENTION_DAYS", "150")))
+
+
 def _loop() -> None:
+    from app.jobs import monthly_email
+
     while True:
         try:
-            run_weekly()
+            monthly_email.run_monthly()
+            maintenance()
         except Exception:  # noqa: BLE001
-            pass  # thread nền không được chết vì một lỗi lẻ
+            pass
         try:
             remind_deadlines()
         except Exception:  # noqa: BLE001
@@ -273,7 +288,7 @@ def _loop() -> None:
 
 
 def start() -> threading.Thread:
-    t = threading.Thread(target=_loop, daemon=True, name="weekly-email")
+    t = threading.Thread(target=_loop, daemon=True, name="family-monthly")
     t.start()
     return t
 
@@ -281,11 +296,12 @@ def start() -> threading.Thread:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="EnglishHub scheduled jobs")
     parser.add_argument("--reminders", action="store_true", help="Chỉ chạy nhắc hạn nộp 24h")
-    parser.add_argument("--all", action="store_true", help="Chạy cả báo cáo tuần + dọn audio + nhắc hạn")
+    parser.add_argument("--all", action="store_true", help="Chạy báo cáo tháng, dọn audio và nhắc hạn")
+    from app.jobs.monthly_email import run_monthly
     args = parser.parse_args()
     if args.reminders:
         print(remind_deadlines())
     elif args.all:
-        print({"weekly": run_weekly(), "reminders": remind_deadlines()})
+        print({"monthly": run_monthly(), "reminders": remind_deadlines(), "maintenance": maintenance()})
     else:
-        print(run_weekly())
+        print(run_monthly())

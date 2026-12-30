@@ -111,9 +111,8 @@ export default function TeacherVideosPage() {
             <>
               <div className="video-detail-head">
                 <div>
-                  <p className="video-kicker">{t("Khối") + " "}{current.grade} · {t(SKILL[current.skill] ?? current.skill)}</p>
-                  <h2>{current.code} — {current.title}</h2>
-                  <p className="muted">{current.unit}</p>
+                  <h2>{current.code}: {current.title}</h2>
+                  <p className="muted">{current.unit}, {t("Khối")} {current.grade}, {t(SKILL[current.skill] ?? current.skill)}</p>
                 </div>
                 <span className={`video-status${current.video_kind ? " on" : ""}`}>
                   {current.video_kind === "embed" ? t("Link ngoài")

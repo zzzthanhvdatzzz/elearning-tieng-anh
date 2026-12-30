@@ -7,7 +7,7 @@
   <p class="cta">{% if user %}<a class="btn" href="/me">Vào trang của tôi →</a>{% else %}<a class="btn" href="/auth/login">Đăng nhập</a><a href="/auth/register">Đăng ký bằng mã lớp →</a>{% endif %}</p></div>
 </section>
 <section class="steps" aria-label="Lộ trình học">
-  <article class="card step"><h2>Kiểm tra đầu vào</h2><p>Làm bài trắc nghiệm và bài viết để giáo viên xác nhận trình độ của bạn.</p></article>
+  <article class="card step"><h2>Tham gia lớp</h2><p>Nhập mã lớp để bắt đầu học.</p></article>
   <article class="card step"><h2>Học và luyện mỗi ngày</h2><p>Học theo từng Unit, luyện nghe, ghi âm bài nói và nộp bài viết.</p></article>
   <article class="card step"><h2>Theo dõi tiến bộ</h2><p>Xem điểm và phản hồi của giáo viên để chọn kỹ năng cần luyện thêm.</p></article>
 </section>
@@ -16,7 +16,6 @@
   {% if user %}
     <p>Xin chào <strong>{{ user.full_name or user.email }}</strong>.</p>
   {% else %}
-    <p class="muted">Phụ huynh: <a href="/auth/register-parent">tạo tài khoản để xem báo cáo của con</a></p>
   {% endif %}
 </div>
 {% endblock %}

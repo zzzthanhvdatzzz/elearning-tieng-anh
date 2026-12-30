@@ -13,6 +13,9 @@ type LessonNode = {
   title: string;
   skill: string;
   order_no: number;
+  duration_min?: number;
+  review_status?: string;
+  is_unit_test?: boolean;
   question_count?: number;
   audio_url?: string | null;
   transcript?: string | null;
@@ -39,14 +42,16 @@ type QuestionRow = {
   explanation: string;
 };
 
-const SKILLS = ["vocab", "grammar", "reading", "listening", "writing", "speaking"] as const;
+const SKILLS = ["vocab", "phonetics", "grammar", "reading", "listening", "writing", "speaking", "mixed"] as const;
 const SKILL_LABEL: Record<string, string> = {
   vocab: "Từ vựng",
+  phonetics: "Phát âm / Ngữ âm",
   grammar: "Ngữ pháp",
   reading: "Đọc hiểu",
   listening: "Nghe",
   writing: "Viết",
   speaking: "Nói",
+  mixed: "Kiểm tra tổng hợp",
 };
 
 export default function AdminContentPage() {
@@ -71,7 +76,8 @@ export default function AdminContentPage() {
     code: "", title: "", skill: "vocab", order_no: 1, audio_url: "", transcript: "", contentText: "{}",
   });
   const [editLesson, setEditLesson] = useState({
-    title: "", skill: "vocab", order_no: 1, audio_url: "", transcript: "", contentText: "{}",
+    title: "", skill: "vocab", order_no: 1, duration_min: 10, review_status: "approved",
+    audio_url: "", transcript: "", contentText: "{}",
   });
 
   // Question forms
@@ -110,6 +116,8 @@ export default function AdminContentPage() {
           title: l.title,
           skill: l.skill,
           order_no: l.order_no,
+          duration_min: l.duration_min ?? 10,
+          review_status: l.review_status ?? "approved",
           audio_url: l.audio_url ?? "",
           transcript: l.transcript ?? "",
           contentText: contentStr,
@@ -249,6 +257,8 @@ export default function AdminContentPage() {
           title: editLesson.title,
           skill: editLesson.skill,
           order_no: editLesson.order_no,
+          duration_min: editLesson.duration_min,
+          review_status: editLesson.review_status,
           audio_url: editLesson.audio_url || null,
           transcript: editLesson.transcript || null,
           content: contentObj,
@@ -348,9 +358,9 @@ export default function AdminContentPage() {
 
   return (
     <>
-      <h1>{t("Quản trị nội dung (F15)")}</h1>
+      <h1>{t("Quản trị nội dung")}</h1>
       <p className="muted">{t("Quản lý Unit, Bài học và Câu hỏi. Các mục đã có dữ liệu làm bài sẽ được bảo vệ (409 Conflict).")}</p>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {flash && <div className="alert alert-ok">{t(flash)}</div>}
       {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="video-admin-body">
@@ -387,7 +397,7 @@ export default function AdminContentPage() {
                           onClick={() => setSelectedLessonId(l.id)}
                         >
                           <span className="video-item-text">
-                            <span>{l.code} — {l.title}</span>
+                            <span>{l.code}: {l.title}</span>
                             <em>{t(SKILL_LABEL[l.skill] ?? l.skill)} · {l.question_count ?? 0}{" " + t("câu")}</em>
                           </span>
                         </button>
@@ -441,7 +451,7 @@ export default function AdminContentPage() {
             <>
               <div className="card form">
                 <div className="row-between">
-                  <h2>{t("Bài học:") + " "}{lessonDetail.code} — {lessonDetail.title}</h2>
+                  <h2>{t("Bài học:") + " "}{lessonDetail.code}: {lessonDetail.title}</h2>
                   <button type="button" className="link" onClick={() => deleteLesson(lessonDetail.id)} disabled={busy}>{t("Xoá bài học")}</button>
                 </div>
                 <form onSubmit={saveLesson}>
@@ -452,6 +462,13 @@ export default function AdminContentPage() {
                     </select>
                   </label>
                   <label>{t("Thứ tự")}<input type="number" value={editLesson.order_no} onChange={(e) => setEditLesson({ ...editLesson, order_no: Number(e.target.value) })} />
+                  </label>
+                  <label>{t("Thời lượng dự kiến (phút)")}<input type="number" min={1} max={180} value={editLesson.duration_min} onChange={(e) => setEditLesson({ ...editLesson, duration_min: Number(e.target.value) })} />
+                  </label>
+                  <label>{t("Trạng thái duyệt học liệu")}<select value={editLesson.review_status} onChange={(e) => setEditLesson({ ...editLesson, review_status: e.target.value })}>
+                      <option value="approved">{t("Đã duyệt (cho phép giao bài)")}</option>
+                      <option value="draft">{t("Bản nháp (ẩn khỏi màn Giao bài)")}</option>
+                    </select>
                   </label>
                   <label>Audio URL
                     <input value={editLesson.audio_url} onChange={(e) => setEditLesson({ ...editLesson, audio_url: e.target.value })}

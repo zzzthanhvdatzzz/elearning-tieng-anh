@@ -1,5 +1,6 @@
 "use client";
 
+import { pauseOnExit } from "@/components/pauseOnExit";
 import { useLanguage } from "@/lib/language";
 
 import { useEffect, useState } from "react";
@@ -98,14 +99,14 @@ export default function GradeView({ submissionId }: { submissionId: string }) {
       <p className="muted">{d.lesson}{" " + t("· lượt") + " "}{d.attempt_no}
         {d.deadline ? t(" · hạn {1}", d.deadline) : ""}{d.late_days ? t(" · nộp trễ {1} ngày", d.late_days) : ""}</p>
 
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
+      {flash && <div className="alert alert-ok">{t(flash)}</div>}
       {error && <div className="alert alert-error">{t(error)}</div>}
 
       <div className="card">
         <h2>{t("Nghe bài nói")}</h2>
         {d.audio ? (
           <>
-            <audio controls preload="none" src={`${API}${d.audio}`} style={{ width: "100%" }}>{t("Trình duyệt không phát được tệp này.")}</audio>
+            <audio ref={pauseOnExit} controls preload="none" src={`${API}${d.audio}`} style={{ width: "100%" }}>{t("Trình duyệt không phát được tệp này.")}</audio>
             <p className="muted">{t("Tệp:") + " "}{d.audio_name}{" " + t("· chỉ bạn và chính học sinh nghe được.")}</p>
           </>
         ) : (

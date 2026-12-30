@@ -149,7 +149,7 @@ def class_report_xlsx(class_id: int, user: User = Depends(teacher_only),
     wb = Workbook()
     ws = wb.active
     ws.title = "Bang diem"
-    head = ["Học sinh", "Email", "CEFR", "Số bài đã nộp", "Số lượt nộp",
+    head = ["Học sinh", "Email", "Số bài đã nộp", "Số lượt nộp",
             "Quá hạn chưa nộp", "Điểm trung bình", "Phút học", "Cần hỗ trợ"]
     ws.append(head)
     for cell in ws[1]:
@@ -160,15 +160,17 @@ def class_report_xlsx(class_id: int, user: User = Depends(teacher_only),
     for row in r["rows"]:
         student = row["student"]
         ws.append([
-            student.full_name or student.email, student.email, student.cefr_level or "",
+            report_svc.csv_safe(student.full_name or student.email),
+            report_svc.csv_safe(student.email),
             row["submitted_assignments"], row["attempts"], row["overdue_missing"],
-            row["avg"], row["minutes"], "; ".join(row["reasons"]) if row["needs_help"] else "",
+            row["avg"], row["minutes"],
+            report_svc.csv_safe("; ".join(row["reasons"]) if row["needs_help"] else ""),
         ])
-    widths = [26, 28, 8, 14, 12, 16, 15, 10, 26]
+    widths = [26, 28, 14, 12, 16, 15, 10, 26]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[chr(64 + i)].width = w
     ws.append([])
-    ws.append(["Điểm trung bình lớp", "", "", "", "", "", r["class_avg"], "", ""])
+    ws.append(["Điểm trung bình lớp", "", "", "", "", r["class_avg"], "", ""])
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -177,6 +179,28 @@ def class_report_xlsx(class_id: int, user: User = Depends(teacher_only),
     pretty = f"bang-diem-{klass.name.replace(' ', '-')}.xlsx"
     return StreamingResponse(
         buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition":
+                 f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(pretty)}"},
+    )
+
+
+@router.get("/{class_id}/report.csv")
+def class_report_csv(class_id: int, user: User = Depends(teacher_only),
+                     db: OrmSession = Depends(get_db)):
+    """Xuất bảng điểm lớp dạng CSV ngay dưới /api để giao diện Next.js tải trực tiếp."""
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import report as report_svc
+
+    klass = _owned(db, user, class_id)
+    csv_text = report_svc.class_csv(db, klass)
+    ascii_name = f"bang-diem-lop-{klass.id}.csv"
+    pretty = f"bang-diem-{klass.name.replace(' ', '-')}.csv"
+    return Response(
+        content=("\ufeff" + csv_text).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition":
                  f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(pretty)}"},
     )

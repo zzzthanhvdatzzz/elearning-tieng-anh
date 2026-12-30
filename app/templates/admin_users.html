@@ -6,7 +6,7 @@
 
 <div class="card">
   <h2>Tạo tài khoản</h2>
-  <p class="muted">Học sinh tự đăng ký bằng mã lớp; giáo viên, phụ huynh, quản trị tạo ở đây.</p>
+  <p class="muted">Học sinh tự đăng ký bằng mã lớp; giáo viên và quản trị viên tạo ở đây.</p>
   <form method="post" action="/admin/users" class="form">
     <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
     <label>Email <input type="email" name="email" required></label>

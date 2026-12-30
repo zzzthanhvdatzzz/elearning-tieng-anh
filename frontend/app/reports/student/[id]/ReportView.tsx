@@ -8,15 +8,13 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import WeeklyChart from "@/components/WeeklyChart";
 
-type BadgeItem = { code: string; title: string; awarded_at?: string | null; earned?: boolean };
 type Report = {
-  student: { id: number; name: string; cefr: string | null };
+  student: { id: number; name: string };
   minutes: number;
   skills: { skill: string; label: string; avg: number; count: number; weak: boolean }[];
   weakest: { label: string; avg: number } | null;
   weekly: { label: string; minutes: number }[];
   recent: { title: string; score: number | null; status: string; at: string }[];
-  badges?: BadgeItem[] | { earned?: BadgeItem[]; catalog?: BadgeItem[] };
 };
 
 export default function ReportView({ studentId }: { studentId: string }) {
@@ -37,9 +35,6 @@ export default function ReportView({ studentId }: { studentId: string }) {
   if (error) return <div className="alert alert-error">{t(error)}</div>;
   if (!report) return <p className="muted">{t("Đang tải báo cáo…")}</p>;
 
-  const earnedBadges: BadgeItem[] = Array.isArray(report.badges)
-    ? report.badges
-    : (report.badges?.earned ?? []);
 
   return (
     <>
@@ -48,23 +43,7 @@ export default function ReportView({ studentId }: { studentId: string }) {
 
       <div className="grid-cards">
         <div className="stat-card"><div className="stat-value">{report.minutes}</div><div className="stat-label">{t("phút đã học")}</div></div>
-        <div className="stat-card"><div className="stat-value">{report.student.cefr ?? "—"}</div><div className="stat-label">{t("trình độ CEFR")}</div></div>
         <div className="stat-card"><div className="stat-value">{report.skills.length}</div><div className="stat-label">{t("kỹ năng đã có điểm")}</div></div>
-      </div>
-
-      <div className="card">
-        <h2>{t("Huy hiệu đạt được")}</h2>
-        {earnedBadges.length === 0 ? (
-          <p className="muted">{t("Chưa có huy hiệu nào.")}</p>
-        ) : (
-          <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
-            {earnedBadges.map((b) => (
-              <span key={b.code} className="badge" title={b.awarded_at ?? ""}>
-                ★ {t(b.title)}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="card">

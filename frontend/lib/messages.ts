@@ -6,7 +6,8 @@ export type MessageValue = string | number | boolean | null | undefined;
 export const skillLabels: Readonly<Record<string, string>> = {
   grammar: "Ngữ pháp",
   listening: "Nghe",
-  mixed: "Tổng hợp",
+  mixed: "Kiểm tra tổng hợp",
+  phonetics: "Phát âm / Ngữ âm",
   reading: "Đọc hiểu",
   speaking: "Nói",
   vocab: "Từ vựng",

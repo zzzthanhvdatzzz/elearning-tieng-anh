@@ -17,7 +17,6 @@ export default function LoginPage() {
 
   // Đã có phiên thì không hiện form nữa: đưa thẳng về trang đúng vai trò.
   // (Backend trả `home` cho từng vai trò: học sinh /units, giáo viên /teacher/classes,
-  //  phụ huynh /parent, quản trị /admin/users.)
   useEffect(() => {
     api<Me>("/api/me").then((me) => router.replace(me.home)).catch(() => {});
   }, [router]);
@@ -51,7 +50,11 @@ export default function LoginPage() {
         </label>
         <button type="submit" disabled={busy}>{busy ? t("Đang vào…") : t("Đăng nhập")}</button>
       </form>
-      <p className="muted">{t("Chưa có tài khoản?") + " "}<Link href="/register">{t("Đăng ký bằng mã lớp")}</Link>
+      <p className="muted">
+        {t("Chưa có tài khoản?") + " "}<Link href="/register">{t("Đăng ký bằng mã lớp")}</Link>
+      </p>
+      <p className="muted" style={{ fontSize: ".9rem" }}>
+        {t("Dành cho 3 vai trò đăng nhập chính: Học sinh, Giáo viên và Quản trị viên. Phụ huynh không cần tạo tài khoản — nhận báo cáo học tập tháng qua email đã xác minh.")}
       </p>
     </>
   );
