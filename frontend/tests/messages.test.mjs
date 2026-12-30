@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { localizeNotification, localizeTimestamp, normalizeLanguage, translate } from "../lib/messages.ts";
 
@@ -89,4 +91,54 @@ test("weekly reports translate the status of students without grades or a level"
 test("English dates use month names while retaining the server time", () => {
   assert.equal(localizeTimestamp("en", "15/02/2026 09:30"), "15 Feb 2026, 09:30");
   assert.equal(localizeTimestamp("vi", "15/02/2026 09:30"), "15/02/2026 09:30");
+});
+
+test("system-generated assignment titles and landing page grammar translate cleanly", () => {
+  assert.equal(translate("en", "Bài nói — Communication — Expressing Opinions"), "Speaking — Communication — Expressing Opinions");
+  assert.equal(translate("en", "Tự luyện — Family Life"), "Self-practice — Family Life");
+  assert.equal(translate("en", "Bài giao"), "Assignment");
+  assert.equal(translate("en", "True (Đúng)"), "True");
+  assert.equal(
+    translate("en", "xác nhận email để nhận báo cáo tháng, không cần đăng nhập."),
+    "confirms their email to receive monthly reports without signing in.",
+  );
+});
+
+test("every Vietnamese t() and LocalizedText key in frontend source exists in messages.en.json", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const msgs = JSON.parse(fs.readFileSync(path.join(root, "lib/messages.en.json"), "utf8"));
+  const tPat = /(?:^|[^a-zA-Z0-9_])t\(\s*(["'])((?:\\.|(?!\1).)*)\1/g;
+  const locPat = /<LocalizedText\s+message=(["'])((?:\\.|(?!\1).)*)\1/g;
+  const vnPat = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+
+  function walk(dir) {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walk(p));
+      else if (/\.(ts|tsx)$/.test(entry.name)) out.push(p);
+    }
+    return out;
+  }
+
+  const missing = [];
+  for (const dir of ["app", "components", "lib"]) {
+    for (const file of walk(path.join(root, dir))) {
+      if (["messages.ts", "language.tsx"].includes(path.basename(file))) continue;
+      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        for (const pat of [tPat, locPat]) {
+          pat.lastIndex = 0;
+          let m;
+          while ((m = pat.exec(line)) !== null) {
+            const key = m[2].replace(/\\n/g, "\n").replace(/\\(["'])/g, "$1");
+            if (!(key in msgs) && vnPat.test(key)) {
+              missing.push(`${path.relative(root, file)}:${idx + 1}: ${key}`);
+            }
+          }
+        }
+      });
+    }
+  }
+  assert.deepEqual(missing, []);
 });

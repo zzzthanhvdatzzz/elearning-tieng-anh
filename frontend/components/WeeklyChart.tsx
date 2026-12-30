@@ -28,7 +28,7 @@ export default function WeeklyChart({
       </div>
       <p className="muted" style={{ display: "flex", justifyContent: "space-between", margin: 0 }}>
         <span>{t(data[0].label)}</span>
-        <span>{t("tổng") + " "}{total} {t(unit)}</span>
+        <span>{t("Tổng") + " "}{total} {t(unit)}</span>
         <span>{t(data[data.length - 1].label)}</span>
       </p>
     </>

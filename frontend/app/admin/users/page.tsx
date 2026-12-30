@@ -90,7 +90,7 @@ export default function AdminUsersPage() {
   async function resetPassword(u: Row) {
     const nextPw = newPassword.trim();
     if (nextPw.length < 8) {
-      setError(`Mật khẩu mới cho ${u.email} phải có ít nhất 8 ký tự.`);
+      setError(t("Mật khẩu mới cho {1} phải có ít nhất 8 ký tự.", u.email));
       return;
     }
     setError(""); setFlash(""); setBusyId(u.id);
@@ -100,7 +100,7 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ new_password: nextPw }),
       });
       setNewPassword("");
-      setFlash(`Đã đặt lại mật khẩu cho ${u.email}.`);
+      setFlash(t("Đã đặt lại mật khẩu cho {1}.", u.email));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Đặt lại mật khẩu thất bại");
     } finally {
@@ -119,7 +119,7 @@ export default function AdminUsersPage() {
         method: "POST",
         body: JSON.stringify({ extra_roles: next }),
       });
-      setFlash(`Đã cập nhật vai trò bổ sung cho ${u.email}.`);
+      setFlash(t("Đã cập nhật vai trò bổ sung cho {1}.", u.email));
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Cập nhật vai trò thất bại");

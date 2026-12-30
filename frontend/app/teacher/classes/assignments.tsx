@@ -311,7 +311,7 @@ export default function Assignments({
                     <button
                       type="button"
                       className="btn ghost sm"
-                      onClick={() => onRemedial(weakIds, `Bổ trợ: ${data.assignment.title}`, data.assignment.lesson_id)}
+                      onClick={() => onRemedial(weakIds, t("Bổ trợ: {1}", data.assignment.title), data.assignment.lesson_id)}
                     >
                       {t("Giao bài bổ trợ ({1} em)", weakIds.length)}
                     </button>

@@ -3,10 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { LocalizedText, useLanguage } from "@/lib/language";
 
 type ActionInfo = { student_name: string; class_name: string; masked_email: string };
 
 function UnsubscribeContent() {
+  const { t } = useLanguage();
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const [info, setInfo] = useState<ActionInfo | null>(null);
@@ -42,26 +44,26 @@ function UnsubscribeContent() {
 
   return (
     <section className="card" style={{ maxWidth: "600px", margin: "2rem auto" }}>
-      <h1>Dừng nhận báo cáo học tập tháng</h1>
-      {error && <div className="alert alert-error">{error}</div>}
+      <h1>{t("Dừng nhận báo cáo học tập tháng")}</h1>
+      {error && <div className="alert alert-error">{t(error)}</div>}
       {done ? (
         <div className="alert alert-ok">
-          Đã dừng gửi báo cáo học tập tháng cho học sinh này. Nếu Quý phụ huynh đang nhận báo cáo cho con khác cùng địa chỉ email, các liên hệ đó không bị ảnh hưởng.
+          {t("Đã dừng gửi báo cáo học tập tháng cho học sinh này. Nếu Quý phụ huynh đang nhận báo cáo cho con khác cùng địa chỉ email, các liên hệ đó không bị ảnh hưởng.")}
         </div>
       ) : info ? (
         <>
           <p>
-            Xác nhận dừng nhận email báo cáo học tập hàng tháng gửi tới <strong>{info.masked_email}</strong> cho em <strong>{info.student_name}</strong> ({info.class_name}).
+            {t("Xác nhận dừng nhận email báo cáo học tập hàng tháng gửi tới")} <strong>{info.masked_email}</strong> {t("cho em")} <strong>{info.student_name}</strong> ({info.class_name}).
           </p>
           <p className="muted">
-            Thao tác này chỉ áp dụng riêng cho học sinh này và không yêu cầu đăng nhập.
+            {t("Thao tác này chỉ áp dụng riêng cho học sinh này và không yêu cầu đăng nhập.")}
           </p>
           <button type="button" className="btn danger" disabled={busy} onClick={unsubscribeNow}>
-            {busy ? "Đang xử lý…" : "Dừng nhận báo cáo cho học sinh này"}
+            {busy ? t("Đang xử lý…") : t("Dừng nhận báo cáo cho học sinh này")}
           </button>
         </>
       ) : !error ? (
-        <p className="muted">Đang kiểm tra liên kết…</p>
+        <p className="muted">{t("Đang kiểm tra liên kết…")}</p>
       ) : null}
     </section>
   );
@@ -69,7 +71,7 @@ function UnsubscribeContent() {
 
 export default function FamilyUnsubscribePage() {
   return (
-    <Suspense fallback={<p className="muted">Đang tải…</p>}>
+    <Suspense fallback={<p className="muted"><LocalizedText message="Đang tải…" /></p>}>
       <UnsubscribeContent />
     </Suspense>
   );

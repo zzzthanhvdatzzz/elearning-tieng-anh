@@ -110,7 +110,7 @@ export default function AssignmentsPage() {
               return (
                 <tr key={assignment.id} style={highlightId === assignment.id ? { outline: "2px solid var(--blue)" } : undefined}>
                   <td className="card-title-cell">
-                    <div>{assignment.title}</div>
+                    <div>{t(assignment.title)}</div>
                     <small className={assignment.overdue || assignment.needs_revision ? "wrong" : "muted"}>
                       {isAssignmentKind(assignment.kind) ? `${t(ASSIGNMENT_KIND_LABELS[assignment.kind])} · ` : `${t(assignment.kind)} · `}
                       {t(STATE_BADGE[stateKey] ?? "")}
@@ -120,7 +120,7 @@ export default function AssignmentsPage() {
                   </td>
                   <td data-label={t("Hạn nộp")}>
                     <span>
-                      {assignment.deadline ? assignmentDeadline(assignment.deadline, locale) : <span className="muted">{t("không hạn")}</span>}
+                      {assignment.deadline ? assignmentDeadline(assignment.deadline, locale) : <span className="muted">{t("Không hạn")}</span>}
                       {assignment.overdue && !assignment.submitted && <span className="wrong">{" " + t("(quá hạn)")}</span>}
                     </span>
                   </td>

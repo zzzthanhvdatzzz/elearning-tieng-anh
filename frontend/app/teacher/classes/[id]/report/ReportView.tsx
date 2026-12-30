@@ -121,7 +121,7 @@ export default function ReportView({ classId }: { classId: string }) {
               <h2 style={{ margin: 0 }}>{t("Cần hỗ trợ / can thiệp")} ({help.length})</h2>
               <Link
                 className="btn sm"
-                href={`/teacher/classes?class_id=${classId}&remedial_students=${help.map((r) => r.id).join(",")}&remedial_title=${encodeURIComponent(`Bổ trợ lớp ${report.klass.name}`)}`}
+                href={`/teacher/classes?class_id=${classId}&remedial_students=${help.map((r) => r.id).join(",")}&remedial_title=${encodeURIComponent(t("Bổ trợ lớp {1}", report.klass.name))}`}
               >
                 {t("Giao bài bổ trợ nhóm này")}
               </Link>

@@ -124,7 +124,7 @@ export default function TeacherWritingPage() {
         body: JSON.stringify({ ...numericScores, comment }),
       });
       const doneId = open.id;
-      setFlash(`Đã trả bài: ${res.final_score}/10`);
+      setFlash(t("Đã trả bài: {1}/10", res.final_score));
       const nextRows = await load(classId, assignmentId);
       const nextItem = openNext ? nextRows.find((r) => r.id !== doneId) : null;
       if (nextItem) {
