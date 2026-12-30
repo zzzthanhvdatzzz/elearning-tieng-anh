@@ -420,11 +420,8 @@ a.btn.assignment-result { background: var(--blue-soft); color: var(--blue-dark);
 .stat-value { font-size: 1.85rem; font-weight: 800; color: var(--ink); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: .88rem; color: var(--muted); margin-top: .2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .path-progress-stat {
-  display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .75rem;
-}
-.path-progress-stat .progress-ring {
   --progress-ring-bg: var(--surface-subtle);
-  flex: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem;
 }
 @media (max-width: 680px) {
   .path-progress-stat { grid-column: 1 / -1; }
