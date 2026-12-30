@@ -9,8 +9,6 @@ const LETTERS = ["A", "B", "C", "D"];
 const SKILLS = [
   ["grammar", "Ngữ pháp"],
   ["vocab", "Từ vựng"],
-  ["reading", "Đọc hiểu"],
-  ["listening", "Nghe"],
 ] as const;
 
 export type DraftQuestion = {
@@ -120,6 +118,8 @@ export default function AuthoredQuestions({ questions, showSkill, onChange }: {
             {showSkill && <label>{t("Kỹ năng")}
               <select value={question.skill} onChange={event => edit(question.id, { skill: event.target.value })}>
                 {SKILLS.map(([skill, label]) => <option key={skill} value={skill}>{t(label)}</option>)}
+                {question.skill === "reading" && <option value="reading" disabled>{t("Đọc hiểu")}</option>}
+                {question.skill === "listening" && <option value="listening" disabled>{t("Nghe")}</option>}
               </select>
             </label>}
           </div>

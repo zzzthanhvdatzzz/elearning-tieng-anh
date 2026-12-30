@@ -35,7 +35,7 @@ async function login(page, email) {
   await page.waitForURL("**/dashboard");
 }
 
-test("P0-1: authored questions survive switching tabs and publish without a lesson", { timeout: 60_000 }, async (t) => {
+test("P0-1: attachments follow assignment type and Reading publishes without a lesson", { timeout: 60_000 }, async (t) => {
   const teacherCtx = await openContext(t, { viewport: { width: 1280, height: 900 } });
   const teacher = await teacherCtx.newPage();
   await login(teacher, "gv.an@truong.edu.vn");
@@ -45,7 +45,15 @@ test("P0-1: authored questions survive switching tabs and publish without a less
   await card.getByRole("button", { name: "Quản lý →" }).click();
   const title = `Kiểm tra đúng đề ${Date.now()}`;
   const prompt = "What does Lina buy?";
+  const kind = teacher.getByLabel(/^Loại/);
+  const audio = teacher.getByLabel(/^File nghe/);
+  const passage = teacher.getByLabel("Đoạn đọc", { exact: true });
+  const preview = teacher.getByRole("button", { name: "Xem trước", exact: true });
   await teacher.getByLabel("Tên bài giao").fill(title);
+  assert.equal(await kind.inputValue(), "practice");
+  assert.equal(await audio.count(), 0);
+  assert.equal(await passage.count(), 0);
+  assert.equal(await teacher.getByRole("group", { name: "Học liệu đính kèm" }).count(), 0);
   await teacher.getByRole("button", { name: "Thêm câu hỏi", exact: true }).click();
   await teacher.getByLabel("Nội dung câu hỏi").fill(prompt);
   const options = ["A pear", "An apple", "A peach", "A lemon"];
@@ -53,8 +61,18 @@ test("P0-1: authored questions survive switching tabs and publish without a less
     await teacher.getByLabel(`Phương án ${letter}`).fill(options[i]);
   }
   await teacher.getByLabel("Đáp án đúng").selectOption("B");
-  await teacher.getByLabel("Kỹ năng").selectOption("reading");
-  await teacher.getByLabel("Đoạn đọc", { exact: true }).fill("Lina buys an apple.");
+  assert.equal(await preview.isEnabled(), true);
+
+  await kind.selectOption("listening");
+  await audio.waitFor();
+  assert.equal(await passage.count(), 0);
+  assert.equal(await preview.isDisabled(), true);
+
+  await kind.selectOption("reading");
+  await passage.waitFor();
+  assert.equal(await audio.count(), 0);
+  assert.equal(await preview.isDisabled(), true);
+  await passage.fill("Lina buys an apple.");
 
   await teacher.getByRole("button", { name: /^Học sinh/ }).click();
   await teacher.getByRole("button", { name: /^Bài đã giao/ }).click();
@@ -62,7 +80,7 @@ test("P0-1: authored questions survive switching tabs and publish without a less
   assert.equal(await teacher.getByLabel("Tên bài giao").inputValue(), title);
   assert.equal(await teacher.getByLabel("Nội dung câu hỏi").inputValue(), prompt);
 
-  await teacher.getByRole("button", { name: "Xem trước", exact: true }).click();
+  await preview.click();
   const dialog = teacher.locator("dialog[open]");
   await dialog.getByText(prompt, { exact: false }).waitFor();
   await dialog.getByText("Đoạn đọc", { exact: true }).click();
@@ -76,6 +94,7 @@ test("P0-1: authored questions survive switching tabs and publish without a less
   const list = await (await studentCtx.request.get(`${apiOrigin}/api/assignments`)).json();
   const published = list.items.find((a) => a.title === title);
   assert.ok(published);
+  assert.equal(published.kind, "reading");
   assert.equal(published.lesson_id, null);
   assert.equal(published.standalone_practice, true);
   await student.goto("/assignments");
