@@ -68,13 +68,15 @@ export default function ParentLinkSettings() {
           </button>
         </div>
       </form>
-      {notice?.kind === "issued" && (
-        <div className={styles.invitation} role="status">
-          <code>{notice.code}</code>
-          <p className="muted">{t("Mã dùng một lần, có hiệu lực 24 giờ. Chỉ gửi riêng cho phụ huynh này.")}</p>
-        </div>
-      )}
-      {notice?.kind === "revoked" && <p role="status">{t("Đã huỷ quyền liên kết.")}</p>}
+      <div role="status">
+        {notice?.kind === "issued" && (
+          <div className={styles.invitation}>
+            <code>{notice.code}</code>
+            <p className="muted">{t("Mã dùng một lần, có hiệu lực 24 giờ. Chỉ gửi riêng cho phụ huynh này.")}</p>
+          </div>
+        )}
+        {notice?.kind === "revoked" && <p>{t("Đã huỷ quyền liên kết.")}</p>}
+      </div>
       {notice?.kind === "error" && <p className="alert alert-error" role="alert">{t(notice.message)}</p>}
     </section>
   );
