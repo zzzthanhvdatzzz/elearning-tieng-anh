@@ -101,12 +101,13 @@ def test_review_shows_latest_attempt_and_requires_submission_ownership(
     assert client_for(other.email).get(result_url).status_code == 404
 
 
-def test_hidden_answers_are_released_only_after_final_attempt(
-    teaching_context, teacher_client, student_client,
+@pytest.mark.parametrize("legacy_hide_answers", [False, True])
+def test_submission_review_is_released_only_after_final_attempt(
+    legacy_hide_answers, teaching_context, teacher_client, student_client,
 ):
     klass, lesson = teaching_context
     created = teacher_client.post(f"/api/teacher/classes/{klass.id}/assignments", headers=HEADERS, json={
-        "title": "Hidden review", "lesson_id": lesson.id, "max_attempts": 2, "hide_answers": True,
+        "title": "Hidden review", "lesson_id": lesson.id, "max_attempts": 2, "hide_answers": legacy_hide_answers,
     })
     assert created.status_code == 200
     assignment_id = created.json()["id"]
@@ -121,17 +122,21 @@ def test_hidden_answers_are_released_only_after_final_attempt(
     for payload in (response.json(), student_client.get(result).json()):
         assert payload["answers_hidden"] is True
         assert payload["score"] == 10
-        assert all(not row["correct_key"] and not row["explanation"] and row["is_correct"] is None
-                   for row in payload["review"])
+        assert payload["review"] == []
     hidden_page = student_client.get(html).text
-    assert "Giáo viên đang ẩn đáp án" in hidden_page
+    assert "Em có thể xem lại bài đã nộp sau khi dùng hết lượt làm bài." in hidden_page
+    assert "Xem lại từng câu" not in hidden_page
+    assert "Bạn chọn:" not in hidden_page
+    assert lesson.questions[0].prompt not in hidden_page
     assert "Đáp án đúng:" not in hidden_page
     assert "✓ đúng" not in hidden_page
 
     assert student_client.post(submit, headers=HEADERS, json=answers).status_code == 200
     visible = student_client.get(result).json()
     assert visible["answers_hidden"] is False
-    assert all(row["correct_key"] and row["is_correct"] for row in visible["review"])
+    assert len(visible["review"]) == len(lesson.questions)
+    assert all(row["chosen"] == row["correct_key"] and row["is_correct"] and row["explanation"]
+               for row in visible["review"])
     assert "Đáp án đúng:" in student_client.get(html).text
 
 

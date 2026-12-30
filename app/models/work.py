@@ -42,6 +42,10 @@ class Assignment(Base):
         return self.kind in self.QUIZ_KINDS
 
     @property
+    def review_after_last_attempt(self) -> bool:
+        return self.is_quiz and (self.source != "self" or self.hide_answers)
+
+    @property
     def standalone_practice(self) -> bool:
         return self.is_quiz and self.lesson_id is None and bool(self.question_snapshot)
 

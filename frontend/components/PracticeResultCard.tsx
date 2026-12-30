@@ -48,8 +48,13 @@ export default function PracticeResultCard({ result }: { result: PracticeResult 
       <div className="card score-card">
         <p className="score">{displayScore ?? "—"}<span>/10</span></p>
         <p className="muted">
-          {t("Đúng {1}/{2} câu · còn {3} lượt", result.correct, result.total, result.attempts_left)}
+          {result.answers_hidden
+            ? t("Còn {1} lượt làm bài", result.attempts_left)
+            : t("Đúng {1}/{2} câu · còn {3} lượt", result.correct, result.total, result.attempts_left)}
         </p>
+        {result.answers_hidden && (
+          <p className="muted">{t("Em có thể xem lại bài đã nộp sau khi dùng hết lượt làm bài.")}</p>
+        )}
         {hasPenalty && (
           <p className="wrong">
             {t("Điểm gốc {1}/10 · nộp trễ {2} ngày (trừ {3}%) → điểm tính sổ {4}/10.",
@@ -69,30 +74,23 @@ export default function PracticeResultCard({ result }: { result: PracticeResult 
           </p>
         )}
       </div>
-      <div className="card">
+      {!result.answers_hidden && <div className="card">
         <h2>{t("Xem lại từng câu")}</h2>
-        {result.answers_hidden && (
-          <p className="muted">{t("Giáo viên đang ẩn đáp án cho đến khi hết lượt làm bài.")}</p>
-        )}
         {result.review.map((r, i) => (
           <div key={r.question_id} className={`q review ${r.is_correct === null ? "" : r.is_correct ? "ok" : "bad"}`}>
             <p><b>{i + 1}.</b> {r.prompt}</p>
             <p className="muted">
               {t("Bạn chọn:") + " "}<b>{answerLabel(r.chosen, r.options)}</b>
-              {!result.answers_hidden && (
-                <>
-                  {" " + t("· Đáp án đúng:") + " "}
-                  <b className="done">{answerLabel(r.correct_key, r.options)}</b>{" "}
-                  {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
-                </>
-              )}
+              {" " + t("· Đáp án đúng:") + " "}
+              <b className="done">{answerLabel(r.correct_key, r.options)}</b>{" "}
+              {r.is_correct ? <span className="done">{t("✓ đúng")}</span> : <span className="wrong">{t("✗ sai")}</span>}
             </p>
-            {!result.answers_hidden && r.explanation && (
+            {r.explanation && (
               <p className="explain">{t("Giải thích:") + " "}{r.explanation}</p>
             )}
           </div>
         ))}
-      </div>
+      </div>}
     </>
   );
 }

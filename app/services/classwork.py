@@ -74,7 +74,7 @@ def class_assignments_overview(db: OrmSession, klass: Class) -> list[dict]:
             "status": a.status,
             "policy": a.policy,
             "instructions": a.instructions,
-            "hide_answers": bool(a.hide_answers),
+            "hide_answers": a.review_after_last_attempt,
             "assigned_count": len(target_ids),
             "submitted_count": len(submitted_ids),
         })
@@ -211,7 +211,7 @@ def assignment_detail(db: OrmSession, klass: Class, assignment_id: int) -> dict 
             "deadline": asg_svc.deadline_iso(assignment.deadline),
             "max_attempts": assignment.max_attempts,
             "instructions": assignment.instructions,
-            "hide_answers": bool(assignment.hide_answers),
+            "hide_answers": assignment.review_after_last_attempt,
         },
         "summary": counts,
         "recipients": rows,

@@ -38,7 +38,7 @@ def test_teacher_authored_questions_audio_and_scoring(kind, student, db, teacher
     question = {"prompt": "Which word did you hear?", "options": ["One", "Two", "Three", "Four"],
                 "correct_key": "B", "skill": "listening" if kind == "practice" else "grammar",
                 "explanation": "The speaker said two."}
-    payload = {"title": "Teacher's quiz", "kind": kind, "authored_questions": [question], "request_id": "authored-request",
+    payload = {"title": "Teacher's quiz", "kind": kind, "authored_questions": [question], "max_attempts": 2, "request_id": "authored-request",
                "student_ids": [student.id]}
     assert teacher_client.post(endpoint, json=payload, headers=HEADERS).status_code == 422
     payload["audio_key"] = uploaded.json()["key"]
@@ -71,13 +71,21 @@ def test_teacher_authored_questions_audio_and_scoring(kind, student, db, teacher
     assert web_exam.status_code == 200
     assert f"/assignments/{assignment_id}/practice/submit" in web_exam.text
 
-    completed = student_client.post(f"{base}/practice/submit", headers=HEADERS,
-                                    json={"answers": {str(exam["questions"][0]["id"]): "B"}})
+    answers = {"answers": {str(exam["questions"][0]["id"]): "B"}}
+    first = student_client.post(f"{base}/practice/submit", headers=HEADERS, json=answers).json()
+    assert first["answers_hidden"] and first["review"] == []
+    assert student_client.get(f"{base}/result").json()["review"] == []
+    hidden_html = student_client.get(f"/assignments/{assignment_id}/practice/result")
+    assert hidden_html.status_code == 200
+    assert question["prompt"] not in hidden_html.text and "Bạn chọn:" not in hidden_html.text
+    completed = student_client.post(f"{base}/practice/submit", headers=HEADERS, json=answers)
     assert completed.status_code == 200, completed.text
     assert completed.json()["score"] == 10
     result = student_client.get(f"{base}/result").json()
     assert result["kind"] == kind
-    assert result["review"][0]["correct_key"] == "B"
+    assert not result["answers_hidden"]
+    assert result["review"][0]["correct_key"] == result["review"][0]["chosen"] == "B"
+    assert result["review"][0]["explanation"] == question["explanation"]
     lesson = student_client.get("/api/units").json()["units"][0]["lessons"][0]
     stock = student_client.get(f'/api/practice/{lesson["id"]}').json()
     assert question["prompt"] not in [q["prompt"] for q in stock["questions"]]
@@ -118,6 +126,8 @@ def test_reading_assignment_keeps_its_type_and_skill(student, db, teacher_client
     assert any(row["skill"] == "reading" for row in skill_rows(db, student.id))
     assert teacher_client.put(f"{endpoint}/{assignment_id}/attempt-limit",
                               json={"max_attempts": 2}, headers=HEADERS).status_code == 200
+    locked = student_client.get(f"{base}/result").json()
+    assert locked["attempts_left"] == 1 and locked["answers_hidden"] and locked["review"] == []
 
 
 def test_cloud_audio_is_attached_to_the_published_assignment(student, db, teacher_client, student_client, monkeypatch):

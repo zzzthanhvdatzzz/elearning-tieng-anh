@@ -70,6 +70,7 @@ def test_api_luyen_tap_khong_lo_dap_an_va_cham_dung(student, anon_client, db):
     body = r.json()
     assert body["total"] == 10
     assert body["score"] is not None
+    assert not body["answers_hidden"] and len(body["review"]) == 10
     assert all("correct_key" in item for item in body["review"])  # chỉ lộ sau khi nộp
 
 
