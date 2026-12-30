@@ -1189,5 +1189,7 @@
   "Nội dung câu {1} dài hơn giới hạn cho phép.": "Question {1} is longer than allowed.",
   "Nguồn bài tập": "Assignment source",
   "Từ thư viện Unit": "From Unit library",
-  "Tự soạn bài tập": "Author custom quiz"
+  "Tự soạn bài tập": "Author custom quiz",
+  "Chuyển sang chế độ tối": "Switch to dark mode",
+  "Chuyển sang chế độ sáng": "Switch to light mode"
 }
