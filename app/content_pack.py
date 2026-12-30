@@ -105,7 +105,13 @@ def _upgrade_placement(db: OrmSession, pl_data: dict) -> int:
 
 def ensure_content(db: OrmSession) -> dict:
     """Nạp/nâng cấp 4 Unit, 32 hoạt động, 320 câu (và PL-25). Idempotent và giữ nguyên FK/video."""
-    data = load_sgk_data()
+    result = apply_content(db, load_sgk_data())
+    db.commit()
+    return result
+
+
+def apply_content(db: OrmSession, data: dict) -> dict:
+    """Nạp học liệu trong giao dịch do bên gọi quản lý."""
     units_created = lessons_created = questions_created = 0
 
     for udata in data["units"]:
@@ -185,7 +191,6 @@ def ensure_content(db: OrmSession) -> dict:
                 if _upsert_question(db, lesson.id, order_no, qdata, by_source_key, by_order):
                     questions_created += 1
 
-    db.commit()
     return {"units": units_created, "lessons": lessons_created, "questions": questions_created}
 
 

@@ -4,7 +4,8 @@ Quy tắc nghiệp vụ (DE_XUAT_PHU_HUYNH_VA_HOC_LIEU.md §1):
 1. Giáo viên hoặc học sinh nhập email trước đều được; luôn cần ĐỦ 3 bước:
    học sinh xác nhận → giáo viên đối chiếu & duyệt → phụ huynh bấm đồng ý qua thư mời trung tính (48h).
 2. Mở email hoặc GET URL không bao giờ tự xác nhận — chỉ xác nhận khi bấm nút (POST).
-3. Khi đổi email, chuyển lớp, mất quyền phụ trách hoặc phụ huynh báo nhầm/dừng nhận:
+3. Giáo viên phụ trách hoặc quản trị viên có thể tạm dừng gửi. Khi đổi email, chuyển
+   lớp, mất quyền phụ trách hoặc phụ huynh báo nhầm/dừng nhận:
    vô hiệu token cũ và hủy mọi bản ghi chờ gửi lại (`cancelled`).
 4. Một email có thể nhận báo cáo độc lập cho nhiều học sinh (hai con cùng một địa chỉ).
 """
@@ -23,9 +24,10 @@ from sqlalchemy.orm import Session as OrmSession
 from app.models import Class, Enrollment, FamilyContact, MonthlyReportDelivery, User
 from app.services import audit, notify
 from app.services.placement import active_class
-from app.services.security import valid_email
+from app.services.security import has_role, valid_email
 
 VERIFY_TOKEN_HOURS = 48
+PAUSABLE_CONTACT_STATUSES = ("pending_student", "pending_teacher", "pending_parent", "verified")
 RELATIONS = ("Bố", "Mẹ", "Người giám hộ", "Phụ huynh")
 STATUS_LABELS = {
     "missing": "Chưa có email",
@@ -169,7 +171,7 @@ def propose_by_teacher(
         return None, "Email phụ huynh không hợp lệ."
     if not _active_enrollment_in_class(db, klass, student_id):
         return None, "Học sinh không thuộc danh sách đang học của lớp này."
-    student = db.get(User, student_id)
+    student = db.scalar(select(User).where(User.id == student_id).with_for_update())
     if student is None:
         return None, "Không tìm thấy học sinh."
     if clean_email == student.email.strip().lower():
@@ -225,17 +227,11 @@ def propose_by_student(
     if clean_email == student.email.strip().lower():
         return None, "Email phụ huynh không được trùng email của em."
 
-    klass = active_class(db, student.id)
-    now = datetime.utcnow()
-    prev = current_contact_for_student(db, student.id)
-    if prev is not None:
-        _cancel_pending_deliveries(db, prev.id)
-        prev.verify_token_hash = None
-        prev.action_token_hash = None
-        if prev.status not in ("unsubscribed", "wrong_person"):
-            prev.status = "paused"
-            prev.paused_reason = "Học sinh yêu cầu đổi sang địa chỉ email khác"
+    db.execute(select(User.id).where(User.id == student.id).with_for_update())
+    if current_contact_for_student(db, student.id) is not None:
+        return None, "Hãy nhờ giáo viên phụ trách cập nhật email phụ huynh hiện có."
 
+    klass = active_class(db, student.id)
     contact = FamilyContact(
         student_id=student.id,
         class_id=klass.id if klass else None,
@@ -244,7 +240,7 @@ def propose_by_student(
         email=clean_email,
         proposed_by="student",
         status="pending_teacher",
-        student_confirmed_at=now,
+        student_confirmed_at=datetime.utcnow(),
         delivery_mode="monthly",
     )
     db.add(contact)
@@ -323,6 +319,14 @@ def resend_verification(
 
 
 def pause_contact(db: OrmSession, actor: User, contact: FamilyContact, reason: str = "") -> FamilyContact:
+    klass = db.get(Class, contact.class_id) if contact.class_id else None
+    if not actor.is_active or not (has_role(actor, "admin") or (
+        has_role(actor, "teacher") and klass is not None and klass.teacher_id == actor.id
+        and _active_enrollment_in_class(db, klass, contact.student_id)
+    )):
+        raise PermissionError("Chỉ giáo viên phụ trách hoặc quản trị viên được tạm dừng gửi báo cáo.")
+    if contact.status not in PAUSABLE_CONTACT_STATUSES:
+        return contact
     _cancel_pending_deliveries(db, contact.id)
     contact.status = "paused"
     contact.verify_token_hash = None
@@ -340,7 +344,7 @@ def pause_for_class_transfer(db: OrmSession, student_id: int, reason: str = "H�
     contacts = list(db.scalars(
         select(FamilyContact).where(
             FamilyContact.student_id == student_id,
-            FamilyContact.status.in_(("pending_student", "pending_teacher", "pending_parent", "verified")),
+            FamilyContact.status.in_(PAUSABLE_CONTACT_STATUSES),
         )
     ))
     for c in contacts:

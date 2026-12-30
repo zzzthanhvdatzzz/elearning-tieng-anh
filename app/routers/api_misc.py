@@ -14,6 +14,7 @@ from app.models import Lesson, Submission, User
 from app.routers.api import api_user
 from app.services import admin as admin_svc
 from app.services import object_storage
+from app.services import parent as parent_svc
 from app.services import report as report_svc
 from app.services import speaking as speaking_svc
 from app.services.security import has_role, parse_extra_roles
@@ -151,6 +152,33 @@ def speaking_delete_audio(submission_id: int, user: User = Depends(role_only("st
 
 
 # ------------------------------------------------------------------ phụ huynh
+
+
+@router.get("/parent/children")
+def parent_children(user: User = Depends(role_only("parent")), db: OrmSession = Depends(get_db)):
+    return {"items": [
+        {"student_id": student.id, "name": student.full_name or student.email, "status": "approved"}
+        for student in parent_svc.children(db, user)
+    ]}
+
+
+@router.get("/parent/report/{student_id}")
+def parent_report(
+    student_id: int, user: User = Depends(role_only("parent")), db: OrmSession = Depends(get_db),
+):
+    if not parent_svc.can_view(db, user, student_id):
+        raise HTTPException(403, "Chưa được duyệt xem báo cáo của học sinh này")
+    student = db.get(User, student_id)
+    report = report_svc.student_report(db, student)
+    return {
+        "student": {"id": student.id, "name": student.full_name or student.email},
+        "minutes": report["minutes"],
+        "skills": report["skills"],
+        "weakest": report["weakest"],
+        "submitted": report["submitted_assignments"],
+        "videos": report["videos"],
+        "weekly": report["weekly"],
+    }
 
 
 @router.get("/reports/student/{student_id}")

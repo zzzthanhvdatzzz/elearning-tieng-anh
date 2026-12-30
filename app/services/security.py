@@ -102,7 +102,7 @@ def get_session_user(db: OrmSession, token: str | None) -> User | None:
         db.commit()
         return None
     user = db.get(User, row.user_id)
-    if user is None or user.role == "parent" or not user.is_active:
+    if user is None or not user.is_active:
         return None
     return user
 

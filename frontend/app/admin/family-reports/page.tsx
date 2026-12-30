@@ -24,6 +24,7 @@ type AdminFamilyResponse = {
   delivery_counts: Record<string, number>;
   content_health: { units: number; approved_lessons: number; draft_lessons: number };
   deliveries: DeliveryRow[];
+  active_contacts: { id: number; student_name: string; email: string; status_label: string }[];
 };
 
 const DELIVERY_STATUS_TEXT: Record<string, string> = {
@@ -43,26 +44,31 @@ export default function AdminFamilyReportsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try {
-      const res = await api<AdminFamilyResponse>("/api/admin/family-reports");
+      const suffix = monthKey ? `?month=${encodeURIComponent(monthKey)}` : "";
+      const res = await api<AdminFamilyResponse>(`/api/admin/family-reports${suffix}`, { signal });
       setData(res);
-      setMonthKey((cur) => cur || res.month_key);
     } catch (err) {
+      if (signal?.aborted) return;
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) router.replace("/login");
       else setError(err instanceof ApiError ? err.message : "Không tải được tình trạng báo cáo tháng.");
     }
-  }, [router]);
+  }, [monthKey, router]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   async function runMonthly(send: boolean) {
     setBusy(true); setError(""); setFlash("");
     try {
       const res = await api<{ month: string; created: number; skipped: number; sent: number; failed: unknown[] }>(
         "/api/admin/family-reports/run",
-        { method: "POST", body: JSON.stringify({ month_key: monthKey || null, send }) },
+        { method: "POST", body: JSON.stringify({ month_key: data?.month_key, send }) },
       );
       setFlash(
         t(
@@ -77,6 +83,17 @@ export default function AdminFamilyReportsPage() {
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Chạy tác vụ báo cáo tháng thất bại.");
+    } finally { setBusy(false); }
+  }
+
+  async function pauseContact(id: number) {
+    setBusy(true); setError(""); setFlash("");
+    try {
+      await api(`/api/admin/family-reports/contacts/${id}/pause`, { method: "POST" });
+      setFlash("Đã tạm dừng gửi báo cáo cho liên hệ này.");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Thao tác thất bại.");
     } finally { setBusy(false); }
   }
 
@@ -145,20 +162,37 @@ export default function AdminFamilyReportsPage() {
               <Link className="btn ghost sm" href="/admin/content">{t("Quản lý học liệu →")}</Link>
             </div>
             <div style={{ display: "flex", gap: ".6rem", alignItems: "end", flexWrap: "wrap" }}>
-              <label style={{ margin: 0 }}>{t("Kỳ tháng (YYYY-MM)")}
-                <input value={monthKey} onChange={(e) => setMonthKey(e.target.value)} placeholder="2026-11" style={{ maxWidth: "150px" }} />
+              <label style={{ margin: 0 }}>{t("Kỳ báo cáo")}
+                <input type="month" value={monthKey || data.month_key} disabled={busy}
+                  onChange={(e) => setMonthKey(e.target.value)} />
               </label>
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => runMonthly(false)}>
+              <button type="button" className="btn ghost" disabled={busy || (monthKey !== "" && monthKey !== data.month_key)} onClick={() => runMonthly(false)}>
                 {t("Tạo bản xem trước")}
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => runMonthly(true)}>
+              <button type="button" className="btn" disabled={busy || (monthKey !== "" && monthKey !== data.month_key)} onClick={() => runMonthly(true)}>
                 {t("Chốt & gửi kỳ tháng")}
               </button>
             </div>
           </section>
 
+          {data.active_contacts.length > 0 && (
+            <section className="card">
+              <h2>{t("Liên hệ gia đình")}</h2>
+              <ul className="lesson-list">
+                {data.active_contacts.map((c) => (
+                  <li key={c.id} className="row-between">
+                    <span><b>{c.student_name}</b> · {c.email} · {t(c.status_label)}</span>
+                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => pauseContact(c.id)}>
+                      {t("Tạm dừng gửi")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="card">
-            <h2>{t("Lịch sử gửi báo cáo tháng")} ({data.deliveries.length})</h2>
+            <h2>{t("Lịch sử gửi báo cáo tháng")} {data.month_key} ({data.deliveries.length})</h2>
             {data.deliveries.length === 0 ? (
               <p className="muted">{t("Chưa có bản ghi gửi báo cáo tháng nào.")}</p>
             ) : (

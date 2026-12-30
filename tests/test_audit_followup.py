@@ -45,7 +45,8 @@ def test_transferred_student_separates_queues_reports_and_parent(db, student, te
     assert teacher_client.get(f"/api/reports/student/{student.id}").status_code==403
     assert not teacher_client.get("/api/teacher/submissions").json()["items"]
     assert not teacher_client.get("/api/teacher/speaking").json()["items"]
-    assert teacher_client.get(f"/api/parent/report/{student.id}").status_code == 404
+    assert teacher_client.get(f"/api/parent/report/{student.id}").status_code == 403
+    assert client_for(par.email).get(f"/api/parent/report/{student.id}").status_code == 403
     visible=client_for(other_teacher.email).get(f"/api/reports/student/{student.id}")
     assert visible.status_code==200 and visible.json()["recent"]==[]
 
