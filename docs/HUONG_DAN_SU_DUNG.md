@@ -92,6 +92,7 @@ Học liệu có sẵn: **4 Unit** (Lớp 8: *Leisure Time*, *Life in the Countr
 ### 2.4 Gắn video bài giảng (`/teacher/videos`) & Duyệt phụ huynh (`/teacher/parents`)
 - Dán link YouTube/Drive hoặc tải video (<= 200 MB) cho bài học thuộc khối mình dạy.
 - Duyệt/từ chối yêu cầu liên kết phụ huynh của học sinh trong lớp mình (BR3/BR9).
+- Huỷ liên kết đã duyệt của học sinh trong lớp mình tại mục **Phụ huynh → Liên kết đã duyệt**.
 - Xuất **bảng điểm lớp (.xlsx)** hoặc **.csv** trong trang báo cáo lớp.
 
 ---
@@ -99,9 +100,9 @@ Học liệu có sẵn: **4 Unit** (Lớp 8: *Leisure Time*, *Life in the Countr
 ## 3. PHỤ HUYNH
 
 1. Đăng ký tại **/register** -> tab **Phụ huynh** -> chuyển tới **/parent**.
-2. Nhập email tài khoản học sinh của con để gửi yêu cầu liên kết -> chờ giáo viên chủ nhiệm duyệt (BR3).
+2. Nhờ học sinh tạo mã mời cho email đã đăng ký của phụ huynh. Nhập mã rồi gửi yêu cầu liên kết để giáo viên duyệt (BR3).
 3. Sau khi được duyệt, xem báo cáo học tập chi tiết của con tại **/parent/report/[id]** và nhận email tổng kết hằng tuần vào **07:00 sáng thứ Hai**.
-4. Có thể bấm **Huỷ liên kết** bất kỳ lúc nào.
+4. Nếu cần huỷ, liên hệ giáo viên phụ trách hoặc quản trị viên.
 
 ---
 
@@ -110,6 +111,7 @@ Học liệu có sẵn: **4 Unit** (Lớp 8: *Leisure Time*, *Life in the Countr
 | Chức năng | Đường dẫn | Mô tả |
 |---|---|---|
 | Quản lý tài khoản | **/admin/users** | Tìm kiếm, lọc vai trò, phân trang; xem **Đăng nhập cuối (`last_login_at`)**; tạo tài khoản; khoá/mở khoá; **đặt lại mật khẩu**; cấp **vai trò bổ sung (BR1)** |
+| Liên kết phụ huynh | **/teacher/parents** | Xem và huỷ liên kết phụ huynh đã duyệt |
 | Quản trị nội dung (F15) | **/admin/content** | Thêm/sửa/xoá **Unit, Bài học, Câu hỏi** (hệ thống tự chặn **409** nếu nội dung đã có dữ liệu bài làm/bài giao tham chiếu) |
 | Import câu hỏi Excel | **/admin/import** | Nhập hàng loạt câu hỏi `.xlsx` cho bài học; có nút **Tải báo cáo lỗi (.csv)** nếu file có dòng không hợp lệ |
 | Nhật ký hoạt động | **/admin/audit** | Theo dõi ai khoá tài khoản, đặt lại mật khẩu, đổi vai trò, duyệt phụ huynh, chấm/mở lại bài, sửa nội dung, xoá audio |

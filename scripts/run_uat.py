@@ -236,7 +236,7 @@ def main() -> int:
         st, rep = p.json(f"/api/parent/report/{sid}")
         record("PH-03b", "Sau khi duyệt xem được báo cáo",
                st == 200 and "skills" in rep, f"{st} phút học={rep.get('minutes')}")
-        p.request(f"/api/parent/link/{sid}", method="DELETE")
+        t.request(f"/api/staff/parent-links/{mine['id']}/revoke", {})
         st2, _ = p.json(f"/api/parent/report/{sid}")
         record("PH-04", "Huỷ liên kết thì mất quyền ngay", st2 == 403, f"{st2}")
 

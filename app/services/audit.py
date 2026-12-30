@@ -18,6 +18,7 @@ ACTIONS = {
     "user_unlock": "Mở khoá tài khoản",
     "parent_approve": "Duyệt liên kết phụ huynh",
     "parent_reject": "Từ chối liên kết phụ huynh",
+    "parent_revoke": "Huỷ liên kết phụ huynh",
     "import_users": "Nhập tài khoản từ Excel",
     "password_change": "Tự đổi mật khẩu",
     "reset_password": "Đặt lại mật khẩu",

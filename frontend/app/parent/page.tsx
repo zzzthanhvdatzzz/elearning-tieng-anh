@@ -41,11 +41,6 @@ export default function ParentPage() {
     }
   }
 
-  async function unlink(id: number) {
-    await api(`/api/parent/link/${id}`, { method: "DELETE" });
-    load();
-  }
-
   return (
     <>
       <h1>{t("Báo cáo của con")}</h1>
@@ -72,8 +67,6 @@ export default function ParentPage() {
                 {c.status === "approved"
                   ? <Link href={`/parent/report/${c.student_id}`}>{c.name}</Link>
                   : <span>{c.name} <span className="muted">{t("(chờ duyệt)")}</span></span>}
-                {" "}
-                <button type="button" className="link" onClick={() => unlink(c.student_id)}>{t("Huỷ liên kết")}</button>
               </li>
             ))}
           </ul>

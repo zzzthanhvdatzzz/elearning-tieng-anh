@@ -5,7 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
 import styles from "./parent-link.module.css";
 
-type Notice = { kind: "issued"; code: string } | { kind: "revoked" } | { kind: "error"; message: string };
+type Notice = { kind: "issued"; code: string } | { kind: "error"; message: string };
 
 export default function ParentLinkSettings() {
   const { t } = useLanguage();
@@ -17,18 +17,14 @@ export default function ParentLinkSettings() {
     e.preventDefault();
     if (busy) return;
 
-    const button = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const revoke = button?.value === "revoke";
     setBusy(true);
     setNotice(null);
     try {
-      const result = await api<{ code?: string }>(`/api/student/parent-invitations${revoke ? "/revoke" : ""}`, {
+      const result = await api<{ code?: string }>("/api/student/parent-invitations", {
         method: "POST",
         body: JSON.stringify({ parent_email: email }),
       });
-      if (revoke) {
-        setNotice({ kind: "revoked" });
-      } else if (result.code) {
+      if (result.code) {
         setNotice({ kind: "issued", code: result.code });
       } else {
         setNotice({ kind: "error", message: "Không thể cập nhật liên kết." });
@@ -42,7 +38,7 @@ export default function ParentLinkSettings() {
 
   return (
     <section className={`card ${styles.panel}`}>
-      <h1>{t("Mời hoặc huỷ liên kết phụ huynh")}</h1>
+      <h1>{t("Mời phụ huynh")}</h1>
       <p className="muted">
         {t("Tạo mã cho tài khoản phụ huynh đã đăng ký. Sau khi phụ huynh nhập mã, giáo viên phải xác nhận.")}
       </p>
@@ -61,12 +57,7 @@ export default function ParentLinkSettings() {
             }}
           />
         </label>
-        <div className={styles.actions}>
-          <button type="submit" disabled={busy} value="issue">{t("Tạo mã mời")}</button>
-          <button type="submit" className={styles.revoke} disabled={busy} value="revoke">
-            {t("Huỷ mã và quyền xem của phụ huynh này")}
-          </button>
-        </div>
+        <button className={styles.issue} type="submit" disabled={busy}>{t("Tạo mã mời")}</button>
       </form>
       <div role="status">
         {notice?.kind === "issued" && (
@@ -75,7 +66,6 @@ export default function ParentLinkSettings() {
             <p className="muted">{t("Mã dùng một lần, có hiệu lực 24 giờ. Chỉ gửi riêng cho phụ huynh này.")}</p>
           </div>
         )}
-        {notice?.kind === "revoked" && <p>{t("Đã huỷ quyền liên kết.")}</p>}
       </div>
       {notice?.kind === "error" && <p className="alert alert-error" role="alert">{t(notice.message)}</p>}
     </section>

@@ -56,8 +56,10 @@ function NavLinks() {
               <Link className={cls("/teacher/writing")} href="/teacher/writing">{t("Chấm bài viết")}</Link>
               <Link className={cls("/teacher/speaking")} href="/teacher/speaking">{t("Chấm bài nói")}</Link>
               <Link className={cls("/teacher/videos")} href="/teacher/videos">{t("Video bài giảng")}</Link>
-              <Link className={cls("/teacher/parents")} href="/teacher/parents">{t("Phụ huynh")}</Link>
             </>
+          )}
+          {(hasRole(me, "teacher") || hasRole(me, "admin")) && (
+            <Link className={cls("/teacher/parents")} href="/teacher/parents">{t("Phụ huynh")}</Link>
           )}
           {hasRole(me, "parent") && <Link className={cls("/parent")} href="/parent">{t("Báo cáo của con")}</Link>}
           {hasRole(me, "admin") && (

@@ -52,11 +52,9 @@ def parent_report(student_id: int, request: Request, user: User = Depends(role_r
     )
 
 
-@router.post("/unlink/{student_id}")
-def unlink(student_id: int, user: User = Depends(role_required("parent")),
-           db: OrmSession = Depends(get_db)):
-    svc.unlink(db, user, student_id)
-    return RedirectResponse("/parent", status_code=303)
+@router.post("/unlink/{student_id}", dependencies=[Depends(role_required("parent"))])
+def deny_parent_revocation(student_id: int):
+    raise HTTPException(status_code=403, detail=svc.REVOKE_STAFF_ONLY)
 
 
 @router.get("/invitations", response_class=HTMLResponse)
@@ -71,9 +69,8 @@ def manage_invitation(request: Request, parent_email: str = Form(...), action: s
     from app.services import parent_invitations as invitations
 
     if action == "revoke":
-        invitations.revoke(db, user, parent_email)
-        code, message = None, "Đã huỷ quyền liên kết."
-    elif action == "issue":
+        raise HTTPException(status_code=403, detail=svc.REVOKE_STAFF_ONLY)
+    if action == "issue":
         code, message = invitations.issue(db, user, parent_email)
     else:
         raise HTTPException(422, "Thao tác không hợp lệ.")

@@ -3,24 +3,6 @@
   padding: clamp(1.15rem, 3vw, 1.75rem);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .6rem;
-}
-
-.actions .revoke {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  text-align: center;
-}
-
-.actions .revoke:hover:not(:disabled) {
-  border-color: var(--blue);
-  background: var(--blue-soft);
-}
-
 .invitation {
   margin-top: 1rem;
   padding: .85rem 1rem;
@@ -42,7 +24,7 @@
 }
 
 @media (max-width: 480px) {
-  .actions > button {
+  .issue {
     width: 100%;
   }
 

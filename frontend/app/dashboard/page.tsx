@@ -52,7 +52,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      {me && hasRole(me, "student") && <Link href="/settings/parent-link">{t("Mời hoặc huỷ liên kết phụ huynh")}</Link>}
+      {me && hasRole(me, "student") && <Link href="/settings/parent-link">{t("Mời phụ huynh")}</Link>}
       <header className="dashboard-welcome">
         <div className="dashboard-greeting">
           <p className="dashboard-label">{t("Góc học tập EnglishHub")}</p>

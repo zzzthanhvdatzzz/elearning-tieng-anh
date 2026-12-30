@@ -10,6 +10,7 @@ from app.deps import role_required
 from app.models import Lesson, User
 from app.services import assignments as asg_svc
 from app.services import classes as cls_svc
+from app.services.security import has_role
 from app.templating import templates
 
 router = APIRouter(prefix="/teacher", tags=["teacher"])
@@ -83,14 +84,15 @@ def remove_student(class_id: int, student_id: int,
 
 
 @router.get("/parents", response_class=HTMLResponse)
-def parents_queue(request: Request, user: User = Depends(role_required("teacher")),
+def parents_queue(request: Request, user: User = Depends(role_required("teacher", "admin")),
                   db: OrmSession = Depends(get_db)):
     from app.services import parent as parent_svc
 
     return templates.TemplateResponse(
         request, "teacher_parents.html",
-        {"user": user, "title": "Duyệt liên kết phụ huynh",
-         "rows": parent_svc.pending_for_teacher(db, user)},
+        {"user": user, "title": "Liên kết phụ huynh",
+         "rows": parent_svc.pending_for_teacher(db, user) if has_role(user, "teacher") else None,
+         "approved": parent_svc.approved_for_staff(db, user)},
     )
 
 
@@ -109,6 +111,16 @@ def reject_parent(link_id: int, user: User = Depends(role_required("teacher")),
     from app.services import parent as parent_svc
 
     parent_svc.decide(db, user, link_id, False)
+    return RedirectResponse("/teacher/parents", status_code=303)
+
+
+@router.post("/parents/{link_id}/revoke")
+def revoke_parent(link_id: int, user: User = Depends(role_required("teacher", "admin")),
+                  db: OrmSession = Depends(get_db)):
+    from app.services import parent as parent_svc
+
+    if not parent_svc.revoke(db, user, link_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy liên kết phụ huynh.")
     return RedirectResponse("/teacher/parents", status_code=303)
 
 
