@@ -62,7 +62,7 @@ export default function GradeView({ submissionId }: { submissionId: string }) {
       const r = await api<{ final_score: number }>(`/api/teacher/speaking/${submissionId}/grade`, {
         method: "POST", body: JSON.stringify({ ...parsed, comment }),
       });
-      setFlash(`Đã chấm: ${r.final_score}/10`);
+      setFlash(t("Đã chấm: {1}/10", r.final_score));
       load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Chấm thất bại");

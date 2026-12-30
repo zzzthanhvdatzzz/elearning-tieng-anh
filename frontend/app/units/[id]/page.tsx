@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, ApiError, type UnitLessonItem } from "@/lib/api";
 import { assignmentDeadline } from "@/lib/assignments";
-import { useLanguage } from "@/lib/language";
+import { LocalizedText, useLanguage } from "@/lib/language";
 import { skillLabels } from "@/lib/messages";
 
 type UnitOverviewData = {
@@ -172,7 +172,7 @@ function UnitDetailContent() {
 
 export default function UnitDetailPage() {
   return (
-    <Suspense fallback={<p className="muted">Đang tải tổng quan Unit…</p>}>
+    <Suspense fallback={<p className="muted"><LocalizedText message="Đang tải tổng quan Unit…" /></p>}>
       <UnitDetailContent />
     </Suspense>
   );

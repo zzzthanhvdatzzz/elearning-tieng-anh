@@ -200,7 +200,7 @@ export default function PracticeView({ lessonId, assignmentId }: { lessonId?: st
                 checked={picked === opt.value}
                 onChange={() => setAnswer(q.id, opt.value, isRetry)}
               />{" "}
-              <b>{opt.label}</b>
+              <b>{t(opt.label)}</b>
             </label>
           ))}
         </div>

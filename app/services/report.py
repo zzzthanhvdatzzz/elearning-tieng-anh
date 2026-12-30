@@ -172,7 +172,7 @@ def _weekly(db: OrmSession, student_id: int, weeks: int = 6) -> list[dict]:
     seconds = [0] * weeks
     for row in _study_days(db, student_id, first, today + timedelta(days=1)):
         seconds[(row.day - first).days // 7] += row.seconds
-    return [{"label": f"tuần {i}", "minutes": round(value / 60)} for i, value in enumerate(seconds, start=1)]
+    return [{"label": f"Tuần {i}", "minutes": round(value / 60)} for i, value in enumerate(seconds, start=1)]
 
 
 def weekly_summary(db: OrmSession, student_id: int, start: date) -> dict:
@@ -275,7 +275,7 @@ def student_report(db: OrmSession, student: User, class_id=None) -> dict:
             index = (day - first).days // 7
             if 0 <= index < 6:
                 seconds[index] += item.seconds
-        weeks = [{"label": f"tuần {i}", "minutes": round(v / 60)} for i, v in enumerate(seconds, 1)]
+        weeks = [{"label": f"Tuần {i}", "minutes": round(v / 60)} for i, v in enumerate(seconds, 1)]
 
     all_official_subs = list(db.execute(
         select(Submission, Assignment)

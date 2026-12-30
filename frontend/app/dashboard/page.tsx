@@ -98,7 +98,7 @@ function Stat({ value, label }: { value: React.ReactNode; label: string }) {
 }
 
 function StudentDash({ d, me }: { d: Any; me: Me | null }) {
-  const { t, locale, timestamp } = useLanguage();
+  const { t, locale, timestamp, language } = useLanguage();
   const todoList: PendingAssignment[] = d.todo ?? [];
   const recentList: Any[] = d.recent ?? [];
 
@@ -135,7 +135,7 @@ function StudentDash({ d, me }: { d: Any; me: Me | null }) {
               return (
                 <div key={assignment.id} className={`item-card ${urgent ? "item-card-urgent" : "item-card-primary"}`}>
                   <div className="item-card-head">
-                    <h3>{assignment.title}</h3>
+                    <h3>{t(assignment.title)}</h3>
                     {assignment.needs_revision ? (
                       <span className="tag warn">{t("Cần sửa lại")}</span>
                     ) : assignment.overdue ? (
@@ -173,16 +173,16 @@ function StudentDash({ d, me }: { d: Any; me: Me | null }) {
           <div className="row-list">
             {recentList.map((r: Any) => {
               const statusLabel = r.status === "graded"
-                ? t("đã chấm")
+                ? t("Đã chấm")
                 : r.status === "audio_removed"
-                  ? t("đã xoá bản ghi")
-                  : t("chờ chấm");
+                  ? t("Đã xoá bản ghi")
+                  : t("Chờ chấm");
               return (
                 <div key={r.id} className="row-item">
                   <div className="item-card-head">
                     <div>
-                      <strong>{r.title}</strong>{" "}
-                      <span className="tag">{r.is_self ? t("Tự luyện") : t("Bài được giao")}</span>
+                      <strong>{t(r.title)}</strong>{" "}
+                      <span className="tag">{r.is_self ? t("Tự luyện") : t("Bài giao")}</span>
                     </div>
                     {r.score !== null && r.score !== undefined ? (
                       <strong className={r.score < 5 ? "wrong" : "done"}>{r.score}/10</strong>
@@ -221,8 +221,14 @@ function StudentDash({ d, me }: { d: Any; me: Me | null }) {
           {me && <Link href={`/reports/student/${me.id}`}>{t("Xem báo cáo chi tiết →")}</Link>}
         </div>
         <div className="grid-cards">
-          <Stat value={d.summary.lessons_done} label={t("bài đã hoàn thành")} />
-          <Stat value={Math.round(d.summary.total_seconds / 60)} label={t("phút đã học")} />
+          <Stat
+            value={d.summary.lessons_done}
+            label={language === "en" && d.summary.lessons_done === 1 ? "lesson completed" : t("bài đã hoàn thành")}
+          />
+          <Stat
+            value={Math.round(d.summary.total_seconds / 60)}
+            label={language === "en" && Math.round(d.summary.total_seconds / 60) === 1 ? "minute studied" : t("phút đã học")}
+          />
           {d.videos && d.videos.videos_total > 0 && (
             <Stat value={`${d.videos.videos_completed}/${d.videos.videos_total}`} label={t("video đã xem xong")} />
           )}

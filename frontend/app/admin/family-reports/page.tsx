@@ -65,7 +65,14 @@ export default function AdminFamilyReportsPage() {
         { method: "POST", body: JSON.stringify({ month_key: monthKey || null, send }) },
       );
       setFlash(
-        `Kỳ ${res.month}: tạo mới ${res.created}, bỏ qua trùng ${res.skipped}, máy chủ thư nhận ${res.sent}, lỗi ${res.failed.length}.`,
+        t(
+          "Kỳ {1}: tạo mới {2}, bỏ qua trùng {3}, máy chủ thư nhận {4}, lỗi {5}.",
+          res.month,
+          res.created,
+          res.skipped,
+          res.sent,
+          res.failed.length,
+        ),
       );
       await load();
     } catch (err) {
@@ -80,7 +87,9 @@ export default function AdminFamilyReportsPage() {
         `/api/admin/family-reports/deliveries/${id}/retry`,
         { method: "POST" },
       );
-      setFlash(`Đã kiểm tra quyền và thử lại bản ghi #${id}: ${DELIVERY_STATUS_TEXT[res.status] ?? res.status}.`);
+      setFlash(
+        t("Đã kiểm tra quyền và thử lại bản ghi #{1}: {2}.", id, t(DELIVERY_STATUS_TEXT[res.status] ?? res.status)),
+      );
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Thử gửi lại thất bại.");

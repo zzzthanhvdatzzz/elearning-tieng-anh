@@ -160,7 +160,10 @@ export default function FamilyContactsPanel({ classId }: { classId: number }) {
         `/api/teacher/classes/${classId}/family-contacts/bulk`,
         { method: "POST", body: JSON.stringify({ rows }) },
       );
-      setFlash(`Đã cập nhật ${res.added} liên hệ gia đình.` + (res.errors.length ? ` Có ${res.errors.length} dòng lỗi.` : ""));
+      setFlash(
+        t("Đã cập nhật {1} liên hệ gia đình.", res.added)
+        + (res.errors.length ? ` ${t("Có {1} dòng lỗi.", res.errors.length)}` : ""),
+      );
       if (!res.errors.length) setBulkText("");
       await load();
     } catch (err) {
