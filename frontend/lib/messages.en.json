@@ -943,6 +943,8 @@
   "Huy hiệu học tập:": "Learning badges:",
   "trình độ đầu vào": "placement level",
   "Tiến độ học tập": "Learning progress",
+  "Tiến độ cả lộ trình": "Learning path progress",
+  "{1}/{2} hoạt động đã hoàn thành": "Completed {1} of {2} activities",
   "Tự luyện, không trừ lượt bài giao": "Self-practice, does not use official attempts",
   "Tự luyện · Không tính vào bài giao": "Self-practice · Does not count toward classwork",
   "Học tiếp:": "Up next:",

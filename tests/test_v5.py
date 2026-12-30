@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from app.content_pack import ensure_content, load_sgk_data
-from app.models import Class, Lesson, Submission
+from app.models import Class, Lesson, Progress, Submission
 from app.services import assignments, practice
 
 
@@ -104,6 +104,23 @@ def test_vocabulary_and_routes(db, student_client):
     assert "/api/parent/report/{student_id}" in app.openapi()["paths"]
     dashboard = student_client.get("/api/dashboard").json()
     assert "badges" not in dashboard and "cefr" not in dashboard
+
+
+def test_dashboard_progress_counts_only_lessons_in_the_current_path(db, student, student_client):
+    assert student_client.get("/api/dashboard").json()["path_progress"] == {
+        "completed": 0, "total": 0, "percent": 0,
+    }
+
+    ensure_content(db)
+    lessons = {lesson.code: lesson for lesson in db.scalars(select(Lesson))}
+    lessons["U2-L8"].review_status = "draft"
+    for code, percent in [("U1-L1", 100), ("U1-L2", 99), ("U2-L8", 100), ("10-U1-L1", 100)]:
+        db.add(Progress(student_id=student.id, lesson_id=lessons[code].id, percent=percent))
+    db.commit()
+
+    assert student_client.get("/api/dashboard").json()["path_progress"] == {
+        "completed": 1, "total": 15, "percent": 7,
+    }
 
 
 def test_draft_not_student_work(db, student, teacher_and_class):
