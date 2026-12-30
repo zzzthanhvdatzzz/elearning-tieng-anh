@@ -44,6 +44,31 @@ async function logIn(page, password, email = studentEmail) {
   await page.getByRole("button", { name: /^(Sign in|Đăng nhập)$/ }).click();
 }
 
+async function register(page, { email, fullName, joinCode }) {
+  const isStudent = Boolean(joinCode);
+  if (!isStudent) {
+    await page.getByRole("tab", { name: "Phụ huynh", exact: true }).click();
+  }
+  await page.getByLabel("Họ và tên", { exact: true }).fill(fullName);
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  if (isStudent) {
+    await page.getByLabel("Mã lớp", { exact: true }).fill(joinCode);
+  }
+  const submit = page.getByRole("button", {
+    name: isStudent ? "Tạo tài khoản học sinh" : "Tạo tài khoản phụ huynh", exact: true,
+  });
+  const confirmation = page.getByLabel("Nhập lại mật khẩu", { exact: true });
+  await page.getByLabel("Mật khẩu (tối thiểu 8 ký tự)", { exact: true }).fill(demoPassword);
+  assert.equal(await submit.isDisabled(), true);
+  await confirmation.fill(demoPassword + "x");
+  await page.getByRole("alert").getByText("Mật khẩu nhập lại không khớp.", { exact: true }).waitFor();
+  assert.equal(await submit.isDisabled(), true);
+  await confirmation.fill(demoPassword);
+  assert.equal(await submit.isEnabled(), true);
+  await submit.click();
+  await page.waitForURL(isStudent ? "**/placement" : "**/parent");
+}
+
 test("language persists across login, navigation, reload and logout in one browser", { timeout: 60_000 }, async (t) => {
   const page = await visit(t, "/login");
   await page.getByRole("heading", { name: "Đăng nhập", exact: true }).waitFor();
@@ -262,20 +287,12 @@ test("invitation practice displays Track 4 and its passage before the correspond
 });
 
 test("grade 10 placement and practice show the reading and listening materials", { timeout: 60_000 }, async (t) => {
-  const page = await visit(t, "/login");
+  const page = await visit(t, "/register");
   const request = page.context().request;
-  const registered = await request.post(`${apiOrigin}/api/auth/register`, {
-    headers: { "X-Requested-With": "fetch" },
-    data: {
-      email: `curriculum-${Date.now()}@example.invalid`,
-      full_name: "Curriculum Test Student",
-      password: demoPassword,
-      join_code: "10A1X2",
-    },
+  await register(page, {
+    email: `curriculum-${Date.now()}@example.invalid`, fullName: "Curriculum Test Student", joinCode: "10A1X2",
   });
-  assert.ok(registered.ok(), await registered.text());
 
-  await page.goto("/placement");
   await page.getByText(/^Duong Lam is an ancient village/).waitFor();
   await page.getByText("What is the main topic of the passage?", { exact: false }).waitFor();
   await page.locator('audio[src$="/placement-listening.mp3"]').waitFor();
@@ -306,11 +323,8 @@ test("student creates a code, the parent requests access, and the student can re
   await logIn(student, demoPassword);
   await student.waitForURL("**/dashboard");
   const email = `parent-ui-${Date.now()}@example.invalid`;
-  const parent = await visit(t, "/login");
-  const registration = await parent.context().request.post(`${apiOrigin}/api/auth/register-parent`, {
-    headers: {"X-Requested-With": "fetch"}, data: {email, full_name: "Synthetic UI", password: demoPassword},
-  });
-  assert.ok(registration.ok());
+  const parent = await visit(t, "/register");
+  await register(parent, { email, fullName: "Synthetic UI" });
   await student.getByRole("link", {name: "Mời hoặc huỷ liên kết phụ huynh"}).click();
   await student.getByLabel("Email phụ huynh").fill(email);
   await student.getByRole("button", {name: "Tạo mã mời"}).click();

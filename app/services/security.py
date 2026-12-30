@@ -128,6 +128,16 @@ def revoke_all_sessions(db: OrmSession, user_id: int) -> int:
 MIN_PASSWORD_LEN = 8
 
 
+def registration_password_error(password: object, confirmation: object) -> str | None:
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LEN:
+        return "Mật khẩu phải có ít nhất 8 ký tự"
+    if not isinstance(confirmation, str) or not confirmation:
+        return "Vui lòng nhập lại mật khẩu."
+    if password != confirmation:
+        return "Mật khẩu nhập lại không khớp."
+    return None
+
+
 def change_password(db: OrmSession, user: User, old_password: str, new_password: str,
                     keep_token: str | None = None) -> tuple[bool, str | None]:
     """Người dùng tự đổi mật khẩu.

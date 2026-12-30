@@ -674,7 +674,8 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
     # Register student via JSON API
     reg = anon_client.post(
         "/api/auth/register",
-        json={"email": "api.stu@test.vn", "password": PASSWORD, "join_code": "TEST01", "full_name": "API Stu"},
+        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD,
+              "join_code": "TEST01", "full_name": "API Stu"},
         headers=HDR,
     )
     assert reg.status_code == 200 and reg.json()["role"] == "student"
@@ -682,7 +683,8 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
     # Duplicate email -> 409 (BR1)
     dup = anon_client.post(
         "/api/auth/register",
-        json={"email": "api.stu@test.vn", "password": PASSWORD, "join_code": "TEST01", "full_name": "Dup"},
+        json={"email": "api.stu@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD,
+              "join_code": "TEST01", "full_name": "Dup"},
         headers=HDR,
     )
     assert dup.status_code == 409
@@ -704,7 +706,7 @@ def test_api_auth_register_logout_and_learning_endpoints(teacher_and_class, anon
 
     reg_p = anon_client.post(
         "/api/auth/register-parent",
-        json={"email": "api.par@test.vn", "password": PASSWORD, "full_name": "API Par"},
+        json={"email": "api.par@test.vn", "password": PASSWORD, "password_confirmation": PASSWORD, "full_name": "API Par"},
         headers=HDR,
     )
     assert reg_p.status_code == 200 and reg_p.json()["role"] == "parent"

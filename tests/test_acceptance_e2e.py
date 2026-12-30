@@ -52,6 +52,7 @@ def test_acceptance_placement_s3_and_br4_reopen(teacher_and_class, teacher_clien
         json={
             "email": "e2e.placement@test.vn",
             "password": PASSWORD,
+            "password_confirmation": PASSWORD,
             "join_code": "TEST01",
             "full_name": "E2E Student",
         },
@@ -270,6 +271,7 @@ def test_acceptance_br1_multi_role_and_duplicate_email(student, teacher_and_clas
         json={
             "email": student.email,
             "password": PASSWORD,
+            "password_confirmation": PASSWORD,
             "join_code": "TEST01",
             "full_name": "Duplicate",
         },

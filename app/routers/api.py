@@ -29,6 +29,7 @@ from app.services.security import (
     has_role,
     hash_password,
     parse_extra_roles,
+    registration_password_error,
     revoke_session,
     verify_password,
 )
@@ -80,7 +81,7 @@ def api_login(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
 @router.post("/auth/register")
 def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     email = str(payload.get("email", "")).strip().lower()
-    password = str(payload.get("password", ""))
+    password = payload.get("password")
     join_code = str(payload.get("join_code", "")).strip().upper()
     full_name = str(payload.get("full_name", "")).strip()
     from app.services.security import valid_email
@@ -88,8 +89,8 @@ def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
 
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
-    if len(password) < 8:
-        raise HTTPException(status_code=422, detail="Mật khẩu phải có ít nhất 8 ký tự")
+    if error := registration_password_error(password, payload.get("password_confirmation")):
+        raise HTTPException(status_code=422, detail=error)
 
     klass = db.execute(select(Class).where(Class.join_code == join_code)).scalar_one_or_none()
     if klass is None:
@@ -107,14 +108,14 @@ def api_register(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
 def api_register_parent(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     """Phụ huynh tự đăng ký (không cần mã lớp); liên kết với con phải chờ giáo viên duyệt."""
     email = str(payload.get("email", "")).strip().lower()
-    password = str(payload.get("password", ""))
+    password = payload.get("password")
     full_name = str(payload.get("full_name", "")).strip()
     from app.services.security import valid_email
     if not valid_email(email): raise HTTPException(422, detail="Email không hợp lệ.")
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Email này đã được đăng ký")
-    if len(password) < 8:
-        raise HTTPException(status_code=422, detail="Mật khẩu phải có ít nhất 8 ký tự")
+    if error := registration_password_error(password, payload.get("password_confirmation")):
+        raise HTTPException(status_code=422, detail=error)
 
     parent = User(email=email, password_hash=hash_password(password),
                   full_name=full_name, role="parent")

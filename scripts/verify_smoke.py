@@ -53,7 +53,8 @@ con.row_factory = sqlite3.Row
 pj, po = mk()
 get(po, pj, "/auth/login")
 st, _ = post(po, pj, "/auth/register-parent",
-             {"email": "phuhuynh@truong.edu.vn", "password": "matkhau123", "full_name": "Phụ Huynh Demo"})
+             {"email": "phuhuynh@truong.edu.vn", "password": "matkhau123", "password_confirmation": "matkhau123",
+              "full_name": "Phụ Huynh Demo"})
 print("1) phụ huynh đăng ký:", st)
 
 student = con.execute("SELECT id, email FROM users WHERE email='hs.lop9@truong.edu.vn'").fetchone()
