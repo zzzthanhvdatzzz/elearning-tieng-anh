@@ -218,6 +218,28 @@ a.btn.assignment-result { background: var(--blue-soft); color: var(--blue-dark);
 .stats { display: flex; gap: 1.4rem; flex-wrap: wrap; font-size: .95rem; align-items: center; }
 .stats b { font-size: 1.15rem; color: var(--ink); }
 .nextup { border-left: 4px solid var(--blue); background: linear-gradient(180deg, #fbfdff, #fff); }
+.unit-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+}
+.unit-heading p { margin: 0; }
+.progress-ring {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(3.75rem, 3.3rem + 1.4vw, 4.5rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--card) 81%, transparent 83%),
+    conic-gradient(var(--blue) var(--progress), var(--line) var(--progress));
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 .lesson-list { list-style: none; padding: 0; margin: .4rem 0 0; }
 .lesson-list li {
   display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;

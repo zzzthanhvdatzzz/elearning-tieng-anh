@@ -193,7 +193,7 @@
   "Điểm": "Score",
   "đã chấm": "graded",
   "chờ chấm": "awaiting grading",
-  "bài · hoàn thành": "lessons · complete",
+  "Tiến độ hoàn thành {1}": "Completion progress for {1}",
   "lớp phụ trách": "classes taught",
   "học sinh": "students",
   "bài chờ chấm": "submissions to grade",
