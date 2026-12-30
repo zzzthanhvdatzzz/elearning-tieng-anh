@@ -53,7 +53,7 @@ def extend_attempts(class_id: int, assignment_id: int, payload: AttemptLimit,
     if owned_class(db, teacher, class_id) is None:
         raise HTTPException(404, "Không tìm thấy lớp.")
     match = (Assignment.id == assignment_id, Assignment.class_id == class_id,
-             Assignment.kind.in_(("practice", "writing", "speaking")))
+             Assignment.kind.in_(Assignment.CLASSWORK_KINDS))
     if db.scalar(select(Assignment.id).where(*match)) is None:
         raise HTTPException(404, "Không tìm thấy bài giao.")
     requested = payload.max_attempts

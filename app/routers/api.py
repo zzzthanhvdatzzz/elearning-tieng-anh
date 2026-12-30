@@ -303,14 +303,14 @@ def api_assignment_result(assignment_id: int, user: User = Depends(api_user),
         "official_score": st["official_score"],
         "attempt_score": submission.final_score,
         "score": st["official_score"] if st["official_score"] is not None else submission.final_score,
-        "raw_score": submission.auto_score if assignment.kind == "practice" else submission.teacher_score,
+        "raw_score": submission.auto_score if assignment.is_quiz else submission.teacher_score,
         "late_days": submission.late_days,
         "penalty_percent": _late_penalty_percent(submission.late_days),
         "submitted_at": asg_svc.deadline_iso(submission.submitted_at),
         "deadline": asg_svc.deadline_iso(st["deadline"]),
         "on_time": st["on_time"],
     }
-    if assignment.kind == "practice":
+    if assignment.is_quiz:
         pr = _practice_result(
             db, submission, st["attempts_left"],
             assignment=assignment, official_score=st["official_score"], attempts_used=st["attempts_used"],

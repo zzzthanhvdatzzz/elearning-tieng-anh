@@ -1,3 +1,17 @@
+export const ASSIGNMENT_KIND_LABELS = {
+  practice: "Trắc nghiệm",
+  listening: "Nghe",
+  speaking: "Nói",
+  reading: "Đọc",
+  writing: "Viết",
+} as const;
+
+export type AssignmentKind = keyof typeof ASSIGNMENT_KIND_LABELS;
+
+export function isAssignmentKind(kind: string): kind is AssignmentKind {
+  return Object.prototype.hasOwnProperty.call(ASSIGNMENT_KIND_LABELS, kind);
+}
+
 export type AssignmentLink = {
   id: number;
   kind: string;

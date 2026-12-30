@@ -82,7 +82,7 @@ def class_assignments_overview(db: OrmSession, klass: Class) -> list[dict]:
 
 
 def _item_analysis(db: OrmSession, assignment: Assignment, first_subs: list[Submission]) -> list[dict]:
-    if assignment.kind != "practice" or not first_subs:
+    if not assignment.is_quiz or not first_subs:
         return []
     questions = practice.assigned_questions(db, assignment)
     sub_ids = [s.id for s in first_subs]

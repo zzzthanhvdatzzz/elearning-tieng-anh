@@ -310,7 +310,7 @@ def history(db: OrmSession, student: User, lesson_id: int | None, assignment_id:
     if assignment_id is not None:
         assignment = db.scalar(select(Assignment).where(
             Assignment.id == assignment_id, Assignment.class_id == klass.id,
-            Assignment.kind == "practice", Assignment.lesson_id == lesson_id,
+            Assignment.kind.in_(Assignment.QUIZ_KINDS), Assignment.lesson_id == lesson_id,
         ))
     else:
         assignment = db.scalar(select(Assignment).where(

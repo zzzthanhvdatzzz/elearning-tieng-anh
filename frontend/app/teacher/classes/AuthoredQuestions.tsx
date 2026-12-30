@@ -26,8 +26,9 @@ export function blankQuestion(): DraftQuestion {
   return { id: crypto.randomUUID(), prompt: "", options: ["", "", "", ""], correct_key: "", skill: "grammar", explanation: "" };
 }
 
-export default function AuthoredQuestions({ questions, onChange }: {
+export default function AuthoredQuestions({ questions, showSkill, onChange }: {
   questions: DraftQuestion[];
+  showSkill: boolean;
   onChange: (questions: DraftQuestion[]) => void;
 }) {
   const { t } = useLanguage();
@@ -35,8 +36,11 @@ export default function AuthoredQuestions({ questions, onChange }: {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [importedCount, setImportedCount] = useState(0);
-  const latest = useRef({ questions, onChange });
-  useEffect(() => { latest.current = { questions, onChange }; }, [questions, onChange]);
+  const latest = useRef<{ questions: DraftQuestion[]; onChange: typeof onChange } | null>(null);
+  useEffect(() => {
+    latest.current = { questions, onChange };
+    return () => { latest.current = null; };
+  }, [questions, onChange]);
 
   async function importQuestions(file: File) {
     setImportedCount(0);
@@ -49,6 +53,7 @@ export default function AuthoredQuestions({ questions, onChange }: {
     try {
       const parsed = parseQuestionFile(await file.text());
       const current = latest.current;
+      if (!current) return;
       const existing = current.questions.filter(q =>
         q.prompt.trim() || q.options.some(option => option.trim()) || q.correct_key || q.explanation.trim(),
       );
@@ -112,11 +117,11 @@ export default function AuthoredQuestions({ questions, onChange }: {
                 {LETTERS.map(letter => <option key={letter}>{letter}</option>)}
               </select>
             </label>
-            <label>{t("Kỹ năng")}
+            {showSkill && <label>{t("Kỹ năng")}
               <select value={question.skill} onChange={event => edit(question.id, { skill: event.target.value })}>
                 {SKILLS.map(([skill, label]) => <option key={skill} value={skill}>{t(label)}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
           <label>{t("Giải thích đáp án (không bắt buộc)")}
             <textarea rows={2} maxLength={2000} value={question.explanation}
