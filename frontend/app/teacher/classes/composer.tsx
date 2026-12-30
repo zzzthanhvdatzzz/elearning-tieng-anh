@@ -65,14 +65,16 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
   const lesson = lessons.find(l => String(l.id) === lesson_id);
   const quiz = kind === "practice" || kind === "listening" || kind === "reading";
   const fixedSkill = kind === "listening" || kind === "reading" ? kind : undefined;
-  const showAudio = quiz && kind !== "reading";
-  const showReading = quiz && kind !== "listening";
+  const showAudio = kind === "listening";
+  const showReading = kind === "reading";
   const writing = kind === "writing";
   const instructions = writing ? draft.writing ?? material?.writing_prompt : draft.speaking ?? material?.speaking_prompt;
   const recipients = roster.filter(s => !student_ids || student_ids.includes(s.id));
   const stale = student_ids !== null && student_ids.length !== recipients.length;
-  const needsAudio = showAudio && !audioFile && (kind === "listening" || questions.some(q => q.skill === "listening"));
-  const needsReading = showReading && !reading.trim() && (kind === "reading" || questions.some(q => q.skill === "reading"));
+  const needsAudio = showAudio && !audioFile;
+  const needsReading = showReading && !reading.trim();
+  const hasListeningQuestions = kind === "practice" && questions.some(q => q.skill === "listening");
+  const hasReadingQuestions = kind === "practice" && questions.some(q => q.skill === "reading");
   const hasQuestions = questions.length > 0 && questions.every(q =>
     q.prompt.trim() && /^[ABCD]$/.test(q.correct_key) && q.options.every(o => o.trim())
     && new Set(q.options.map(o => o.trim())).size === 4,
@@ -80,7 +82,8 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
   const summary = [klass.name, t(ASSIGNMENT_KIND_LABELS[kind]), quiz ? t("{1} câu", questions.length) : lesson?.code,
     t("{1} người nhận", recipients.length)].filter(Boolean).join(" · ");
   const canPreview = draft.title.trim() && recipients.length && !stale
-    && (quiz ? hasQuestions && !needsAudio && !needsReading : lesson && material && instructions?.trim());
+    && (quiz ? hasQuestions && !needsAudio && !needsReading && !hasListeningQuestions && !hasReadingQuestions
+      : lesson && material && instructions?.trim());
   const path = `/api/teacher/classes/${klass.id}`;
   useEffect(() => { onDirty(Boolean(draft.request_id)); }, [draft.request_id, onDirty]);
 
@@ -193,7 +196,9 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
         : lesson && !material && <p role="status">{t("Đang tải…")}</p>)}
       {quiz ? <>
         <AuthoredQuestions questions={questions} showSkill={!fixedSkill} onChange={next => save({questions: next})} />
-        <fieldset className={styles.group}>
+        {hasListeningQuestions && <p className="muted">{t("Chọn loại Nghe cho các câu hỏi cần file nghe.")}</p>}
+        {hasReadingQuestions && <p className="muted">{t("Chọn loại Đọc cho các câu hỏi cần đoạn văn.")}</p>}
+        {fixedSkill && <fieldset className={styles.group}>
           <legend>{t("Học liệu đính kèm")}</legend>
           {showReading && <label>{t("Đoạn đọc")}
             <textarea rows={4} maxLength={12000} value={reading} onChange={event => save({reading: event.target.value})} />
@@ -221,7 +226,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
             {audioPreview && <audio preload="none" controls src={audioPreview} aria-label={t("Bài nghe")} />}
             {needsAudio && <p className="muted">{t("Hãy tải file nghe cho câu hỏi nghe.")}</p>}
           </>}
-        </fieldset>
+        </fieldset>}
       </> : <fieldset className={styles.group}>
         <legend>{writing ? t("Viết") : t("Nói")}</legend>
         <label>{t("Đề bài và ví dụ đầu ra")}
