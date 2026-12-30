@@ -1,12 +1,12 @@
-"""services/scoring.py — TOÀN BỘ công thức điểm nằm ở đây, không rải ở router/template.
+"""services/scoring.py — TOÀN BỘ công thức điểm và chấm bài tự động (V4 hỗ trợ 4 dạng câu hỏi).
 
-Lý do (mục 2.4): BR5 và BR6 nhạy cảm vì ảnh hưởng điểm học sinh. Khi giảng viên đổi
-trọng số 0,7/0,3 sang 0,6/0,4 thì chỉ sửa một chỗ và chạy lại bộ test của module này.
-
-Service thuần: không biết HTTP, không đọc DB → test bằng dict.
+Service thuần: không biết HTTP, không đọc DB → test bằng dict/SimpleNamespace.
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from datetime import datetime
 
 # Ngưỡng xếp trình độ (mục 3.9)
@@ -21,19 +21,165 @@ def auto_score(correct: int, total: int) -> float:
     return round(10 * correct / total, 1)
 
 
-def grade_mcq(answers: dict[int, str], questions) -> tuple[int, list[dict]]:
-    """Chấm từng câu. `questions` chỉ cần .id và .correct_key (dùng được cả dict giả).
+def _norm_text(value: object) -> str:
+    text = re.sub(r"\s+", " ", str(value or "").strip()).casefold()
+    return text.rstrip(". ") if text.endswith(".") and len(text.rstrip(". ")) > 0 else text
 
-    Trả (số_câu_đúng, chi tiết từng câu). Không có đáp án đúng nào được gửi từ client.
-    """
+
+def _parse_payload(raw: object) -> dict:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+def _norm_tf(value: object) -> str:
+    raw = str(value or "").strip().upper()
+    if raw in ("T", "TRUE", "A", "1", "YES"):
+        return "T"
+    if raw in ("F", "FALSE", "B", "0", "NO"):
+        return "F"
+    return ""
+
+
+def _parse_matching_answer(value: object) -> dict[str, str]:
+    if isinstance(value, dict):
+        return {str(k).strip(): str(v).strip() for k, v in value.items() if str(k).strip()}
+    if isinstance(value, str) and value.strip().startswith("{"):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, dict):
+                return {str(k).strip(): str(v).strip() for k, v in parsed.items() if str(k).strip()}
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+def public_question_payload(q) -> dict:
+    """Dữ liệu câu hỏi gửi ra client — KHÔNG bao giờ gửi đáp án đúng."""
+    qtype = getattr(q, "qtype", "mcq") or "mcq"
+    opts = json.loads(q.options or "[]") if isinstance(q.options, str) else list(q.options or [])
+    out = {
+        "id": q.id,
+        "qtype": qtype,
+        "skill": getattr(q, "skill", "grammar"),
+        "prompt": q.prompt,
+        "options": opts,
+    }
+    if qtype == "true_false" and not opts:
+        out["options"] = ["True", "False"]
+    elif qtype == "matching":
+        payload = _parse_payload(getattr(q, "answer_payload", None))
+        pairs = payload.get("pairs") or []
+        left = [str(p[0]) for p in pairs if isinstance(p, (list, tuple)) and len(p) == 2]
+        right = [str(p[1]) for p in pairs if isinstance(p, (list, tuple)) and len(p) == 2]
+        # Trộn ổn định theo nội dung để cột phải không nằm đúng thứ tự 1-1 với cột trái.
+        right_shuffled = sorted(
+            right,
+            key=lambda item: hashlib.sha256(f"{q.id}:{item}".encode()).hexdigest(),
+        )
+        if right_shuffled == right and len(right_shuffled) > 1:
+            right_shuffled = right_shuffled[1:] + right_shuffled[:1]
+        out["matching"] = {"left": left, "right": right_shuffled}
+    return out
+
+
+def canonical_answer_display(q) -> str:
+    """Chuỗi đáp án chuẩn để hiển thị ở phần xem lại (khi không bị ẩn đáp án)."""
+    qtype = getattr(q, "qtype", "mcq") or "mcq"
+    if qtype == "true_false":
+        return "True" if (q.correct_key or "").upper() == "T" else "False"
+    if qtype == "fill_blank":
+        payload = _parse_payload(getattr(q, "answer_payload", None))
+        accepted = payload.get("accepted") or ([q.correct_key] if q.correct_key else [])
+        return " / ".join(str(x) for x in accepted if str(x).strip())
+    if qtype == "matching":
+        payload = _parse_payload(getattr(q, "answer_payload", None))
+        pairs = payload.get("pairs") or []
+        return "; ".join(f"{p[0]} → {p[1]}" for p in pairs if isinstance(p, (list, tuple)) and len(p) == 2)
+    return (q.correct_key or "").upper()
+
+
+def format_student_response(q, choice: str, response_text: str | None) -> str:
+    qtype = getattr(q, "qtype", "mcq") or "mcq"
+    if qtype == "true_false":
+        if choice == "T":
+            return "True"
+        if choice == "F":
+            return "False"
+        return ""
+    if qtype == "fill_blank":
+        return (response_text or "").strip()
+    if qtype == "matching":
+        mapping = _parse_matching_answer(response_text)
+        return "; ".join(f"{k} → {v}" for k, v in mapping.items()) if mapping else ""
+    return choice
+
+
+def grade_questions(answers: dict[int, object], questions) -> tuple[int, list[dict]]:
+    """Chấm tự động cả 4 dạng: mcq, true_false, fill_blank, matching."""
     correct = 0
     detail: list[dict] = []
     for q in questions:
-        chosen = (answers.get(q.id) or "").strip().upper()
-        is_ok = chosen == q.correct_key.upper()
-        correct += int(is_ok)
-        detail.append({"question_id": q.id, "choice": chosen, "is_correct": is_ok})
+        qtype = getattr(q, "qtype", "mcq") or "mcq"
+        raw = answers.get(q.id)
+
+        if qtype == "true_false":
+            chosen = _norm_tf(raw)
+            expected = _norm_tf(q.correct_key)
+            is_ok = bool(chosen and chosen == expected)
+            correct += int(is_ok)
+            detail.append({"question_id": q.id, "choice": chosen, "response_text": None, "is_correct": is_ok})
+
+        elif qtype == "fill_blank":
+            text = str(raw or "").strip()
+            payload = _parse_payload(getattr(q, "answer_payload", None))
+            accepted = payload.get("accepted") or ([q.correct_key] if q.correct_key else [])
+            norm_accepted = {_norm_text(a) for a in accepted if str(a).strip()}
+            is_ok = bool(text) and _norm_text(text) in norm_accepted
+            correct += int(is_ok)
+            short = ("OK" if is_ok else "TXT") if text else ""
+            detail.append({
+                "question_id": q.id,
+                "choice": short,
+                "response_text": text or None,
+                "is_correct": is_ok,
+            })
+
+        elif qtype == "matching":
+            mapping = _parse_matching_answer(raw)
+            payload = _parse_payload(getattr(q, "answer_payload", None))
+            pairs = [p for p in (payload.get("pairs") or []) if isinstance(p, (list, tuple)) and len(p) == 2]
+            expected_map = {_norm_text(p[0]): _norm_text(p[1]) for p in pairs}
+            submitted_norm = {_norm_text(k): _norm_text(v) for k, v in mapping.items()}
+            is_ok = bool(expected_map) and all(submitted_norm.get(k) == v for k, v in expected_map.items())
+            correct += int(is_ok)
+            resp_json = json.dumps(mapping, ensure_ascii=False) if mapping else None
+            detail.append({
+                "question_id": q.id,
+                "choice": "MATCH" if mapping else "",
+                "response_text": resp_json,
+                "is_correct": is_ok,
+            })
+
+        else:  # mcq (mặc định)
+            chosen = str(raw or "").strip().upper()[:1]
+            is_ok = bool(chosen) and chosen == (q.correct_key or "").strip().upper()
+            correct += int(is_ok)
+            detail.append({"question_id": q.id, "choice": chosen, "response_text": None, "is_correct": is_ok})
+
     return correct, detail
+
+
+def grade_mcq(answers: dict[int, object], questions) -> tuple[int, list[dict]]:
+    """Giữ tên hàm cũ để tương thích mọi lời gọi & kiểm thử trước đây."""
+    return grade_questions(answers, questions)
 
 
 def with_late_penalty(score: float, days_late: int) -> float:
@@ -58,10 +204,7 @@ def days_late(submitted_at: datetime | None, deadline: datetime | None) -> int:
 def final_score(
     auto: float | None, teacher: float | None, weight_auto: float = 0.7, weight_teacher: float = 0.3
 ) -> float | None:
-    """BR6: điểm cuối = 0,7 × tự động + 0,3 × giáo viên.
-
-    Trả None khi thiếu một trong hai phần — KHÔNG trả điểm cuối (mục 3.10).
-    """
+    """BR6: điểm cuối = 0,7 × tự động + 0,3 × giáo viên."""
     if auto is None or teacher is None:
         return None
     return round(weight_auto * auto + weight_teacher * teacher, 1)
@@ -76,10 +219,7 @@ def cefr_from_score(score: float) -> str:
 
 
 def placement_total(mcq: float, writing: float | None) -> float | None:
-    """Điểm xếp trình độ = 0,7 × trắc nghiệm + 0,3 × bài viết (mục 3.9).
-
-    Chưa chấm bài viết → None, trạng thái "chờ chấm" (luồng thay thế 3a).
-    """
+    """Điểm xếp trình độ = 0,7 × trắc nghiệm + 0,3 × bài viết (mục 3.9)."""
     if writing is None:
         return None
     return round(0.7 * mcq + 0.3 * writing, 1)

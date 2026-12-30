@@ -166,12 +166,10 @@ def main() -> None:
     try:
         ensure_users_and_classes(db)
         ensure_demo_unit(db)
-        ensure_placement_content(db)
         print("Dữ liệu mẫu sẵn sàng:")
         print(f"  Quản trị : admin@truong.edu.vn / {SEED_PASSWORD}")
         print(f"  Giáo viên: gv.an@truong.edu.vn / {SEED_PASSWORD}")
         print("  Mã lớp   : 8A1X21 · 8A2X22 · 10A1X2")
-        print("  Placement: 25 câu (10 ngữ pháp, 8 đọc, 7 nghe)")
     finally:
         db.close()
 

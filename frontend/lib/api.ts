@@ -53,7 +53,6 @@ export type Me = {
   full_name: string;
   role: string;
   extra_roles?: string[];
-  cefr: string | null;
   home: string;
   unread?: number;
 };
@@ -73,9 +72,28 @@ export function mediaUrl(path: string | null | undefined): string {
   return `${API}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+export type UnitLessonItem = {
+  id: number;
+  code: string;
+  title: string;
+  skill: string;
+  percent: number;
+  seconds?: number;
+  duration_min?: number;
+  is_unit_test?: boolean;
+  question_count?: number;
+  qtypes?: string[];
+  has_audio?: boolean;
+  assigned_pending?: number;
+};
+
 export type UnitItem = {
-  id: number; code: string; title: string; percent: number;
-  lessons: { id: number; code: string; title: string; skill: string; percent: number }[];
+  id: number;
+  code: string;
+  title: string;
+  percent: number;
+  assigned_pending?: number;
+  lessons: UnitLessonItem[];
 };
 
 export type UnitsResponse = {
@@ -86,7 +104,7 @@ export type UnitsResponse = {
 
 export type LessonDetail = {
   id: number; code: string; title: string; skill: string; unit: string;
-  content: { objectives?: string[]; vocab?: { word: string; vi: string }[]; grammar?: string;
+  content: { objectives?: string[]; vocab?: { word: string; vi: string; ipa?: string }[]; grammar?: string;
              reading?: string; minutes?: number };
   transcript: string | null; audio_url: string | null;
   percent: number; seconds: number; question_count: number;

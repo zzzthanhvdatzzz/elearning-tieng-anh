@@ -187,6 +187,7 @@ def submit_writing(
 
 def teacher_queue(db: OrmSession, teacher: User) -> list[Submission]:
     """Hàng đợi chấm bài viết của lớp mình phụ trách (bài chờ lâu nhất lên trước)."""
+    from app.models import AssignmentRecipient
     from app.services.ownership import active_pair
 
     return list(
@@ -195,10 +196,17 @@ def teacher_queue(db: OrmSession, teacher: User) -> list[Submission]:
             .join(Assignment, Assignment.id == Submission.assignment_id)
             .join(Class, Class.id == Assignment.class_id)
             .join(Enrollment, active_pair())
+            .outerjoin(
+                AssignmentRecipient,
+                (AssignmentRecipient.assignment_id == Assignment.id)
+                & (AssignmentRecipient.student_id == Submission.student_id),
+            )
             .where(
                 Class.teacher_id == teacher.id,
                 Submission.status == "awaiting_teacher",
                 Assignment.kind == "writing",
+                Assignment.status == "published",
+                AssignmentRecipient.student_id.is_(None) | AssignmentRecipient.exempt.is_(False),
             )
             .order_by(Submission.submitted_at.asc(), Submission.id.asc())
         ).scalars()

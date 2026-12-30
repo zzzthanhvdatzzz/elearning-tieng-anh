@@ -1,5 +1,5 @@
 """Run the repository browser and HTTP acceptance suites against disposable loopback servers.
-Use the locked frontend build with BACKEND_URL=http://127.0.0.1:18765 and NEXT_TELEMETRY_DISABLED=1.
+Use the locked frontend build with BACKEND_URL=http://127.0.0.1:8015 and NEXT_TELEMETRY_DISABLED=1.
 Outputs go to --out; no existing DB, email, cloud store, account or browser profile is used.
 """
 import argparse
@@ -17,10 +17,10 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", required=True, type=Path)
-parser.add_argument("--only", choices=("both", "browser", "http", "v3"), default="both")
+parser.add_argument("--only", choices=("both", "browser", "http", "v3", "v4"), default="both")
 args = parser.parse_args()
 out = args.out.resolve(); out.mkdir(exist_ok=True, parents=True)
-api, web = "http://127.0.0.1:18765", "http://127.0.0.1:18766"
+api, web = "http://127.0.0.1:8015", "http://127.0.0.1:3015"
 env = {k: v for k, v in os.environ.items() if not k.startswith(("SMTP_", "AWS_", "POSTGRES_", "VERCEL", "PLAYWRIGHT_CDP", "NEXT_PUBLIC_"))}
 env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", DISABLE_JOBS="1", NEXT_TELEMETRY_DISABLED="1",
            BACKEND_URL=api, FRONTEND_ORIGIN=web, API_URL=api, PLAYWRIGHT_BASE_URL=web,
@@ -66,19 +66,19 @@ def wait(url, process):
 def start_servers(temp, *, browser, test_file="frontend/tests/language.test.cjs", log_name="browser.log"):
     # Refuse any occupied port. Never attach to or stop the user's running services.
     if browser:
-        api_port = 18765  # baked into the local production-frontend build
+        api_port = 8015  # baked into the local production-frontend build
     else:
         # Use a different ephemeral port; Windows can retain the browser suite's socket in TIME_WAIT.
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0)); api_port = s.getsockname()[1]
     local_api = f"http://127.0.0.1:{api_port}"
     env.update(API_URL=local_api, PLAYWRIGHT_API_URL=local_api, BACKEND_URL=local_api)
-    for port in ([api_port, 18766] if browser else [api_port]):
+    for port in ([api_port, 3015] if browser else [api_port]):
         with socket.socket() as s: s.bind(("127.0.0.1", port))
     env["DATABASE_URL"] = "sqlite:///" + (temp / "fixture.db").as_posix()
     env["EMAIL_OUT_DIR"] = str(temp / "outbox")
     run([sys.executable, "-m", "app.demo_data"], ("seed-browser.local" if browser else "seed-uat.local"))
-    run([sys.executable, "-c", "from app.jobs.weekly_email import run_weekly; run_weekly(send=False)"], "mail-dryrun.local")
+    run([sys.executable, "-c", "from app.jobs.monthly_email import run_monthly; run_monthly(send=False)"], "mail-dryrun.local")
     family = []
     try:
         shutdown_code = (
@@ -90,7 +90,7 @@ def start_servers(temp, *, browser, test_file="frontend/tests/language.test.cjs"
         )
         for cmd, url in [([sys.executable, "-c", shutdown_code, str(api_port)], local_api+"/health"),
                          *([([shutil.which("node"), "frontend/node_modules/next/dist/bin/next", "start", "frontend",
-                              "--hostname", "127.0.0.1", "-p", "18766"], web+"/login")] if browser else [])]:
+                              "--hostname", "127.0.0.1", "-p", "3015"], web+"/login")] if browser else [])]:
             p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=hidden)
@@ -115,6 +115,9 @@ def start_servers(temp, *, browser, test_file="frontend/tests/language.test.cjs"
 with disposable() as b, disposable() as u:
     if args.only == "v3":
         browser_ret = start_servers(Path(b), browser=True, test_file="frontend/tests/v3_ui.test.cjs", log_name="v3-ui.log")
+        uat_ret = None
+    elif args.only == "v4":
+        browser_ret = start_servers(Path(b), browser=True, test_file="frontend/tests/v4_e2e.test.cjs", log_name="v4-e2e.log")
         uat_ret = None
     else:
         browser_ret = start_servers(Path(b), browser=True) if args.only != "http" else None

@@ -27,12 +27,11 @@
   <h2>Bảng tổng hợp</h2>
   {% if report.rows %}
     <table class="table">
-      <thead><tr><th>Học sinh</th><th>CEFR</th><th>Bài đã nộp</th><th>Điểm TB</th><th>Phút học</th></tr></thead>
+      <thead><tr><th>Học sinh</th><th>Bài đã nộp</th><th>Điểm TB</th><th>Phút học</th></tr></thead>
       <tbody>
         {% for r in report.rows %}
           <tr>
             <td><a href="/reports/student/{{ r.student.id }}">{{ r.student.full_name or r.student.email }}</a></td>
-            <td>{{ r.student.cefr_level or "—" }}</td>
             <td>{{ r.attempts }}</td>
             <td>{% if r.needs_help %}<span class="wrong">{{ r.avg }}</span>{% else %}{{ r.avg if r.avg is not none else "—" }}{% endif %}</td>
             <td>{{ r.minutes }}</td>

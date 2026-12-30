@@ -13,9 +13,7 @@ from app.db import get_db
 from app.models import Lesson, Submission, User
 from app.routers.api import api_user
 from app.services import admin as admin_svc
-from app.services import badges as badges_svc
 from app.services import object_storage
-from app.services import parent as parent_svc
 from app.services import report as report_svc
 from app.services import speaking as speaking_svc
 from app.services.security import has_role, parse_extra_roles
@@ -155,77 +153,6 @@ def speaking_delete_audio(submission_id: int, user: User = Depends(role_only("st
 # ------------------------------------------------------------------ phụ huynh
 
 
-@router.get("/parent/children")
-def parent_children(user: User = Depends(role_only("parent")), db: OrmSession = Depends(get_db)):
-    links = parent_svc.visible_links(db, user)
-    out = []
-    for link in links:
-        student = db.get(User, link.student_id)
-        out.append({"student_id": link.student_id,
-                    "name": (student.full_name or student.email) if student else "",
-                    "status": link.status})
-    return {"items": out}
-
-
-@router.post("/parent/link")
-def parent_link(payload: dict = Body(...), user: User = Depends(role_only("parent")),
-                db: OrmSession = Depends(get_db)):
-    _, error = parent_svc.request_link(db, user, str(payload.get("invite_code", "")))
-    if error:
-        raise HTTPException(status_code=409, detail=error)
-    return {"ok": True, "status": "pending"}
-
-
-@router.delete("/parent/link/{student_id}", dependencies=[Depends(role_only("parent"))])
-def deny_parent_revocation(student_id: int):
-    raise HTTPException(status_code=403, detail=parent_svc.REVOKE_STAFF_ONLY)
-
-
-@router.get("/staff/parent-links")
-def staff_parent_links(user: User = Depends(role_only("teacher", "admin")), db: OrmSession = Depends(get_db)):
-    def row(r):
-        parent = r["parent"]
-        return {"id": r["link"].id, "student": r["student"].full_name or r["student"].email,
-                "klass": r["klass"].name if r["klass"] else None,
-                "parent": (parent.full_name or parent.email) if parent else "",
-                "parent_email": parent.email if parent else ""}
-
-    return {
-        "items": [row(r) for r in parent_svc.approved_for_staff(db, user)],
-        "requests": [row(r) for r in parent_svc.pending_for_teacher(db, user)] if has_role(user, "teacher") else None,
-    }
-
-
-@router.post("/staff/parent-links/{link_id}/revoke")
-def staff_revoke_parent_link(
-    link_id: int, user: User = Depends(role_only("teacher", "admin")), db: OrmSession = Depends(get_db),
-):
-    if not parent_svc.revoke(db, user, link_id):
-        raise HTTPException(status_code=404, detail="Không tìm thấy liên kết phụ huynh.")
-    return {"ok": True}
-
-
-@router.get("/parent/report/{student_id}")
-def parent_report(student_id: int, user: User = Depends(role_only("parent")),
-                  db: OrmSession = Depends(get_db)):
-    if not parent_svc.can_view(db, user, student_id):
-        raise HTTPException(status_code=403, detail="Chưa được duyệt xem báo cáo của học sinh này")
-    student = db.get(User, student_id)
-    if student is None:
-        raise HTTPException(status_code=404, detail="Không tìm thấy học sinh")
-    r = report_svc.student_report(db, student)
-    return {
-        "student": {"id": student.id, "name": student.full_name or student.email,
-                    "cefr": student.cefr_level},
-        "minutes": r["minutes"], "skills": r["skills"],
-        "weakest": r["weakest"], "submitted": r["submitted_assignments"],
-        "submitted_assignments": r["submitted_assignments"], "attempts": r["attempts"],
-        "overdue_missing": r["overdue_missing"],
-        "videos": r.get("videos"),
-        "weekly": r["weekly"],
-    }
-
-
 @router.get("/reports/student/{student_id}")
 def student_report(student_id: int, user: User = Depends(api_user),
                    db: OrmSession = Depends(get_db)):
@@ -251,14 +178,12 @@ def student_report(student_id: int, user: User = Depends(api_user),
         scope=active_class(db,student_id).id
     r = report_svc.student_report(db, student,class_id=scope)
     return {
-        "student": {"id": student.id, "name": student.full_name or student.email,
-                    "cefr": student.cefr_level},
+        "student": {"id": student.id, "name": student.full_name or student.email},
         "minutes": r["minutes"], "skills": r["skills"], "weakest": r["weakest"],
         "submitted_assignments": r["submitted_assignments"], "attempts": r["attempts"],
         "overdue_missing": r["overdue_missing"],
         "videos": r.get("videos"),
         "weekly": r["weekly"],
-        "badges": badges_svc.badges_for_student(db, student.id) if scope is None else [],
         "recent": [{"title": x["assignment"].title, "score": x["submission"].final_score,
                     "late_days": x["submission"].late_days, "attempt_no": x["submission"].attempt_no,
                     "is_self": x["assignment"].source == "self",
@@ -375,7 +300,8 @@ def admin_import(lesson_id: int = Body(...), user: User = Depends(role_only("adm
 
 
 @router.post("/admin/import-upload")
-def admin_import_upload(lesson_id: int = 0, file: UploadFile | None = File(None),
+def admin_import_upload(lesson_id: int = 0, dry_run: bool = False, review_status: str = "approved",
+                        file: UploadFile | None = File(None),
                         user: User = Depends(role_only("admin")),
                         db: OrmSession = Depends(get_db)):
     lesson = db.get(Lesson, lesson_id) if lesson_id else None
@@ -388,5 +314,5 @@ def admin_import_upload(lesson_id: int = 0, file: UploadFile | None = File(None)
         raise HTTPException(413,"File Excel vượt quá 5 MB")
     if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(status_code=422, detail="Chỉ nhận file .xlsx")
-    result = admin_svc.import_questions(db, lesson, data)
-    return {"added": result["added"], "errors": result["errors"]}
+    result = admin_svc.import_questions(db, lesson, data, dry_run=dry_run, review_status=review_status)
+    return result

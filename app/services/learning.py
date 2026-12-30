@@ -44,7 +44,7 @@ def units_for_student(db: OrmSession, student: User) -> list[dict]:
     out = []
     for unit in units:
         lessons = list(
-            db.execute(select(Lesson).where(Lesson.unit_id == unit.id).order_by(Lesson.order_no)).scalars()
+            db.execute(select(Lesson).where(Lesson.unit_id == unit.id, Lesson.review_status == "approved").order_by(Lesson.order_no)).scalars()
         )
         items = []
         done = 0
@@ -84,7 +84,7 @@ def lesson_detail(db: OrmSession, student: User, lesson_id: int) -> dict | None:
     Chặn ở service, không tin vào id do client gửi (chống IDOR — NFR3).
     """
     lesson = db.get(Lesson, lesson_id)
-    if lesson is None:
+    if lesson is None or lesson.review_status != "approved":
         return None
     grade = student_grade(db, student)
     if grade is None:
@@ -110,7 +110,7 @@ def lesson_detail(db: OrmSession, student: User, lesson_id: int) -> dict | None:
         "content": content,
         "percent": p.percent if p else 0,
         "seconds": p.seconds if p else 0,
-        "question_count": len(lesson.questions),
+        "question_count": len(lesson.approved_questions),
         "sections": dict(db.execute(select(SectionStudyTime.section, SectionStudyTime.seconds).where(
             SectionStudyTime.student_id == student.id, SectionStudyTime.lesson_id == lesson_id)).all()),
     }
@@ -182,10 +182,6 @@ def add_progress(
 
     db.commit()
     db.refresh(row)
-    if row.percent >= 100:
-        from app.services import badges
-
-        badges.evaluate_badges(db, student)
     return {"percent": row.percent, "seconds": row.seconds}
 
 

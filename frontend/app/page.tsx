@@ -11,7 +11,6 @@ export default function Home() {
   const { t } = useLanguage();
   const router = useRouter();
 
-  // Render trang giới thiệu ngay trong HTML; nếu đã có phiên thì mới chuyển hướng.
   useEffect(() => {
     api<Me>("/api/me")
       .then((me) => router.replace(me.home))
@@ -21,48 +20,42 @@ export default function Home() {
   return (
     <>
       <section className="meadow">
-        <h1>{t("Học tiếng Anh") + " "}<em>{t("qua bốn kỹ năng.")}</em></h1>
-        <p>{t("Hệ thống luyện nghe – nói – đọc – viết cho học sinh THCS và THPT. Bài tập chấm ngay, giáo viên chấm bài viết theo rubric, phụ huynh nhận báo cáo tuần.")}</p>
-        <p className="cta">
+        <h1>{t("Học tiếng Anh qua bốn kỹ năng.")}</h1>
+        <p>{t("Học tiếng Anh theo từng Unit, luyện bốn kỹ năng và nhận phản hồi từ giáo viên.")}</p>
+        <div className="cta">
           <Link className="btn" href="/login">{t("Đăng nhập")}</Link>
-          <Link href="/register">{t("Đăng ký bằng mã lớp →")}</Link>
-        </p>
+          <Link href="/register">{t("Đăng ký tài khoản")}</Link>
+        </div>
       </section>
 
       <div className="steps">
         <div className="card step">
           <span className="step-no">1</span>
-          <strong>{t("Kiểm tra đầu vào")}</strong>
-          <p className="muted">{t("25 câu trắc nghiệm + một bài viết. Hệ thống đề xuất trình độ A1–B2, giáo viên xác nhận.")}</p>
+          <strong>{t("Tham gia lớp")}</strong>
+          <p className="muted">{t("Dùng mã lớp giáo viên cung cấp để mở ngay bài học và ôn từ vựng.")}</p>
         </div>
         <div className="card step">
           <span className="step-no">2</span>
-          <strong>{t("Học và luyện mỗi ngày")}</strong>
-          <p className="muted">{t("Lộ trình theo Unit của sách. Trắc nghiệm chấm trong vài giây, bài viết và bài nói do giáo viên chấm.")}</p>
+          <strong>{t("Học bài và làm bài giao")}</strong>
+          <p className="muted">{t("Học liệu theo Unit kèm tệp âm thanh nghe, trắc nghiệm chấm ngay và bài viết, bài nói giáo viên chấm.")}</p>
         </div>
         <div className="card step">
           <span className="step-no">3</span>
-          <strong>{t("Nhìn thấy kết quả")}</strong>
-          <p className="muted">{t("Học sinh thấy kỹ năng nào còn yếu; giáo viên thấy em nào cần giúp; phụ huynh nhận báo cáo tuần.")}</p>
+          <strong>{t("Theo dõi tiến độ rõ ràng")}</strong>
+          <p className="muted">{t("Theo dõi bài cần nộp, điểm và nhận xét. Gia đình nhận báo cáo tháng qua email đã xác nhận.")}</p>
         </div>
       </div>
 
-      <div className="card">
-        <h2>{t("Dành cho ai")}</h2>
+      <section className="card">
+        <h2>{t("Học tập và đồng hành")}</h2>
         <ul className="lesson-list">
-          <li><b>{t("Học sinh")}</b>{" " + t("— học bài có audio, luyện tập chấm ngay, ghi âm bài nói, xem điểm và phản hồi.")}</li>
-          <li><b>{t("Giáo viên")}</b>{" " + t("— tạo lớp, giao bài có hạn, chấm bài viết theo 4 tiêu chí, xem báo cáo lớp.")}</li>
-          <li><b>{t("Phụ huynh")}</b>{" " + t("— liên kết với tài khoản của con (giáo viên duyệt), xem báo cáo tuần.")}</li>
-          <li><b>{t("Quản trị")}</b>{" " + t("— quản lý tài khoản, ngân hàng câu hỏi, import đề từ Excel.")}</li>
+          <li><b>{t("Học sinh")}</b> {t("học bài có tệp âm thanh, làm bài giao đúng hạn, ghi âm bài nói và xem nhận xét.")}</li>
+          <li><b>{t("Giáo viên")}</b> {t("tạo lớp, giao đề có xem trước, chấm rubric 4 tiêu chí, xử lý gia hạn và xuất bảng điểm.")}</li>
+          <li><b>{t("Phụ huynh")}</b> {t("xác nhận email để nhận báo cáo tháng, không cần đăng nhập.")}</li>
+          <li><b>{t("Quản trị")}</b> {t("quản lý tài khoản, học liệu, import câu hỏi từ Excel và nhật ký thao tác.")}</li>
         </ul>
-      </div>
+      </section>
 
-      <div className="card limits">
-        <h2>{t("Giới hạn của bản này")}</h2>
-        <p className="muted">{t("Đây là sản phẩm bài tập lớn của Nhóm 05: nội dung mẫu gồm 4 Unit, chưa có ứng dụng di động, chưa chấm nói tự động bằng AI, và audio bài nghe đang được nhóm Nội dung bổ sung.")}</p>
-      </div>
-
-      <p className="muted" style={{ textAlign: "center", marginTop: "1.5rem" }}>{t("Phụ huynh chưa có tài khoản?") + " "}<Link href="/login">{t("Đăng nhập")}</Link>{" " + t("rồi dùng mục liên kết, hoặc xem hướng dẫn trong báo cáo tuần.")}</p>
     </>
   );
 }

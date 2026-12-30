@@ -10,7 +10,6 @@ def main() -> None:
     from app import content_pack
     from app.db import SessionLocal, engine
     from app.models import Unit, User
-    from app.seed import ensure_placement_content
     from app.services.admin import create_user
     from app.services import object_storage
 
@@ -41,7 +40,6 @@ def main() -> None:
         connection.execute(text("SELECT pg_advisory_xact_lock(54027702)"))
         command.upgrade(Config("alembic.ini"), "head")
         with SessionLocal() as db:
-            ensure_placement_content(db)
             if db.scalar(select(Unit.id).where(Unit.grade > 0).limit(1)) is None:
                 print(content_pack.ensure_content(db))
             email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()

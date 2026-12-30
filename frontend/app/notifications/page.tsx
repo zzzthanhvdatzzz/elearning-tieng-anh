@@ -40,7 +40,7 @@ export default function Notifications() {
       <div className="row-between">
         <h1>{t("Thông báo")}</h1>
         {items.some((n) => !n.is_read) && (
-          <button className="btn ghost" onClick={markAll}>{t("Đánh dấu tất cả đã đọc")}</button>
+          <button className="btn ghost sm" onClick={markAll}>{t("Đánh dấu tất cả đã đọc")}</button>
         )}
       </div>
       {items.length === 0 ? (
@@ -50,12 +50,16 @@ export default function Notifications() {
           <ul className="notice-list">
             {items.map((item) => {
               const { title, body } = localizeNotification(language, item.title, item.body);
+              const isResultNotice = /trả điểm|đã chấm|điểm/i.test(item.title);
+              const href = item.assignment_id
+                ? (isResultNotice ? `/assignments/${item.assignment_id}/result` : `/assignments?highlight=${item.assignment_id}`)
+                : null;
               return (
                 <li key={item.id} className={item.is_read ? "read" : "unread"}>
                   <div><b>{title}</b>{!item.is_read && <span className="pill">{t("mới")}</span>}</div>
-                  {body && <p>{body}</p>}
-                  {item.assignment_id && (
-                    <p><Link href="/assignments">{t("Mở bài được giao →")}</Link></p>
+                  {body && <p style={{ whiteSpace: "pre-line" }}>{body}</p>}
+                  {href && (
+                    <p><Link href={href}>{isResultNotice ? t("Xem kết quả bài này →") : t("Mở đúng bài được giao →")}</Link></p>
                   )}
                   <em>{timestamp(item.at)}</em>
                 </li>

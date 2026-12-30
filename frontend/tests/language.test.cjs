@@ -22,8 +22,7 @@ after(async () => {
 async function visit(testContext, path, options) {
   const context = await browser.newContext({ baseURL: webOrigin, ...options });
   testContext.after(() => context.close());
-  // The harness serves fixtures on loopback; do not contact embedded external media or analytics.
-  await context.route(/^https?:\/\//, route => {
+  await context.route(/^https?:\/\//, (route) => {
     const host = new URL(route.request().url()).hostname;
     return ["localhost", "127.0.0.1", "[::1]"].includes(host) ? route.continue() : route.abort();
   });
@@ -44,19 +43,11 @@ async function logIn(page, password, email = studentEmail) {
   await page.getByRole("button", { name: /^(Sign in|Đăng nhập)$/ }).click();
 }
 
-async function register(page, { email, fullName, joinCode }) {
-  const isStudent = Boolean(joinCode);
-  if (!isStudent) {
-    await page.getByRole("tab", { name: "Phụ huynh", exact: true }).click();
-  }
+async function registerStudent(page, { email, fullName, joinCode }) {
   await page.getByLabel("Họ và tên", { exact: true }).fill(fullName);
   await page.getByLabel("Email", { exact: true }).fill(email);
-  if (isStudent) {
-    await page.getByLabel("Mã lớp", { exact: true }).fill(joinCode);
-  }
-  const submit = page.getByRole("button", {
-    name: isStudent ? "Tạo tài khoản học sinh" : "Tạo tài khoản phụ huynh", exact: true,
-  });
+  await page.getByLabel("Mã lớp", { exact: true }).fill(joinCode);
+  const submit = page.getByRole("button", { name: "Tạo tài khoản học sinh", exact: true });
   const confirmation = page.getByLabel("Nhập lại mật khẩu", { exact: true });
   await page.getByLabel("Mật khẩu (tối thiểu 8 ký tự)", { exact: true }).fill(demoPassword);
   assert.equal(await submit.isDisabled(), true);
@@ -66,7 +57,7 @@ async function register(page, { email, fullName, joinCode }) {
   await confirmation.fill(demoPassword);
   assert.equal(await submit.isEnabled(), true);
   await submit.click();
-  await page.waitForURL(isStudent ? "**/placement" : "**/parent");
+  await page.waitForURL("**/dashboard");
 }
 
 test("language persists across login, navigation, reload and logout in one browser", { timeout: 60_000 }, async (t) => {
@@ -80,6 +71,8 @@ test("language persists across login, navigation, reload and logout in one brows
   await page.waitForURL("**/units");
   await page.reload();
   await page.getByRole("heading", { name: "Learning path", exact: true }).waitFor();
+  // PR #17 ProgressRing is visible on Unit cards
+  assert.ok((await page.getByRole("progressbar").count()) >= 1);
   await page.waitForFunction(() => document.title === "Learn English Online — Group 05");
   assert.equal(await page.locator(languageSelector).inputValue(), "en");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -133,46 +126,23 @@ test("changing language during practice retains the answer and lesson content", 
   assert.equal(await page.locator("legend").first().textContent(), originalQuestion);
 });
 
-test("saved system notifications and badge names change language together", { timeout: 60_000 }, async (t) => {
+test("saved assignment notifications switch language in the list and bell", { timeout: 60_000 }, async (t) => {
   const page = await visit(t, "/login");
   await logIn(page, demoPassword);
   await page.waitForURL("**/dashboard");
   await page.goto("/notifications");
   const list = page.locator(".notice-list");
-  await list.getByText("Nhận huy hiệu mới: Hoàn thành kiểm tra đầu vào", { exact: true }).waitFor();
+  await list.getByText(/^Bài mới:/).first().waitFor();
   await selectLanguage(page, "en");
-  await list.getByText("New badge: Placement test completed", { exact: true }).waitFor();
-});
-
-test("the parent's saved weekly report switches language in the list and notification bell", { timeout: 60_000 }, async (t) => {
-  const page = await visit(t, "/login");
-  await logIn(page, demoPassword, "phuhuynh.demo@truong.edu.vn");
-  await page.waitForURL("**/dashboard");
-  await page.goto("/notifications");
-
-  const viTitle = /^\[Học tiếng Anh\] Báo cáo tuần \d{4}-W\d{2} — Nguyễn Minh Anh$/;
-  const enTitle = /^\[Learn English\] Weekly report \d{4}-W\d{2} — Nguyễn Minh Anh$/;
-  const list = page.locator(".notice-list");
-  await list.getByText(viTitle).waitFor();
-  await list.getByText(/Thời gian học: \d+ phút/).waitFor();
-
-  await selectLanguage(page, "en");
-  await list.getByText(enTitle).waitFor();
-  await list.getByText(/Study time: \d+ min/).waitFor();
-  await list.getByText("No submissions were graded during the reporting week.").waitFor();
-
+  await list.getByText(/^New assignment:/).first().waitFor();
   await page.getByRole("button", { name: /^Notifications \(\d+ unread\)$/ }).click();
   const bell = page.getByRole("dialog");
-  await bell.getByText(enTitle).waitFor();
-  await bell.getByText(/Study time: \d+ min/).waitFor();
-
+  await bell.getByText(/^New assignment:/).first().waitFor();
   await selectLanguage(page, "vi");
-  await list.getByText(viTitle).waitFor();
-  await bell.getByText(viTitle).waitFor();
-  await bell.getByText(/Thời gian học: \d+ phút/).waitFor();
+  await bell.getByText(/^Bài mới:/).first().waitFor();
 });
 
-test("assignment actions follow the attempt count on the selected assignment", { timeout: 60_000 }, async (t) => {
+test("assignment actions follow the attempt count and PR #15 locks review until final attempt", { timeout: 60_000 }, async (t) => {
   const teacher = await visit(t, "/login");
   await logIn(teacher, demoPassword, "gv.an@truong.edu.vn");
   await teacher.waitForURL("**/dashboard");
@@ -286,17 +256,18 @@ test("invitation practice displays Track 4 and its passage before the correspond
   await page.getByText(/In dialogue 1 \(Track 4\)/).waitFor();
 });
 
-test("grade 10 placement and practice show the reading and listening materials", { timeout: 60_000 }, async (t) => {
+test("grade 10 student registers with password confirmation, sees materials, and placement is removed", { timeout: 60_000 }, async (t) => {
   const page = await visit(t, "/register");
-  const request = page.context().request;
-  await register(page, {
-    email: `curriculum-${Date.now()}@example.invalid`, fullName: "Curriculum Test Student", joinCode: "10A1X2",
+  assert.equal(await page.getByRole("tab", { name: "Phụ huynh" }).count(), 0);
+  await registerStudent(page, {
+    email: `curriculum-${Date.now()}@example.invalid`,
+    fullName: "Curriculum Test Student",
+    joinCode: "10A1X2",
   });
 
-  await page.getByText(/^Duong Lam is an ancient village/).waitFor();
-  await page.getByText("What is the main topic of the passage?", { exact: false }).waitFor();
-  await page.locator('audio[src$="/placement-listening.mp3"]').waitFor();
-  assert.equal(await page.getByRole("radio").count(), 100);
+  const request = page.context().request;
+  const plResp = await request.get(`${apiOrigin}/api/placement`);
+  assert.equal(plResp.status(), 404);
 
   const units = await request.get(`${apiOrigin}/api/units`);
   assert.ok(units.ok());
@@ -318,40 +289,19 @@ test("grade 10 placement and practice show the reading and listening materials",
   }
 });
 
-test("student invites a parent, the teacher approves, and the administrator can revoke", {timeout: 60_000}, async t => {
+test("student family email settings has no legacy parent account code UI", { timeout: 60_000 }, async (t) => {
   const student = await visit(t, "/login");
   await logIn(student, demoPassword);
   await student.waitForURL("**/dashboard");
-  const email = `parent-ui-${Date.now()}@example.invalid`;
-  const parent = await visit(t, "/register");
-  await register(parent, { email, fullName: "Synthetic UI" });
-  await student.getByRole("link", {name: "Mời phụ huynh", exact: true}).click();
-  await student.getByLabel("Email phụ huynh").fill(email);
-  await student.getByRole("button", {name: "Tạo mã mời"}).click();
-  const code = await student.getByRole("status").locator("code").innerText();
-  assert.equal(await student.getByRole("button", {name: /Huỷ mã|Huỷ liên kết/}).count(), 0);
-  await parent.goto("/parent");
-  await parent.getByLabel("Mã mời của học sinh").fill(code);
-  await parent.getByRole("button", {name: "Gửi yêu cầu liên kết"}).click();
-  await parent.getByText("(chờ duyệt)", {exact: true}).waitFor();
-  assert.equal(await parent.getByRole("button", {name: "Huỷ liên kết", exact: true}).count(), 0);
-
-  const teacher = await visit(t, "/login");
-  await logIn(teacher, demoPassword, "gv.an@truong.edu.vn");
-  await teacher.waitForURL("**/dashboard");
-  await teacher.getByRole("link", {name: "Phụ huynh", exact: true}).click();
-  const requestRow = teacher.getByRole("region", {name: "Yêu cầu liên kết phụ huynh"})
-    .getByRole("row").filter({hasText: email});
-  await requestRow.getByRole("button", {name: "Duyệt", exact: true}).click();
-  await teacher.getByRole("region", {name: "Liên kết đã duyệt"})
-    .getByRole("row").filter({hasText: email}).getByRole("button", {name: "Huỷ liên kết", exact: true}).waitFor();
-
-  const admin = await visit(t, "/login");
-  await logIn(admin, demoPassword, "admin@truong.edu.vn");
-  await admin.waitForURL("**/dashboard");
-  await admin.getByRole("link", {name: "Phụ huynh", exact: true}).click();
-  await admin.getByRole("row").filter({hasText: email}).getByRole("button", {name: "Huỷ liên kết", exact: true}).click();
-  await admin.getByText("Đã huỷ quyền liên kết.", {exact: true}).waitFor();
-  await parent.reload();
-  await parent.getByText("Chưa có liên kết nào.", {exact: true}).waitFor();
+  const regParent = await student.context().request.post(`${apiOrigin}/api/auth/register-parent`, {
+    headers: { "X-Requested-With": "fetch" },
+    data: { email: `parent-ui-${Date.now()}@example.invalid`, full_name: "Removed", password: demoPassword, password_confirmation: demoPassword },
+  });
+  assert.equal(regParent.status(), 404);
+  await student.getByRole("link", { name: "Email phụ huynh nhận báo cáo tháng" }).click();
+  await student.waitForURL("**/settings/parent-link");
+  await student.getByRole("heading", { name: "Email phụ huynh nhận báo cáo tháng" }).waitFor();
+  assert.equal(await student.getByText("Tùy chọn chuyển đổi").count(), 0);
+  await selectLanguage(student, "en");
+  await student.getByRole("heading", { name: "Parent email for monthly reports" }).waitFor();
 });

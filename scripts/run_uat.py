@@ -206,39 +206,55 @@ def main() -> int:
     record("GV-08b", "Xuất CSV mở được, có tiêu đề", st == 200 and b"Email" in csv_body,
            f"{st} {len(csv_body)} bytes")
 
-    # ---------------------------------------------------------------- 3. phụ huynh
-    p = Client()
-    pemail = f"uat.parent.{int(time.time())}@truong.edu.vn"
-    st, _ = p.request("/api/auth/register-parent", {"email": pemail, "password": PASSWORD, "password_confirmation": PASSWORD,
-                                                    "full_name": "PH UAT"})
-    record("PH-01a", "Phụ huynh tự đăng ký", st == 200, f"{st}")
+    # ---------------------------------------------------------------- 3. V5: bỏ đầu vào/huy hiệu/tài khoản PH; dùng email gia đình 3 bước & tóm tắt từ vựng IPA
+    st_pl, _ = c.request("/api/placement")
+    st_pr, _ = Client().request("/api/auth/register-parent", {"email": "legacy@truong.edu.vn", "password": PASSWORD, "full_name": "PH"})
+    st_dash, dash_body = c.json("/api/dashboard")
+    record("V5-01", "Đã gỡ kiểm tra đầu vào, tài khoản phụ huynh cũ và huy hiệu",
+           st_pl == 404 and st_pr == 404 and st_dash == 200 and "badges" not in dash_body and "cefr" not in dash_body,
+           f"placement={st_pl} register-parent={st_pr} dash={st_dash}")
 
-    st, invitation = c.json("/api/student/parent-invitations", data={"parent_email": pemail})
-    record("ST-03", "Học sinh tạo mã cho đúng tài khoản phụ huynh", st == 200 and bool(invitation.get("code")), str(st))
-    st, _ = p.request("/api/parent/link", {"invite_code": invitation.get("code", "")})
-    record("PH-01b", "Gửi yêu cầu liên kết", st == 200, f"{st}")
+    unit0_id = units["units"][0]["id"]
+    st_u, unit_detail = c.json(f"/api/units/{unit0_id}")
+    vocab_list = unit_detail.get("vocabulary", [])
+    record("V5-02", "Tổng quan Unit có tóm tắt từ vựng kèm phiên âm IPA",
+           st_u == 200 and len(vocab_list) >= 30 and all(bool(w.get("ipa")) for w in vocab_list),
+           f"{st_u} {len(vocab_list)} từ")
 
-    st, ch = p.json("/api/parent/children")
-    ch_items = ch.get("items", [])
-    pending_child = next((x for x in ch_items if x["status"] == "pending"), None)
-    record("PH-01c", "Trạng thái chờ duyệt", pending_child is not None,
-           f"{[x['status'] for x in ch_items]}")
+    pemail = f"uat.family.{int(time.time())}@truong.edu.vn"
+    st, prop = c.json("/api/student/family-contact", data={"email": pemail, "parent_name": "PH UAT", "relation": "Mẹ"})
+    record("PH-01a", "Học sinh đề xuất email phụ huynh (không cần tạo tài khoản PH)",
+           st == 200 and prop.get("status") == "pending_teacher", f"{st} status={prop.get('status')}")
 
-    st, rep = p.json(f"/api/parent/report/{(pending_child or {}).get('student_id', 0)}")
-    record("PH-02", "Chưa duyệt thì không xem được báo cáo (BR3)", st == 403, f"{st}")
+    st, fc_list = t.json(f"/api/teacher/classes/{cls8['id']}/family-contacts")
+    mine = next((x for x in fc_list.get("items", []) if x.get("email") == pemail), None)
+    record("PH-01b", "Giáo viên thấy đề xuất email gia đình chờ đối chiếu",
+           st == 200 and mine is not None and mine.get("status") == "pending_teacher",
+           f"{st} status={(mine or {}).get('status')}")
 
-    st, reqs = t.json("/api/teacher/parent-requests")
-    mine = next((r for r in reqs["items"] if "UAT" in r["student"]), None)
-    if mine:
-        st, _ = t.request(f"/api/teacher/parent-requests/{mine['id']}", {"approve": True})
-        record("PH-03a", "Giáo viên duyệt liên kết", st == 200, f"{st}")
-        sid = pending_child["student_id"]
-        st, rep = p.json(f"/api/parent/report/{sid}")
-        record("PH-03b", "Sau khi duyệt xem được báo cáo",
-               st == 200 and "skills" in rep, f"{st} phút học={rep.get('minutes')}")
-        t.request(f"/api/staff/parent-links/{mine['id']}/revoke", {})
-        st2, _ = p.json(f"/api/parent/report/{sid}")
-        record("PH-04", "Huỷ liên kết thì mất quyền ngay", st2 == 403, f"{st2}")
+    if mine and mine.get("contact_id"):
+        st, app_res = t.json(f"/api/teacher/classes/{cls8['id']}/family-contacts/{mine['contact_id']}/approve", data={})
+        confirm_url = app_res.get("confirm_url", "")
+        token = urllib.parse.parse_qs(urllib.parse.urlparse(confirm_url).query).get("token", [""])[0]
+        record("PH-02", "Giáo viên duyệt sinh liên kết xác nhận trung tính cho phụ huynh",
+               st == 200 and bool(token), f"{st} has_token={bool(token)}")
+
+        pub = Client()
+        st_info, info = pub.json(f"/api/family/public/verify?token={urllib.parse.quote(token)}")
+        st_ok, conf = pub.json("/api/family/public/confirm", data={"token": token})
+        record("PH-03", "Phụ huynh xác nhận không cần đăng nhập → chuyển trạng thái verified",
+               st_info == 200 and st_ok == 200 and conf.get("ok") is True, f"info={st_info} confirm={st_ok}")
+
+        st_prev, prev = t.json(f"/api/teacher/classes/{cls8['id']}/monthly-preview")
+        record("PH-04", "Xem trước báo cáo tháng gia đình có nội dung học tập",
+               st_prev == 200 and bool((prev.get("sample") or {}).get("subject")),
+               f"{st_prev} eligible={prev.get('eligible')}")
+
+        st_pause, _ = c.json("/api/student/family-contact/pause", data={})
+        st_cur, cur = c.json("/api/student/family-contact")
+        record("PH-05", "Học sinh tạm dừng nhận báo cáo tháng có hiệu lực ngay",
+               st_pause == 200 and cur.get("contact", {}).get("status") == "paused",
+               f"pause={st_pause} status={cur.get('contact', {}).get('status')}")
 
     # ---------------------------------------------------------------- 4. quản trị
     a = Client()

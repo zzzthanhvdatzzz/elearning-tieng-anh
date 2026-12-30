@@ -254,7 +254,7 @@ def grade_placement(
     if student is not None:
         student.cefr_level = final_level
 
-    from app.services import audit, badges, notify
+    from app.services import audit, notify
 
     audit.log(db, teacher, "grade", f"submission:{submission.id}",
               f"placement · CEFR {final_level} · cuối {total}")
@@ -262,8 +262,6 @@ def grade_placement(
                 f"Trình độ CEFR: {final_level} ({total}/10).")
     db.commit()
     db.refresh(submission)
-    if student is not None:
-        badges.evaluate_badges(db, student)
     return student, None
 
 

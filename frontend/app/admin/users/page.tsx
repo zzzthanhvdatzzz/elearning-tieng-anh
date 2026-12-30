@@ -18,7 +18,7 @@ type Row = {
 };
 
 const LABEL: Record<string, string> = {
-  student: "Học sinh", teacher: "Giáo viên", parent: "Phụ huynh", admin: "Quản trị",
+  student: "Học sinh", teacher: "Giáo viên", admin: "Quản trị",
 };
 
 export default function AdminUsersPage() {
@@ -27,8 +27,10 @@ export default function AdminUsersPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [filter, setFilter] = useState({ role: "", q: "" });
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [form, setForm] = useState({ email: "", full_name: "", role: "teacher", password: "" });
-  const [pwMap, setPwMap] = useState<Record<number, string>>({});
+  const [newPassword, setNewPassword] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
@@ -49,8 +51,10 @@ export default function AdminUsersPage() {
       else setError("Lỗi tải danh sách tài khoản");
     }
   }
-  useEffect(() => { load(); }, [filter.role, filter.q, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [filter.role, filter.q, page]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setPage(1); }, [filter.role, filter.q]);
+
+  const selected = rows?.find((u) => u.id === selectedId) ?? null;
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -59,24 +63,32 @@ export default function AdminUsersPage() {
       await api("/api/admin/users", { method: "POST", body: JSON.stringify(form) });
       setFlash("Đã tạo tài khoản.");
       setForm({ email: "", full_name: "", role: "teacher", password: "" });
-      load();
+      setShowCreate(false);
+      await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Tạo tài khoản thất bại");
     }
   }
 
-  async function toggle(id: number) {
-    setError(""); setFlash("");
+  async function toggle(u: Row) {
+    const msg = u.active
+      ? t("Khoá tài khoản {1} ({2})?", u.full_name || u.email, u.email)
+      : t("Mở khoá tài khoản {1} ({2})?", u.full_name || u.email, u.email);
+    if (!confirm(msg)) return;
+    setError(""); setFlash(""); setBusyId(u.id);
     try {
-      await api(`/api/admin/users/${id}/toggle`, { method: "POST" });
-      load();
+      await api(`/api/admin/users/${u.id}/toggle`, { method: "POST" });
+      setFlash(u.active ? t("Đã khoá tài khoản {1}.", u.email) : t("Đã mở khoá tài khoản {1}.", u.email));
+      await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Thao tác thất bại");
+    } finally {
+      setBusyId(null);
     }
   }
 
   async function resetPassword(u: Row) {
-    const nextPw = (pwMap[u.id] ?? "").trim();
+    const nextPw = newPassword.trim();
     if (nextPw.length < 8) {
       setError(`Mật khẩu mới cho ${u.email} phải có ít nhất 8 ký tự.`);
       return;
@@ -87,7 +99,7 @@ export default function AdminUsersPage() {
         method: "POST",
         body: JSON.stringify({ new_password: nextPw }),
       });
-      setPwMap((m) => ({ ...m, [u.id]: "" }));
+      setNewPassword("");
       setFlash(`Đã đặt lại mật khẩu cho ${u.email}.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Đặt lại mật khẩu thất bại");
@@ -107,8 +119,8 @@ export default function AdminUsersPage() {
         method: "POST",
         body: JSON.stringify({ extra_roles: next }),
       });
-      setFlash(`Đã cập nhật vai trò phụ cho ${u.email}.`);
-      load();
+      setFlash(`Đã cập nhật vai trò bổ sung cho ${u.email}.`);
+      await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Cập nhật vai trò thất bại");
     } finally {
@@ -118,107 +130,197 @@ export default function AdminUsersPage() {
 
   return (
     <>
-      <h1>{t("Tài khoản")}</h1>
-      {flash && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(flash)}</div>}
-      {error && <div className="alert alert-error">{t(error)}</div>}
-
-      <div className="card form">
-        <h2>{t("Tạo tài khoản")}</h2>
-        <form onSubmit={create}>
-          <label>Email <input type="email" value={form.email}
-                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required /></label>
-          <label>{t("Họ tên") + " "}<input value={form.full_name}
-                 onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} /></label>
-          <label>{t("Vai trò")}<select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-              {roles.map((r) => <option key={r} value={r}>{t(LABEL[r] ?? r)}</option>)}
-            </select>
-          </label>
-          <label>{t("Mật khẩu ban đầu (≥ 8 ký tự)")}<input value={form.password} minLength={8} required
-                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
-          </label>
-          <button type="submit">{t("Tạo tài khoản")}</button>
-        </form>
+      <div className="page-head">
+        <div>
+          <h1>{t("Tài khoản")}</h1>
+          <p className="muted" style={{ margin: ".1rem 0 0" }}>
+            {t("Quản lý người dùng trong trường")} ({total})
+          </p>
+        </div>
+        <button type="button" className="btn sm" onClick={() => setShowCreate((v) => !v)}>
+          {showCreate ? t("Đóng biểu mẫu") : t("Tạo tài khoản")}
+        </button>
       </div>
 
-      <div className="card form">
-        <label>{t("Tìm theo email hoặc tên")}<input value={filter.q} onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
-        </label>
-        <label>{t("Lọc vai trò")}<select value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
-            <option value="">{t("— tất cả —")}</option>
-            {roles.map((r) => <option key={r} value={r}>{t(LABEL[r] ?? r)}</option>)}
-          </select>
-        </label>
-      </div>
+      {flash && <div className="alert alert-ok" style={{ marginBottom: ".7rem" }}>{t(flash)}</div>}
+      {error && <div className="alert alert-error" style={{ marginBottom: ".7rem" }}>{t(error)}</div>}
 
-      {rows && (
-        <table className="table">
+      {/* Biểu mẫu tạo mới chỉ mở khi cần, không cản trở việc tìm kiếm */}
+      {showCreate && (
+        <section className="card form">
+          <h2>{t("Tạo tài khoản mới")}</h2>
+          <form onSubmit={create}>
+            <label>Email
+              <input type="email" value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required />
+            </label>
+            <label>{t("Họ tên")}
+              <input value={form.full_name}
+                onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} />
+            </label>
+            <label>{t("Vai trò")}
+              <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+                {roles.map((r) => <option key={r} value={r}>{t(LABEL[r] ?? r)}</option>)}
+              </select>
+            </label>
+            <label>{t("Mật khẩu ban đầu (tối thiểu 8 ký tự)")}
+              <input value={form.password} minLength={8} required
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+            </label>
+            <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+              <button type="submit">{t("Tạo tài khoản")}</button>
+              <button type="button" className="btn ghost" onClick={() => setShowCreate(false)}>{t("Huỷ")}</button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {/* Tìm kiếm và lọc vai trò đặt đầu trang */}
+      <section className="card form" style={{ padding: "1rem 1.15rem" }}>
+        <label style={{ margin: 0 }}>{t("Tìm theo email hoặc tên")}
+          <input
+            type="search"
+            value={filter.q}
+            onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))}
+            placeholder={t("Nhập tên hoặc email để tìm nhanh…")}
+          />
+        </label>
+        <div className="rail" style={{ marginTop: ".65rem", marginBottom: 0 }}>
+          <button type="button" className="rail-btn" aria-pressed={filter.role === ""}
+            onClick={() => setFilter((f) => ({ ...f, role: "" }))}>{t("Tất cả")}</button>
+          {roles.map((r) => (
+            <button key={r} type="button" className="rail-btn" aria-pressed={filter.role === r}
+              onClick={() => setFilter((f) => ({ ...f, role: r }))}>{t(LABEL[r] ?? r)}</button>
+          ))}
+        </div>
+      </section>
+
+      {/* Hồ sơ chi tiết người dùng khi chọn thao tác nhạy cảm */}
+      {selected && (
+        <section className="card form" aria-label={t("Hồ sơ tài khoản")}>
+          <div className="row-between">
+            <div>
+              <h2 style={{ margin: 0 }}>{selected.full_name || selected.email}</h2>
+              <p className="muted" style={{ margin: ".15rem 0 0" }}>
+                {selected.email} ({t(LABEL[selected.role] ?? selected.role)}){" "}
+                {selected.active ? <span className="done">{t("Đang hoạt động")}</span> : <span className="wrong">{t("Đã khoá")}</span>}
+              </p>
+            </div>
+            <button type="button" className="btn ghost sm" onClick={() => { setSelectedId(null); setNewPassword(""); }}>
+              {t("Đóng hồ sơ")}
+            </button>
+          </div>
+
+          <div style={{ marginTop: ".85rem" }}>
+            <strong style={{ display: "block", marginBottom: ".35rem" }}>{t("Vai trò bổ sung")}</strong>
+            <div style={{ display: "flex", gap: ".8rem", flexWrap: "wrap" }}>
+              {roles.filter((r) => r !== selected.role).map((r) => (
+                <label key={r} style={{ display: "inline-flex", alignItems: "center", gap: ".35rem", margin: 0, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: "auto", margin: 0 }}
+                    checked={(selected.extra_roles ?? []).includes(r)}
+                    disabled={busyId === selected.id}
+                    onChange={(e) => toggleExtraRole(selected, r, e.target.checked)}
+                  />
+                  {t(LABEL[r] ?? r)}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginTop: ".9rem" }}>
+            <label style={{ margin: 0 }}>{t("Đặt lại mật khẩu mới (tối thiểu 8 ký tự)")}
+              <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".35rem" }}>
+                <input
+                  type="password"
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={t("Nhập mật khẩu mới…")}
+                  style={{ flex: "1 1 200px", marginTop: 0 }}
+                />
+                <button type="button" className="btn sm" disabled={busyId === selected.id}
+                  onClick={() => resetPassword(selected)}>{t("Đặt lại mật khẩu")}</button>
+              </div>
+            </label>
+          </div>
+
+          <details style={{ marginTop: ".85rem" }}>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+              {t("Lịch sử đăng nhập (90 ngày)")}
+              {selected.last_login_at ? `: ${new Date(selected.last_login_at + "Z").toLocaleString(locale, { timeZone: "Asia/Ho_Chi_Minh" })}` : ""}
+            </summary>
+            {(selected.login_history?.length ?? 0) === 0 ? (
+              <p className="muted">{t("Chưa có dữ liệu đăng nhập.")}</p>
+            ) : (
+              <ul>
+                {(selected.login_history ?? []).map((at, i) => (
+                  <li key={i}>{new Date(at).toLocaleString(locale, { timeZone: "Asia/Ho_Chi_Minh" })}</li>
+                ))}
+              </ul>
+            )}
+          </details>
+
+          <div className="danger-box">
+            <div className="row-between">
+              <span>{selected.active ? t("Khoá tài khoản này sẽ ngắt phiên đăng nhập ngay lập tức.") : t("Mở khoá để người dùng đăng nhập trở lại.")}</span>
+              <button type="button" className={selected.active ? "btn danger sm" : "btn sm"} disabled={busyId === selected.id}
+                onClick={() => toggle(selected)}>
+                {selected.active ? t("Khoá tài khoản") : t("Mở khoá tài khoản")}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {rows && rows.length === 0 && (
+        <div className="card"><p className="muted">{t("Không tìm thấy tài khoản phù hợp.")}</p></div>
+      )}
+
+      {rows && rows.length > 0 && (
+        <table className="table responsive-cards">
           <thead>
             <tr>
-              <th>Email</th>
               <th>{t("Họ tên")}</th>
-              <th>{t("Vai trò & Vai trò phụ (BR1)")}</th>
-              <th>{t("Đăng nhập cuối")}</th>
+              <th>Email</th>
+              <th>{t("Vai trò")}</th>
               <th>{t("Trạng thái")}</th>
-              <th>{t("Đặt lại mật khẩu")}</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td>{u.email}</td>
-                <td>{u.full_name || "—"}</td>
-                <td>
-                  <div><b>{t(LABEL[u.role] ?? u.role)}</b></div>
-                  {(u.extra_roles?.length ?? 0) > 0 && (
-                    <div style={{ display: "flex", gap: ".25rem", flexWrap: "wrap", marginTop: ".25rem" }}>
-                      {u.extra_roles!.map((er) => (
-                        <span key={er} className="skill">{t(LABEL[er] ?? er)}</span>
-                      ))}
-                    </div>
-                  )}
-                  <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginTop: ".3rem", fontSize: ".82rem" }}>
-                    {roles.filter((r) => r !== u.role).map((r) => (
-                      <label key={r} style={{ display: "inline-flex", alignItems: "center", gap: ".2rem", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={(u.extra_roles ?? []).includes(r)}
-                          disabled={busyId === u.id}
-                          onChange={(e) => toggleExtraRole(u, r, e.target.checked)}
-                        />
-                        {t(LABEL[r] ?? r)}
-                      </label>
-                    ))}
-                  </div>
+                <td className="card-title-cell">
+                  <div>{u.full_name || "—"}</div>
+                  <small className="muted">{u.email}</small>
                 </td>
-                <td className="muted">
-                  {u.last_login_at ? new Date(u.last_login_at+"Z").toLocaleString(locale) : t("Chưa đăng nhập")}
-                   <details><summary>{t("Lịch sử đăng nhập (90 ngày)")}</summary>
-                   <ul>{(u.login_history??[]).map((at,i)=><li key={i}>{new Date(at).toLocaleString(locale)}</li>)}</ul></details>
+                <td data-label="Email">{u.email}</td>
+                <td data-label={t("Vai trò")}>
+                  <span>
+                    <b>{t(LABEL[u.role] ?? u.role)}</b>
+                    {(u.extra_roles?.length ?? 0) > 0 && (
+                      <> ({u.extra_roles!.map((er) => t(LABEL[er] ?? er)).join(", ")})</>
+                    )}
+                  </span>
                 </td>
-                <td>{u.active ? <span className="done">{t("đang hoạt động")}</span> : <span className="wrong">{t("đã khoá")}</span>}</td>
-                <td>
-                  <div style={{ display: "flex", gap: ".35rem", alignItems: "center" }}>
-                    <input
-                      type="password"
-                      minLength={8}
-                      placeholder={t("Mật khẩu mới (≥8)")}
-                      value={pwMap[u.id] ?? ""}
-                      onChange={(e) => setPwMap((m) => ({ ...m, [u.id]: e.target.value }))}
-                      style={{ width: "135px", padding: ".35rem .5rem", borderRadius: "8px", border: "1px solid var(--line)" }}
-                    />
+                <td data-label={t("Trạng thái")}>
+                  {u.active ? <span className="done">{t("Đang hoạt động")}</span> : <span className="wrong">{t("Đã khoá")}</span>}
+                </td>
+                <td className="card-actions-cell">
+                  <div className="assignment-actions">
                     <button
                       type="button"
-                      className="link"
-                      disabled={busyId === u.id}
-                      onClick={() => resetPassword(u)}
-                    >{t("Đặt lại")}</button>
+                      className={selectedId === u.id ? "btn sm" : "btn ghost sm"}
+                      onClick={() => {
+                        setSelectedId(selectedId === u.id ? null : u.id);
+                        setNewPassword("");
+                      }}
+                    >
+                      {selectedId === u.id ? t("Đang xem hồ sơ") : t("Xem hồ sơ")}
+                    </button>
                   </div>
-                </td>
-                <td>
-                  <button type="button" className="link" onClick={() => toggle(u.id)}>
-                    {u.active ? t("Khoá") : t("Mở khoá")}
-                  </button>
                 </td>
               </tr>
             ))}
@@ -228,12 +330,12 @@ export default function AdminUsersPage() {
 
       {rows && total > 0 && (
         <div className="row-between" style={{ marginTop: ".8rem" }}>
-          <span className="muted">{total}{" " + t("tài khoản · trang") + " "}{page}/{pages}</span>
+          <span className="muted">{total} {t("tài khoản")}, {t("trang")} {page}/{pages}</span>
           <span style={{ display: "flex", gap: ".5rem" }}>
-            <button type="button" className="btn" disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}>{t("← Trước")}</button>
-            <button type="button" className="btn" disabled={page >= pages}
-                    onClick={() => setPage((p) => Math.min(pages, p + 1))}>{t("Sau →")}</button>
+            <button type="button" className="btn ghost sm" disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}>{t("Trước")}</button>
+            <button type="button" className="btn ghost sm" disabled={page >= pages}
+              onClick={() => setPage((p) => Math.min(pages, p + 1))}>{t("Sau")}</button>
           </span>
         </div>
       )}

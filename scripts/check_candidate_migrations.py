@@ -49,10 +49,23 @@ def main():
             assert db.execute("SELECT assignment_id, final_score FROM submissions").fetchone() == (1, 8.5)
             assert db.execute("SELECT status FROM enrollments ORDER BY id").fetchall()==[("review",),("review",)]
             assert db.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_active_student_enrollment'").fetchone()
-            for t in ("parent_invitations", "section_study_time","login_history","study_events"):
-                assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone()
-            print("Historical approvals, self-practice and scores verified. Alembic head:", db.execute(
-                "SELECT version_num FROM alembic_version").fetchone()[0], "; idempotent second upgrade.")
+            for t in (
+                "parent_invitations", "section_study_time", "login_history", "study_events",
+                "family_contacts", "monthly_report_deliveries", "teacher_monthly_notes",
+            ):
+                assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone(), t
+            sub_cols = {r[1] for r in db.execute("PRAGMA table_info(submissions)")}
+            assert {"practice_materials", "credited_from_id"}.issubset(sub_cols), sub_cols
+            q_cols = {r[1] for r in db.execute("PRAGMA table_info(questions)")}
+            assert {"answer_payload", "source_key", "review_status"}.issubset(q_cols), q_cols
+            head = db.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+            assert head == "0012_practice_credit", head
+            print("Historical approvals, self-practice and scores verified. Alembic head:", head, "; idempotent second upgrade.")
+        mid = Path(temp, "from_0010.sqlite"); env["DATABASE_URL"] = "sqlite:///" + mid.as_posix()
+        upgrade("0010_teacher_questions"); upgrade("head")
+        with closing(sqlite3.connect(mid)) as db:
+            assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0012_practice_credit"
+        print("Upgrade 0010_teacher_questions -> head: OK")
         other = Path(temp, "clean.sqlite"); env["DATABASE_URL"] = "sqlite:///" + other.as_posix()
         upgrade("head"); print("Fresh SQLite to head: OK")
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 "use client";
 
+import { pauseOnExit } from "@/components/pauseOnExit";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ export default function AssignmentResultView({ assignmentId }: { assignmentId: s
               <div className="card">
                 <h2>{t("Bài đã nộp")}</h2>
                 {result.kind === "writing" ? <blockquote className="essay-view">{result.text}</blockquote> :
-                  result.audio_url ? <audio controls preload="none" src={mediaUrl(result.audio_url)} /> :
+                  result.audio_url ? <audio ref={pauseOnExit} controls preload="none" src={mediaUrl(result.audio_url)} /> :
                     <p className="muted">{t("Không có bản ghi âm để nghe lại.")}</p>}
               </div>
               {Object.keys(result.rubric).length > 0 && (

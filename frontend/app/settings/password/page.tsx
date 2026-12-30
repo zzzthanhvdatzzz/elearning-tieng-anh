@@ -36,7 +36,7 @@ export default function PasswordPage() {
   return (
     <>
       <h1>{t("Đổi mật khẩu")}</h1>
-      {done && <div className="alert" style={{ background: "#e8f6ef", color: "#1b7f4b" }}>{t(done)}</div>}
+      {done && <div className="alert alert-ok">{t(done)}</div>}
       {error && <div className="alert alert-error">{t(error)}</div>}
       <div className="card form" style={{ maxWidth: 460 }}>
         <form onSubmit={submit}>

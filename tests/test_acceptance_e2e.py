@@ -42,10 +42,9 @@ def _create_admin(db, email: str = "admin.e2e@test.vn") -> User:
     return admin
 
 
-# ------------------------------------------------------------------ 1. Placement S3 + BR4 Reopen
 
 
-def test_acceptance_placement_s3_and_br4_reopen(teacher_and_class, teacher_client, db):
+def test_registration_goes_straight_to_course(teacher_and_class, teacher_client, db):
     stu_client = TestClient(app)
     reg = stu_client.post(
         "/api/auth/register",
@@ -61,122 +60,9 @@ def test_acceptance_placement_s3_and_br4_reopen(teacher_and_class, teacher_clien
     assert reg.status_code == 200
     assert reg.json()["role"] == "student"
 
-    get_p = stu_client.get("/api/placement")
-    assert get_p.status_code == 200
-    body = get_p.json()
-    assert body["submitted"] is False
-    assert body["total_questions"] == 25
-    assert [g["key"] for g in body["groups"]] == ["grammar", "reading", "listening"]
-    assert "correct_key" not in get_p.text
-    assert "explanation" not in get_p.text
+    assert stu_client.get("/api/placement").status_code == 404
+    assert stu_client.get("/api/units").status_code == 200
 
-    q_ids = [q["id"] for g in body["groups"] for q in g["questions"]]
-    assert len(q_ids) == 25
-    answers = {str(qid): "A" for qid in q_ids}
-
-    sub1 = stu_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "I enjoy learning English with my classmates every afternoon."},
-        headers=HDR,
-    )
-    assert sub1.status_code == 200
-    sub1_id = sub1.json()["submission_id"]
-    assert sub1.json()["result"]["submission"]["attempt_no"] == 1
-    assert sub1.json()["result"]["submission"]["status"] == "awaiting_teacher"
-
-    dup = stu_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "Duplicate attempt"},
-        headers=HDR,
-    )
-    assert dup.status_code == 409
-
-    queue = teacher_client.get("/api/teacher/placement")
-    assert queue.status_code == 200
-    assert any(item["id"] == sub1_id for item in queue.json()["items"])
-
-    grade1 = teacher_client.post(
-        f"/api/teacher/placement/{sub1_id}/grade",
-        json={
-            "task": 2.0,
-            "grammar": 2.0,
-            "vocab": 1.5,
-            "coherence": 2.0,
-            "level_override": 0,
-            "comment": "Bài viết rõ ý, đủ độ dài tối thiểu.",
-        },
-        headers=HDR,
-    )
-    assert grade1.status_code == 200
-    assert grade1.json()["ok"] is True
-    assert grade1.json()["cefr"] in {"A1", "A2", "B1", "B2"}
-
-    bad_reopen = teacher_client.post(
-        f"/api/teacher/placement/{sub1_id}/reopen",
-        json={"reason": "too short", "mode": "retake"},
-        headers=HDR,
-    )
-    assert bad_reopen.status_code == 422
-
-    reason_text = "Âm thanh bị gián đoạn khi làm phần nghe."
-    ok_reopen = teacher_client.post(
-        f"/api/teacher/placement/{sub1_id}/reopen",
-        json={"reason": reason_text, "mode": "retake"},
-        headers=HDR,
-    )
-    assert ok_reopen.status_code == 200
-
-    reopened_view = stu_client.get("/api/placement")
-    assert reopened_view.status_code == 200
-    re_json = reopened_view.json()
-    assert re_json["submitted"] is False
-    assert reason_text in (re_json["reopened_reason"] or "")
-
-    sub2 = stu_client.post(
-        "/api/placement/submit",
-        json={"answers": answers, "essay": "Second attempt essay after audio issue was resolved."},
-        headers=HDR,
-    )
-    assert sub2.status_code == 200
-    sub2_id = sub2.json()["submission_id"]
-    assert sub2.json()["result"]["submission"]["attempt_no"] == 2
-
-    grade2 = teacher_client.post(
-        f"/api/teacher/placement/{sub2_id}/grade",
-        json={
-            "task": 2.5,
-            "grammar": 2.0,
-            "vocab": 2.0,
-            "coherence": 2.0,
-            "level_override": 0,
-            "comment": "Tiến bộ rõ rệt ở lần làm lại.",
-        },
-        headers=HDR,
-    )
-    assert grade2.status_code == 200
-
-    reopen_regrade = teacher_client.post(
-        f"/api/teacher/placement/{sub2_id}/reopen",
-        json={"reason": "Rà soát lại điểm viết cho chuẩn xác.", "mode": "regrade"},
-        headers=HDR,
-    )
-    assert reopen_regrade.status_code == 200
-
-    regrade2 = teacher_client.post(
-        f"/api/teacher/placement/{sub2_id}/grade",
-        json={
-            "task": 2.0,
-            "grammar": 2.0,
-            "vocab": 2.0,
-            "coherence": 2.0,
-            "level_override": 0,
-            "comment": "Cập nhật điểm sau rà soát.",
-        },
-        headers=HDR,
-    )
-    assert regrade2.status_code == 200
-    rubric_rows = db.execute(select(RubricScore).where(RubricScore.submission_id == sub2_id)).scalars().all()
-    assert len(rubric_rows) == 4
 
 
 # ------------------------------------------------------------------ 2. Admin Users & Audit Actor
@@ -258,7 +144,7 @@ def test_acceptance_br1_multi_role_and_duplicate_email(student, teacher_and_clas
 
     assert stu_client.get("/api/units").status_code == 200
     assert stu_client.get("/api/assignments").status_code == 200
-    assert stu_client.get("/api/teacher/placement").status_code == 200
+    assert stu_client.get("/api/teacher/classes").status_code == 200
     create_cls = stu_client.post(
         "/api/teacher/classes",
         json={"name": "Lớp kiêm nhiệm", "grade": 8},
@@ -509,7 +395,7 @@ def test_acceptance_badges_and_24h_deadline_reminder(student, teacher_and_class,
     ).status_code == 200
 
     dash1 = stu_client.get("/api/dashboard").json()
-    assert "first_lesson" in {b["code"] for b in dash1["badges"]["earned"]}
+    assert "badges" not in dash1
 
     for ls in lessons[1:5]:
         assert stu_client.post(
@@ -528,24 +414,9 @@ def test_acceptance_badges_and_24h_deadline_reminder(student, teacher_and_class,
     assert practice_sub.status_code == 200
     assert practice_sub.json()["score"] >= 8.0
 
-    p_qs = stu_client.get("/api/placement").json()["groups"]
-    p_answers = {str(q["id"]): "A" for g in p_qs for q in g["questions"]}
-    p_sub_id = stu_client.post(
-        "/api/placement/submit",
-        json={"answers": p_answers, "essay": "Placement essay for badge check."},
-        headers=HDR,
-    ).json()["submission_id"]
-    assert teacher_client.post(
-        f"/api/teacher/placement/{p_sub_id}/grade",
-        json={"task": 2.0, "grammar": 2.0, "vocab": 2.0, "coherence": 2.0, "level_override": 0, "comment": "Good"},
-        headers=HDR,
-    ).status_code == 200
-
     dash_final = stu_client.get("/api/dashboard").json()
     report_final = stu_client.get(f"/api/reports/student/{student.id}").json()
-    expected_badges = {"first_lesson", "five_lessons", "high_score", "placement_done"}
-    assert expected_badges.issubset({b["code"] for b in dash_final["badges"]["earned"]})
-    assert expected_badges.issubset({b["code"] for b in report_final["badges"]["earned"]})
+    assert "badges" not in dash_final and "badges" not in report_final
 
     klass = db.execute(select(Class).where(Class.join_code == "TEST01")).scalar_one()
     submitted_stu = User(

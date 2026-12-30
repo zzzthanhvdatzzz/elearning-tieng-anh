@@ -176,6 +176,7 @@ def assignment_detail(db: OrmSession, klass: Class, assignment_id: int) -> dict 
             "name": user.full_name or user.email,
             "email": user.email,
             "state": st["state"],
+            "credited": st["credited"],
             "attempts_used": st["attempts_used"],
             "max_attempts": st["max_attempts"],
             "deadline": asg_svc.deadline_iso(st["deadline"]),

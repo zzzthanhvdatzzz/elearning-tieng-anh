@@ -29,11 +29,8 @@ def test_transferred_student_separates_queues_reports_and_parent(db, student, te
                      text_content="Fixture text", audio_path=audio_rel if kind=="speaking" else None)
         db.add(q);db.flush();subs[kind]=q.id
     db.commit()
-    p=client_for(par.email); assert teacher_client.post(f"/api/teacher/parent-requests/{link.id}",headers=H,json={"approve":"false"}).status_code==422
-    assert teacher_client.post(f"/api/teacher/parent-requests/{link.id}",headers=H,json={"approve":True}).status_code==200
-    assert p.get(f"/api/parent/report/{student.id}").status_code==200
     assert [x["id"] for x in teacher_client.get("/api/teacher/submissions").json()["items"]]==[subs["writing"]]
-    assert [x["id"] for x in teacher_client.get("/api/teacher/placement").json()["items"]]==[subs["placement"]]
+    assert teacher_client.get("/api/teacher/placement").status_code == 404
     assert [x["id"] for x in teacher_client.get("/api/teacher/speaking").json()["items"]]==[subs["speaking"]]
     assert teacher_client.get(f"/api/teacher/submissions/{subs['placement']}").status_code in (403,404)
     assert teacher_client.get(f"/teacher/placement/{subs['writing']}").status_code in (403,404)
@@ -48,9 +45,7 @@ def test_transferred_student_separates_queues_reports_and_parent(db, student, te
     assert teacher_client.get(f"/api/reports/student/{student.id}").status_code==403
     assert not teacher_client.get("/api/teacher/submissions").json()["items"]
     assert not teacher_client.get("/api/teacher/speaking").json()["items"]
-    assert not teacher_client.get("/api/teacher/placement").json()["items"]
-    assert p.get(f"/api/parent/report/{student.id}").status_code==403
-    assert not p.get("/api/dashboard").json()["children"][0].get("minutes") if p.get("/api/dashboard").json()["children"] else True
+    assert teacher_client.get(f"/api/parent/report/{student.id}").status_code == 404
     visible=client_for(other_teacher.email).get(f"/api/reports/student/{student.id}")
     assert visible.status_code==200 and visible.json()["recent"]==[]
 

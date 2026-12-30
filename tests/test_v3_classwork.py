@@ -231,19 +231,25 @@ def test_ca09_speaking_assignment_deleted_audio_blocks_grading_and_returns_attem
     assert st["attempts_left"] == 1 and st["last"]["status"] == "audio_removed"
 
 
-def test_ca10_transfer_blocked_while_placement_pending_then_succeeds_after_resolve(
-    db, group, student, teacher_and_class, teacher_client, monkeypatch,
+def test_ca10_transfer_blocked_while_writing_pending_then_succeeds_after_resolve(
+    db, group, student, teacher_and_class, teacher_client, lesson,
 ):
-    monkeypatch.setenv("SCHOOL_TERM", "test-T1")
-    answers = {q.id: q.correct_key for q in placement.placement_questions(db)}
-    sub, err = placement.submit_placement(db, student, answers, "word " * 60)
-    assert not err
-    # Không cho xoá/chuyển lớp khi còn bài đầu vào chờ chấm (trả 409 kèm danh sách bài chờ)
+    from app.services import grading as grading_svc
+    from app.services import writing as writing_svc
+
+    aid = _publish(teacher_client, group, lesson, kind="writing")
+    sub, err = writing_svc.submit_writing(
+        db, student, lesson.id, "word " * 40, assignment_id=aid,
+    )
+    assert not err and sub is not None
+    # Không cho xoá/chuyển lớp khi còn bài viết chờ chấm (trả 409 kèm danh sách bài chờ)
     r = teacher_client.delete(f"/api/teacher/classes/{group.id}/students/{student.id}", headers=H)
     assert r.status_code == 409 and "Cần xử lý bài chờ" in r.json()["detail"]
 
     # Sau khi giáo viên chấm xong -> chuyển lớp thành công
-    _, g_err = placement.grade_placement(db, sub, dict.fromkeys(placement.RUBRIC_CRITERIA, 2.0), teacher_and_class)
+    _, g_err = grading_svc.grade_writing(
+        db, sub, {"task": 2.0, "grammar": 2.0, "vocab": 2.0, "coherence": 2.0}, teacher_and_class, "Tốt",
+    )
     assert g_err is None
     r2 = teacher_client.delete(f"/api/teacher/classes/{group.id}/students/{student.id}", headers=H)
     assert r2.status_code == 200

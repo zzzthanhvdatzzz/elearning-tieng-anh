@@ -23,13 +23,12 @@
   <h2>Danh sách ({{ roster|length }})</h2>
   {% if roster %}
     <table class="table">
-      <thead><tr><th>Họ tên</th><th>Email</th><th>CEFR</th><th></th></tr></thead>
+      <thead><tr><th>Họ tên</th><th>Email</th><th></th></tr></thead>
       <tbody>
         {% for r in roster %}
           <tr>
             <td>{{ r.student.full_name or "—" }}</td>
             <td>{{ r.student.email }}</td>
-            <td>{{ r.student.cefr_level or "chưa xếp" }}</td>
             <td>
               <form method="post" action="/teacher/classes/{{ klass.id }}/students/{{ r.student.id }}/remove" class="inline">
                 <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">

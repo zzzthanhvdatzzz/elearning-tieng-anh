@@ -12,8 +12,9 @@ if (backend) {
 
 const nextConfig: NextConfig = {
   output: process.env.NEXT_BUILD_STANDALONE === "1" ? "standalone" : undefined,
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Next 16.4.6 dev HMR can close the React debug channel twice; also keep standard
+  // route unmounting (no experimental cacheComponents) so inactive lesson media stops cleanly.
+  experimental: { reactDebugChannel: false },
   ...((backend || process.env.VERCEL) && {
     env: {
       NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? "",

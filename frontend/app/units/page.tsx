@@ -48,8 +48,16 @@ export default function UnitsPage() {
         <section className="card" key={unit.id}>
           <div className="unit-heading">
             <div>
-              <h2>{unit.title}</h2>
-              <p className="muted">Unit {unit.code} · {unit.lessons.length} {t("bài")}</p>
+              <h2><Link href={`/units/${unit.id}`}>{unit.title}</Link></h2>
+              <p className="muted">
+                Unit {unit.code.split("U").pop()} · {unit.lessons.length} {t("bài")}
+                {unit.assigned_pending ? ` · ${unit.assigned_pending} ${t("bài giáo viên giao")}` : ""}
+              </p>
+              <p style={{ margin: ".45rem 0 0" }}>
+                <Link className="btn ghost sm" href={`/units/${unit.id}`}>
+                  {t("Mở tổng quan Unit")}
+                </Link>
+              </p>
             </div>
             <ProgressRing value={unit.percent} label={t("Tiến độ hoàn thành {1}", unit.title)} />
           </div>
@@ -57,7 +65,10 @@ export default function UnitsPage() {
             {unit.lessons.map((l) => (
               <li key={l.id}>
                 <Link href={`/lesson/${l.id}`}>{l.title}</Link>
-                <span className="skill">{t(skillLabels[l.skill] ?? l.skill)}</span>
+                <span className="skill">
+                  {l.is_unit_test ? t("Kiểm tra cuối Unit") : t(skillLabels[l.skill] ?? l.skill)}
+                </span>
+                {l.duration_min ? <span className="muted">{l.duration_min} {t("phút")}</span> : null}
                 {l.percent >= 100 ? <span className="done">{t("✓ đã học")}</span>
                   : l.percent > 0 ? <span className="muted"> {l.percent}%</span> : null}
               </li>

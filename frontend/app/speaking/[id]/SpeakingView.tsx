@@ -1,5 +1,6 @@
 "use client";
 
+import { pauseOnExit } from "@/components/pauseOnExit";
 import { useLanguage } from "@/lib/language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,7 +38,7 @@ export default function SpeakingView({ lessonId, assignmentId }: { lessonId: str
   const [previewUrl, setPreviewUrl] = useState("");
   const [secure, setSecure] = useState(true);
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
+  const capture = useRef(0);
 
   const query = assignmentId ? `?assignment_id=${encodeURIComponent(assignmentId)}` : "";
 
@@ -55,32 +56,62 @@ export default function SpeakingView({ lessonId, assignmentId }: { lessonId: str
     setSecure(typeof navigator !== "undefined" && !!navigator.mediaDevices && !!window.MediaRecorder);
   }, [load]);
 
+  useEffect(() => {
+    if (!blob) { setPreviewUrl(""); return; }
+    const url = URL.createObjectURL(blob);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+
+  useEffect(() => {
+    setRecording(false);
+    setStatus("");
+    function release() {
+      capture.current++;
+      const rec = recorderRef.current;
+      if (rec && rec.state !== "inactive") rec.stop();
+      rec?.stream.getTracks().forEach(track => track.stop());
+      recorderRef.current = null;
+    }
+    window.addEventListener("pagehide", release);
+    return () => { window.removeEventListener("pagehide", release); release(); };
+  }, [lessonId, query]);
+
   async function startRec() {
+    const id = ++capture.current;
+    setBusy(true);
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (id !== capture.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const rec = new MediaRecorder(stream);
-      chunks.current = [];
-      rec.ondataavailable = (e) => chunks.current.push(e.data);
+      const chunks: Blob[] = [];
+      rec.ondataavailable = e => chunks.push(e.data);
       rec.onstop = () => {
-        const b = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
-        setBlob(b);
-        setPreviewUrl(URL.createObjectURL(b));
-        stream.getTracks().forEach((tr) => tr.stop());
+        rec.stream.getTracks().forEach(track => track.stop());
+        if (id !== capture.current) return;
+        setRecording(false);
+        setBlob(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+        setStatus("Đã ghi xong — nghe lại rồi nộp.");
       };
       rec.start();
       recorderRef.current = rec;
       setRecording(true);
       setStatus("Đang ghi…");
     } catch {
-      setSecure(false);
-      setStatus("");
+      stream?.getTracks().forEach(track => track.stop());
+      if (id === capture.current) { setSecure(false); setStatus(""); }
+    } finally {
+      setBusy(false);
     }
   }
 
   function stopRec() {
-    recorderRef.current?.stop();
-    setRecording(false);
-    setStatus("Đã ghi xong — nghe lại rồi nộp.");
+    const rec = recorderRef.current;
+    if (rec?.state === "recording") rec.stop();
   }
 
   async function send(b: Blob) {
@@ -154,7 +185,7 @@ export default function SpeakingView({ lessonId, assignmentId }: { lessonId: str
           <button type="button" className="btn" onClick={startRec} disabled={!secure || recording || busy || state.attempts_left <= 0}>{t("● Bắt đầu ghi")}</button>{" "}
           <button type="button" className="btn" onClick={stopRec} disabled={!recording}>{t("■ Dừng")}</button>
         </p>
-        {previewUrl && <audio controls src={previewUrl} />}
+        {previewUrl && <audio ref={pauseOnExit} controls src={previewUrl} />}
         {blob && (
           <p>
             <button type="button" className="btn" onClick={() => send(blob)} disabled={busy || state.attempts_left <= 0}>{t("Nộp bản ghi này")}</button>
@@ -180,12 +211,11 @@ export default function SpeakingView({ lessonId, assignmentId }: { lessonId: str
           </p>
           {state.last.has_audio ? (
             <>
-              <audio controls preload="none" src={`${API}/audio/${state.last.id}`} />
+              <audio ref={pauseOnExit} controls preload="none" src={`${API}/audio/${state.last.id}`} />
               <p style={{ marginTop: ".6rem" }}>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ background: "var(--red-soft)", color: "var(--red)", border: "1px solid #f5c6c2" }}
+                  className="btn danger sm"
                   onClick={deleteAudio}
                   disabled={busy}
                 >{t("Xoá bản ghi âm của tôi")}</button>

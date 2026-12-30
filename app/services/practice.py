@@ -1,11 +1,4 @@
-"""services/practice.py — F9/UC-05: luyện tập trắc nghiệm và chấm tự động.
-
-Tách rõ:
-- Tự luyện (`assignment_id is None`, `source='self'`): mở bài không sinh nhiệm vụ lớp,
-  không trừ lượt bài giao chính thức của giáo viên.
-- Bài giao chính thức (`assignment_id` truyền tường minh, `source='teacher'|'legacy'`):
-  dùng bản chốt đề (`question_snapshot`, `materials`), hạn và lượt hiệu lực theo từng học sinh.
-"""
+"""services/practice.py — F9/UC-05: luyện tập tương tác, bài tự soạn độc lập & khoá xem đáp án (PR #15)."""
 from __future__ import annotations
 
 import json
@@ -17,17 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 
 from app.models import (
-    Answer,
-    Assignment,
-    AssignmentQuestion,
-    Question,
-    Submission,
-    User,
+    Answer, Assignment, AssignmentQuestion, Question, Submission, User,
 )
 from app.services import assignments as asg_svc
 from app.services.learning import lesson_detail
 from app.services.placement import active_class
-from app.services.scoring import auto_score, days_late, grade_mcq, with_late_penalty
+from app.services.scoring import (
+    auto_score, canonical_answer_display, days_late,
+    format_student_response, grade_questions, with_late_penalty,
+)
 
 DEFAULT_MAX_ATTEMPTS = 3  # BR7: cấu hình mặc định của bài tự luyện
 
@@ -35,24 +26,29 @@ DEFAULT_MAX_ATTEMPTS = 3  # BR7: cấu hình mặc định của bài tự luy�
 def lesson_questions(db: OrmSession, lesson_id: int) -> list[Question]:
     return list(
         db.execute(
-            select(Question).where(Question.lesson_id == lesson_id).order_by(Question.order_no)
+            select(Question).where(Question.lesson_id == lesson_id, Question.review_status == "approved")
+            .order_by(Question.order_no, Question.id)
         ).scalars()
     )
 
 
 def _deserialize_questions(raw: str) -> list[SimpleNamespace]:
-    return [SimpleNamespace(**q) for q in json.loads(raw)]
+    out = []
+    for q in json.loads(raw):
+        q.setdefault("qtype", "mcq")
+        q.setdefault("answer_payload", None)
+        out.append(SimpleNamespace(**q))
+    return out
 
 
 def assigned_questions(db: OrmSession, assignment: Assignment) -> list:
-    # Ưu tiên bản chốt đề tại thời điểm giáo viên phát hành (Ca 04: sửa ngân hàng không làm lệch đề đang giao).
     if assignment.question_snapshot:
         return _deserialize_questions(assignment.question_snapshot)
     rows = list(db.scalars(select(Question).join(
         AssignmentQuestion, AssignmentQuestion.question_id == Question.id,
     ).where(AssignmentQuestion.assignment_id == assignment.id,
             Question.lesson_id == assignment.lesson_id).order_by(AssignmentQuestion.order_no)))
-    return rows if rows else lesson_questions(db, assignment.lesson_id)
+    return rows if rows else (lesson_questions(db, assignment.lesson_id) if assignment.lesson_id else [])
 
 
 def _find_self_assignment(db: OrmSession, klass, lesson) -> Assignment | None:
@@ -115,7 +111,8 @@ def practice_state(db: OrmSession, student: User, lesson_id: int | None,
     else:
         assignment = (
             asg_svc.assignment_for_lesson(
-                db, assignment_id, klass, lesson, "practice", student_id=student.id, allow_withdrawn=allow_withdrawn,
+                db, assignment_id, klass, lesson, Assignment.QUIZ_KINDS,
+                student_id=student.id, allow_withdrawn=allow_withdrawn,
             ) if lesson is not None else db.get(Assignment, assignment_id)
         )
         if lesson is None:
@@ -174,18 +171,101 @@ def practice_materials(state: dict) -> dict:
     ]
     reading_numbers = [i for i, question in enumerate(questions, 1) if question.skill == "reading"]
     audio_url = state.get("audio_url", state["lesson"].audio_url)
-    standalone = state["assignment"] is not None and state["assignment"].standalone_practice
+    asg = state.get("assignment")
+    standalone = asg is not None and asg.standalone_practice
+    kind = asg.kind if asg is not None else "practice"
+    show_audio = (listening_numbers or standalone) and kind != "reading"
+    show_reading = (reading_numbers or standalone) and kind != "listening"
     return {
-        "audio_url": audio_url if listening_numbers or standalone else None,
-        "listening_questions": listening_numbers,
-        "reading": state["reading"] if reading_numbers or standalone else None,
-        "reading_questions": reading_numbers,
+        "audio_url": audio_url if show_audio else None,
+        "listening_questions": listening_numbers if show_audio else [],
+        "reading": state["reading"] if show_reading else None,
+        "reading_questions": reading_numbers if show_reading else [],
     }
 
 
 def question_snapshot(questions) -> str:
-    return json.dumps([{"id": q.id, "prompt": q.prompt, "options": q.options, "correct_key": q.correct_key,
-                        "explanation": q.explanation, "skill": q.skill} for q in questions], ensure_ascii=False)
+    return json.dumps([
+        {
+            "id": q.id,
+            "qtype": getattr(q, "qtype", "mcq") or "mcq",
+            "prompt": q.prompt,
+            "options": q.options,
+            "correct_key": q.correct_key,
+            "answer_payload": getattr(q, "answer_payload", None),
+            "explanation": q.explanation,
+            "skill": q.skill,
+        }
+        for q in questions
+    ], ensure_ascii=False)
+
+
+def answers_hidden(assignment: Assignment | None, attempts_left: int) -> bool:
+    return bool(assignment and assignment.review_after_last_attempt and attempts_left > 0)
+
+
+def has_active_hidden_assignment(db: OrmSession, student: User, lesson_id: int) -> bool:
+    """Chặn tự luyện lộ đáp án khi học sinh còn lượt ở bài giao đang khoá đáp án (PR #15) cùng bài học."""
+    klass = active_class(db, student.id)
+    if klass is None:
+        return False
+    assigned = list(db.scalars(select(Assignment).where(
+        Assignment.class_id == klass.id,
+        Assignment.lesson_id == lesson_id,
+        Assignment.kind.in_(Assignment.QUIZ_KINDS),
+        Assignment.source != "self",
+        Assignment.status == "published",
+    )))
+    for asg in assigned:
+        if not asg.review_after_last_attempt or not asg_svc.is_recipient(db, asg, student.id):
+            continue
+        all_subs = list(db.scalars(select(Submission).where(
+            Submission.assignment_id == asg.id, Submission.student_id == student.id,
+        )))
+        eff_max = asg_svc.effective_max_attempts(db, asg, student.id)
+        if len(asg_svc.valid_submissions(all_subs)) < eff_max:
+            return True
+    return False
+
+
+def check_retry_answers(
+    db: OrmSession, student: User, lesson_id: int, answers: dict[int, object],
+) -> tuple[dict | None, str | None]:
+    """Luyện lại câu sai (tự luyện nhanh): không tạo bài giao và không trừ lượt bài chính thức."""
+    detail = lesson_detail(db, student, lesson_id)
+    if detail is None:
+        return None, "Không tìm thấy bài học."
+    if not answers:
+        return None, "Chưa có câu trả lời nào."
+    all_qs = lesson_questions(db, lesson_id)
+    picked = [q for q in all_qs if q.id in answers]
+    if not picked:
+        return None, "Câu hỏi không thuộc bài học này."
+    hide = has_active_hidden_assignment(db, student, lesson_id)
+    correct, graded = grade_questions(answers, picked)
+    by_id = {q.id: q for q in picked}
+    review = [] if hide else [
+        {
+            "question_id": q.id,
+            "qtype": q.qtype or "mcq",
+            "prompt": q.prompt,
+            "options": json.loads(q.options or "[]"),
+            "chosen": format_student_response(q, row["choice"], row["response_text"]),
+            "correct_key": canonical_answer_display(q),
+            "is_correct": row["is_correct"],
+            "explanation": q.explanation or "",
+        }
+        for row in graded
+        for q in (by_id[row["question_id"]],)
+    ]
+    return {
+        "correct": correct,
+        "total": len(picked),
+        "score": auto_score(correct, len(picked)),
+        "answers_hidden": hide,
+        "review": review,
+        "wrong_question_ids": [] if hide else [r["question_id"] for r in review if not r["is_correct"]],
+    }, None
 
 
 def snapshot_questions(submission, fallback):
@@ -194,7 +274,7 @@ def snapshot_questions(submission, fallback):
 
 
 def submit_practice(
-    db: OrmSession, student: User, lesson_id: int | None, answers: dict[int, str],
+    db: OrmSession, student: User, lesson_id: int | None, answers: dict[int, object],
     assignment_id: int | None = None, *, request_id: str | None = None,
 ) -> tuple[Submission | None, str | None]:
     # Khóa người dùng trước khi kiểm tra số lượt và ghi bài nộp (chống nộp đúp).
@@ -225,7 +305,7 @@ def submit_practice(
         return None, "Chưa có câu trả lời nào được gửi lên."
 
     questions = state["questions"]
-    correct, detail = grade_mcq(answers, questions)
+    correct, detail = grade_questions(answers, questions)
     raw = auto_score(correct, len(questions))
 
     eff_deadline = asg_svc.effective_deadline(db, assignment, student.id)
@@ -246,6 +326,8 @@ def submit_practice(
         status="graded",
         auto_score=raw,
         question_snapshot=question_snapshot(questions),
+        practice_materials=json.dumps({k: state[k] for k in ("reading", "audio_url")}, ensure_ascii=False)
+        if state["is_self"] else None,
         final_score=final,
         late_days=late,
         graded_at=datetime.utcnow(),
@@ -266,19 +348,17 @@ def submit_practice(
         raise
 
     for d in detail:
-        if d["choice"]:
-            db.add(Answer(submission_id=submission.id, question_id=d["question_id"],
-                          choice=d["choice"], is_correct=d["is_correct"]))
+        if d["choice"] or d.get("response_text"):
+            db.add(Answer(
+                submission_id=submission.id,
+                question_id=d["question_id"],
+                choice=d["choice"],
+                response_text=d.get("response_text"),
+                is_correct=d["is_correct"],
+            ))
     db.commit()
     db.refresh(submission)
-    from app.services import badges
-
-    badges.evaluate_badges(db, student)
     return submission, None
-
-
-def answers_hidden(assignment: Assignment | None, attempts_left: int) -> bool:
-    return bool(assignment and assignment.review_after_last_attempt and attempts_left > 0)
 
 
 def submission_review(db: OrmSession, submission: Submission) -> list[dict]:
@@ -297,6 +377,12 @@ def submission_review(db: OrmSession, submission: Submission) -> list[dict]:
         {
             "question": q,
             "choice": ans_map[qid].choice if qid in ans_map else "",
+            "response_text": ans_map[qid].response_text if qid in ans_map else None,
+            "chosen_display": (
+                format_student_response(q, ans_map[qid].choice, ans_map[qid].response_text)
+                if qid in ans_map else ""
+            ),
+            "correct_display": canonical_answer_display(q),
             "is_correct": ans_map[qid].is_correct if qid in ans_map else False,
         }
         for qid, q in by_id.items()

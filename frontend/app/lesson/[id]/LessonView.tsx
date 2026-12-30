@@ -1,5 +1,7 @@
 "use client";
 
+import Vocabulary from "@/components/Vocabulary";
+import { pauseOnExit } from "@/components/pauseOnExit";
 import { useLanguage } from "@/lib/language";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -87,7 +89,7 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
         <div className="card" data-study-section="listening">
           <h2>{t("Phần nghe")}</h2>
           {lesson.audio_url
-            ? <audio controls preload="none" src={mediaUrl(lesson.audio_url)} />
+            ? <audio ref={pauseOnExit} controls preload="none" src={mediaUrl(lesson.audio_url)} />
             : <p className="muted">{t("Audio của bài này sẽ được nhóm Nội dung bổ sung.")}</p>}
           {lesson.transcript && (
             <details>
@@ -101,12 +103,7 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
       {c.vocab && (
         <div className="card" data-study-section="vocab">
           <h2>{t("Từ vựng")}</h2>
-          <table className="table">
-            <thead><tr><th>{t("Từ")}</th><th>{t("Nghĩa")}</th></tr></thead>
-            <tbody>
-              {c.vocab.map((w) => <tr key={w.word}><td><b>{w.word}</b></td><td>{w.vi}</td></tr>)}
-            </tbody>
-          </table>
+          <Vocabulary words={c.vocab} />
         </div>
       )}
 
@@ -116,9 +113,9 @@ export default function LessonView({ lessonId }: { lessonId: string }) {
       <div className="card stats">
         <span>{t("Tiến độ:") + " "}<b>{percent}%</b></span>
         {lesson.question_count > 0 && <Link className="btn" href={`/practice/${lesson.id}`} prefetch={false}>{t("Tự luyện") + " "}{lesson.question_count}{" " + t("câu")}</Link>}
-        <Link className="btn" href={`/writing/${lesson.id}`}>{t("Tự luyện viết")}</Link>
-        <Link className="btn" href={`/speaking/${lesson.id}`}>{t("Tự luyện nói")}</Link>
-        {percent < 100 && <button type="button" className="btn" onClick={markDone}>{t("Đánh dấu đã học xong")}</button>}
+        <Link className="btn ghost" href={`/writing/${lesson.id}`}>{t("Tự luyện viết")}</Link>
+        <Link className="btn ghost" href={`/speaking/${lesson.id}`}>{t("Tự luyện nói")}</Link>
+        {percent < 100 && <button type="button" className={lesson.question_count > 0 ? "btn ghost" : "btn"} onClick={markDone}>{t("Đánh dấu đã học xong")}</button>}
         {percent >= 100 && <span className="done">{t("✓ Đã hoàn thành bài này")}</span>}
       </div>
     </>

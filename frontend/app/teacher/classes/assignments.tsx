@@ -14,6 +14,7 @@ type RecipientRow = {
   name: string;
   email: string;
   state: string;
+  credited?: boolean;
   attempts_used: number;
   max_attempts: number;
   deadline: string | null;
@@ -89,15 +90,19 @@ export default function Assignments({
   current,
   select,
   refresh,
+  onRemedial,
 }: {
   detail: Detail;
   current: number;
   select: (id: number) => void;
   refresh: () => Promise<void> | void;
+  onRemedial?: (studentIds: number[], title: string, lessonId?: number | null) => void;
 }) {
   const { t, locale } = useLanguage();
   const [data, setData] = useState<AssignmentDetailData | null>(null);
+  const [subTab, setSubTab] = useState<"students" | "items" | "settings">("students");
   const [filter, setFilter] = useState("all");
+  const [studentQuery, setStudentQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
@@ -232,7 +237,9 @@ export default function Assignments({
     return <div className="card"><p className="muted">{t("Chưa có bài nào được giao cho lớp này.")}</p></div>;
   }
 
+  const needle = studentQuery.trim().toLowerCase();
   const filteredRecipients = (data?.recipients ?? []).filter((r) => {
+    if (needle && !`${r.name} ${r.email}`.toLowerCase().includes(needle)) return false;
     if (filter === "all") return true;
     if (filter === "missing") return r.state === "todo" || r.state === "overdue";
     if (filter === "overdue") return r.state === "overdue";
@@ -243,7 +250,14 @@ export default function Assignments({
     return true;
   });
 
-  const gradeHref = data?.assignment.kind === "speaking" ? "/teacher/speaking" : "/teacher/writing";
+  const isManualKind = data?.assignment.kind === "writing" || data?.assignment.kind === "speaking";
+  const gradeHref = data?.assignment.kind === "speaking"
+    ? "/teacher/speaking"
+    : `/teacher/writing?class_id=${classId}&assignment_id=${activeId}`;
+  const submitPct = data && data.summary.assigned > 0
+    ? Math.round((data.summary.submitted / data.summary.assigned) * 100)
+    : 0;
+  const sortedItems = [...(data?.item_analysis ?? [])].sort((a, b) => b.wrong_rate - a.wrong_rate || a.order - b.order);
 
   return (
     <div className={styles.workspace}>
@@ -259,7 +273,7 @@ export default function Assignments({
               type="button"
               className={styles.chip}
               aria-pressed={activeId === a.id}
-              onClick={() => { select(a.id); setFilter("all"); setEditingStudent(null); }}
+              onClick={() => { select(a.id); setFilter("all"); setStudentQuery(""); setEditingStudent(null); setSubTab("students"); }}
             >
               {a.title} ({a.submitted_count}/{a.assigned_count})
               {a.status === "withdrawn" ? ` · ${t("Đã thu hồi")}` : ""}
@@ -274,7 +288,7 @@ export default function Assignments({
             <div className={styles.row}>
               <div>
                 <h2>{data.assignment.title}</h2>
-                <p className="muted">
+                <p className="muted" style={{ marginTop: 0 }}>
                   {t(isAssignmentKind(data.assignment.kind) ? ASSIGNMENT_KIND_LABELS[data.assignment.kind] : data.assignment.kind)}
                   {" · "}
                   {data.assignment.policy === "latest" ? t("Lấy điểm lượt cuối") : t("Lấy điểm cao nhất")}
@@ -288,21 +302,48 @@ export default function Assignments({
                 </p>
               </div>
               <div className={styles.chips}>
+                {onRemedial && (() => {
+                  const weakIds = data.recipients
+                    .filter((r) => !r.exempt && (r.state === "overdue" || (r.official_score !== null && r.official_score < 5)))
+                    .map((r) => r.student_id);
+                  if (!weakIds.length) return null;
+                  return (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => onRemedial(weakIds, `Bổ trợ: ${data.assignment.title}`, data.assignment.lesson_id)}
+                    >
+                      {t("Giao bài bổ trợ ({1} em)", weakIds.length)}
+                    </button>
+                  );
+                })()}
                 {data.summary.missing > 0 && data.assignment.status === "published" && (
-                  <button type="button" className="btn" disabled={busy} onClick={remindMissing}>
+                  <button type="button" className="btn sm" disabled={busy} onClick={remindMissing}>
                     {t("Nhắc {1} học sinh chưa nộp", data.summary.missing)}
                   </button>
                 )}
                 {data.summary.awaiting_grade > 0 && (
-                  <Link className="btn" href={gradeHref}>
+                  <Link className="btn sm" href={gradeHref}>
                     {t("Chấm tiếp {1} bài", data.summary.awaiting_grade)}
                   </Link>
                 )}
                 {data.summary.custom_deadline > 0 && (
-                  <button type="button" className="btn ghost" onClick={() => setFilter("custom")}>
+                  <button type="button" className="btn ghost sm" onClick={() => { setSubTab("students"); setFilter("custom"); }}>
                     {t("Xem {1} hạn riêng", data.summary.custom_deadline)}
                   </button>
                 )}
+              </div>
+            </div>
+
+            <div style={{ margin: ".5rem 0 .8rem" }}>
+              <div className="row-between" style={{ fontSize: ".9rem" }}>
+                <strong>{data.summary.submitted}/{data.summary.assigned} {t("học sinh đã nộp")} ({submitPct}%)</strong>
+                <span className="muted">
+                  {data.summary.on_time} {t("đúng hạn")} · {data.summary.late} {t("muộn")} · {data.summary.overdue_missing} {t("quá hạn")}
+                </span>
+              </div>
+              <div className="progress-track">
+                <div className={`progress-fill${submitPct === 100 ? " done" : ""}`} style={{ width: `${submitPct}%` }} />
               </div>
             </div>
 
@@ -313,9 +354,7 @@ export default function Assignments({
               </div>
               <div className={styles.kpiBox}>
                 <div className={styles.kpiVal}>{data.summary.submitted}</div>
-                <div className={styles.kpiLab}>
-                  {t("Đã nộp")} ({data.summary.on_time} {t("đúng hạn")}, {data.summary.late} {t("muộn")})
-                </div>
+                <div className={styles.kpiLab}>{t("Đã nộp")}</div>
               </div>
               <div className={styles.kpiBox}>
                 <div className={styles.kpiVal}>{data.summary.overdue_missing}</div>
@@ -335,112 +374,151 @@ export default function Assignments({
             </div>
           </section>
 
-          <section className="card">
-            <h2>{t("Theo dõi từng học sinh")} ({filteredRecipients.length}/{data.recipients.length})</h2>
-            <div className={styles.chips}>
-              {[
-                ["all", t("Tất cả")],
-                ["missing", `${t("Chưa nộp")} (${data.summary.missing})`],
-                ["overdue", `${t("Quá hạn")} (${data.summary.overdue_missing})`],
-                ["awaiting", `${t("Chờ chấm")} (${data.summary.awaiting_grade})`],
-                ["revision", `${t("Cần sửa")} (${data.summary.needs_revision})`],
-                ["custom", `${t("Hạn riêng / Miễn")} (${data.summary.custom_deadline + data.summary.exempt})`],
-                ["graded", `${t("Đã trả")} (${data.summary.graded})`],
-              ].map(([k, label]) => (
-                <button key={k} type="button" className={styles.chip}
-                  aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
-              ))}
-            </div>
+          <div className="rail" role="tablist" aria-label={t("Chi tiết bài giao")}>
+            <button type="button" className="rail-btn" aria-pressed={subTab === "students"} onClick={() => setSubTab("students")}>
+              {t("Học sinh")} ({data.recipients.length})
+            </button>
+            {data.item_analysis.length > 0 && (
+              <button type="button" className="rail-btn" aria-pressed={subTab === "items"} onClick={() => setSubTab("items")}>
+                {t("Câu hỏi hay sai")} ({data.item_analysis.length})
+              </button>
+            )}
+            {data.assignment.status === "published" && (
+              <button type="button" className="rail-btn" aria-pressed={subTab === "settings"} onClick={() => setSubTab("settings")}>
+                {t("Cài đặt & giao bù")}
+              </button>
+            )}
+          </div>
 
-            {filteredRecipients.length === 0 ? (
-              <p className="muted">{t("Không có học sinh nào trong nhóm lọc này.")}</p>
-            ) : (
-              filteredRecipients.map((r) => (
-                <div key={r.student_id} className={styles.item}>
-                  <div className={styles.row}>
-                    <div>
-                      <strong>{r.name}</strong> <span className="muted">· {r.email}</span><br />
-                      <span className={r.state === "overdue" ? "wrong" : r.state === "graded" ? "done" : "muted"}>
-                        {t(STATE_LABEL[r.state] ?? r.state)}
-                      </span>
-                      {" · "}
-                      {t("Lượt:")} {r.attempts_used}/{r.max_attempts}
-                      {r.official_score !== null && <> · <b>{t("Điểm chính thức:")} {r.official_score}/10</b></>}
-                      {r.latest_score !== null && r.latest_score !== r.official_score && (
-                        <span className="muted"> ({t("lượt gần nhất:")} {r.latest_score})</span>
-                      )}
-                      {r.deadline && (
-                        <span className="muted">
-                          {" · "}
-                          {r.has_custom_deadline ? t("Hạn riêng:") : t("Hạn:")} {assignmentDeadline(r.deadline, locale)}
+          {subTab === "students" && (
+            <section className="card">
+              <div className={styles.row} style={{ marginBottom: ".5rem" }}>
+                <h2 style={{ margin: 0 }}>{t("Theo dõi từng học sinh")} ({filteredRecipients.length}/{data.recipients.length})</h2>
+                <input
+                  type="search"
+                  value={studentQuery}
+                  onChange={(e) => setStudentQuery(e.target.value)}
+                  placeholder={t("Tìm tên hoặc email học sinh…")}
+                  aria-label={t("Tìm tên hoặc email học sinh")}
+                  style={{ maxWidth: "280px", width: "100%", padding: ".45rem .7rem", border: "1px solid var(--line)", borderRadius: "10px", font: "inherit" }}
+                />
+              </div>
+              <div className={styles.chips}>
+                {[
+                  ["all", t("Tất cả")],
+                  ["missing", `${t("Chưa nộp")} (${data.summary.missing})`],
+                  ["overdue", `${t("Quá hạn")} (${data.summary.overdue_missing})`],
+                  ["awaiting", `${t("Chờ chấm")} (${data.summary.awaiting_grade})`],
+                  ["revision", `${t("Cần sửa")} (${data.summary.needs_revision})`],
+                  ["custom", `${t("Hạn riêng / Miễn")} (${data.summary.custom_deadline + data.summary.exempt})`],
+                  ["graded", `${t("Đã trả")} (${data.summary.graded})`],
+                ].map(([k, label]) => (
+                  <button key={k} type="button" className={styles.chip}
+                    aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
+                ))}
+              </div>
+
+              {filteredRecipients.length === 0 ? (
+                <p className="muted">{t("Không có học sinh nào trong nhóm lọc này.")}</p>
+              ) : (
+                filteredRecipients.map((r) => (
+                  <div key={r.student_id} className={styles.item}>
+                    <div className={styles.row}>
+                      <div>
+                        <strong>{r.name}</strong>{" "}
+                        <span className={`tag ${r.state === "overdue" || r.state === "needs_revision" ? "warn" : r.state === "graded" ? "ok" : ""}`}>
+                          {t(STATE_LABEL[r.state] ?? r.state)}
                         </span>
-                      )}
-                      {r.late_days > 0 && <span className="wrong"> · {t("trễ {1} ngày", r.late_days)}</span>}
-                    </div>
-                    {data.assignment.source === "teacher" && data.assignment.status === "published" && (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => {
-                          setEditingStudent(editingStudent === r.student_id ? null : r.student_id);
-                          setExcDeadline("");
-                          setExcAttempts(String(r.max_attempts));
-                          setExcReason("");
-                        }}
-                      >
-                        {editingStudent === r.student_id ? t("Đóng") : t("Ngoại lệ / Gia hạn")}
-                      </button>
-                    )}
-                  </div>
-
-                  {editingStudent === r.student_id && (
-                    <div className={styles.group}>
-                      <div className={styles.grid}>
-                        <label>{t("Dời hạn riêng (giờ Việt Nam)")}
-                          <input type="datetime-local" value={excDeadline} onChange={(e) => setExcDeadline(e.target.value)} />
-                        </label>
-                        <label>{t("Tổng lượt riêng")}
-                          <input type="number" min={1} max={100} value={excAttempts} onChange={(e) => setExcAttempts(e.target.value)} />
-                        </label>
-                        <label>{t("Lý do (lưu nhật ký)")}
-                          <input value={excReason} onChange={(e) => setExcReason(e.target.value)} placeholder={t("VD: Nghỉ ốm có phép")} />
-                        </label>
+                        <div className="meta-row muted" style={{ fontSize: ".88rem", marginTop: ".2rem" }}>
+                          {r.credited && <span className="tag">{t("Lượt đầu từ tự luyện")}</span>}
+                          <span>{t("Lượt:")} {r.attempts_used}/{r.max_attempts}</span>
+                          {r.official_score !== null && <b>{r.official_score}/10</b>}
+                          {r.has_custom_deadline && r.deadline && <span>{t("Hạn riêng:")} {assignmentDeadline(r.deadline, locale)}</span>}
+                          {r.late_days > 0 && <span className="wrong">{t("trễ {1} ngày", r.late_days)}</span>}
+                        </div>
                       </div>
                       <div className={styles.chips}>
-                        <button type="button" className="btn" disabled={busy}
-                          onClick={() => saveRecipientException(r.student_id)}>{t("Lưu hạn / lượt riêng")}</button>
-                        <button type="button" className="btn ghost" disabled={busy}
-                          onClick={() => saveRecipientException(r.student_id, { exempt: !r.exempt })}>
-                          {r.exempt ? t("Bỏ miễn bài") : t("Miễn bài")}
-                        </button>
-                        {r.attempts_used > 0 && (
-                          <button type="button" className="btn ghost" disabled={busy}
-                            onClick={() => saveRecipientException(r.student_id, { request_revision: true })}>
-                            {t("Yêu cầu sửa & nộp lại")}
+                        {r.pending_submission_id && isManualKind && (
+                          <Link
+                            className="btn sm"
+                            href={data.assignment.kind === "speaking"
+                              ? `/teacher/speaking/${r.pending_submission_id}`
+                              : `/teacher/writing?class_id=${classId}&assignment_id=${activeId}&submission_id=${r.pending_submission_id}`}
+                          >
+                            {t("Chấm bài →")}
+                          </Link>
+                        )}
+                        {data.assignment.source === "teacher" && data.assignment.status === "published" && (
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() => {
+                              setEditingStudent(editingStudent === r.student_id ? null : r.student_id);
+                              setExcDeadline("");
+                              setExcAttempts(String(r.max_attempts));
+                              setExcReason("");
+                            }}
+                          >
+                            {editingStudent === r.student_id ? t("Đóng") : t("Ngoại lệ / Gia hạn")}
                           </button>
                         )}
                       </div>
                     </div>
-                  )}
-                </div>
-              ))
-            )}
-          </section>
 
-          {data.item_analysis.length > 0 && (
+                    {editingStudent === r.student_id && (
+                      <div className={styles.group}>
+                        <p className="muted" style={{ marginTop: 0, fontSize: ".88rem" }}>
+                          {r.email}
+                          {r.deadline ? ` · ${t("Hạn hiện tại:")} ${assignmentDeadline(r.deadline, locale)}` : ""}
+                        </p>
+                        <div className={styles.grid}>
+                          <label>{t("Dời hạn riêng (giờ Việt Nam)")}
+                            <input type="datetime-local" value={excDeadline} onChange={(e) => setExcDeadline(e.target.value)} />
+                          </label>
+                          <label>{t("Tổng lượt riêng")}
+                            <input type="number" min={1} max={100} value={excAttempts} onChange={(e) => setExcAttempts(e.target.value)} />
+                          </label>
+                          <label>{t("Lý do (lưu nhật ký)")}
+                            <input value={excReason} onChange={(e) => setExcReason(e.target.value)} placeholder={t("VD: Nghỉ ốm có phép")} />
+                          </label>
+                        </div>
+                        <div className={styles.chips}>
+                          <button type="button" className="btn sm" disabled={busy}
+                            onClick={() => saveRecipientException(r.student_id)}>{t("Lưu hạn / lượt riêng")}</button>
+                          <button type="button" className="btn ghost sm" disabled={busy}
+                            onClick={() => saveRecipientException(r.student_id, { exempt: !r.exempt })}>
+                            {r.exempt ? t("Bỏ miễn bài") : t("Miễn bài")}
+                          </button>
+                          {r.attempts_used > 0 && (
+                            <button type="button" className="btn ghost sm" disabled={busy}
+                              onClick={() => saveRecipientException(r.student_id, { request_revision: true })}>
+                              {t("Yêu cầu sửa & nộp lại")}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {subTab === "items" && data.item_analysis.length > 0 && (
             <section className="card">
               <h2>{t("Phân tích câu hỏi ở lượt nộp đầu tiên")}</h2>
-              <table className="table">
+              <p className="muted" style={{ marginTop: 0 }}>{t("Sắp xếp ưu tiên câu nhiều học sinh làm sai nhất.")}</p>
+              <table className="table responsive-cards">
                 <thead>
                   <tr><th>#</th><th>{t("Câu hỏi")}</th><th>{t("Kỹ năng")}</th><th>{t("Sai / Tổng")}</th></tr>
                 </thead>
                 <tbody>
-                  {data.item_analysis.map((item) => (
+                  {sortedItems.map((item) => (
                     <tr key={item.question_id}>
-                      <td>{item.order}</td>
-                      <td>{item.prompt}</td>
-                      <td>{t(skillLabels[item.skill] ?? item.skill)}</td>
-                      <td className={item.wrong_rate >= 50 ? "wrong" : ""}>
+                      <td data-label="#">{item.order}</td>
+                      <td className="card-title-cell">{item.order}. {item.prompt}</td>
+                      <td data-label={t("Kỹ năng")}>{t(skillLabels[item.skill] ?? item.skill)}</td>
+                      <td data-label={t("Sai / Tổng")} className={item.wrong_rate >= 50 ? "wrong" : ""}>
                         {item.wrong}/{item.total} ({item.wrong_rate}%)
                       </td>
                     </tr>
@@ -450,58 +528,66 @@ export default function Assignments({
             </section>
           )}
 
-          {data.unassigned.length > 0 && data.assignment.status === "published" && (
-            <section className="card form">
-              <h2>{t("Giao bù cho học sinh mới vào lớp")} ({data.unassigned.length})</h2>
-              <form onSubmit={submitCatchup}>
-                <div className={styles.grid}>
-                  {data.unassigned.map((s) => (
-                    <label key={s.id} className={styles.check}>
-                      <input
-                        type="checkbox"
-                        checked={catchupIds.includes(s.id)}
-                        onChange={(e) => setCatchupIds((prev) =>
-                          e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id))}
-                      />
-                      <span>{s.name}<br /><small>{s.email}</small></span>
+          {subTab === "settings" && data.assignment.status === "published" && (
+            <>
+              {data.unassigned.length > 0 && (
+                <section className="card form">
+                  <h2>{t("Giao bù cho học sinh mới vào lớp")} ({data.unassigned.length})</h2>
+                  <form onSubmit={submitCatchup}>
+                    <div className={styles.grid}>
+                      {data.unassigned.map((s) => (
+                        <label key={s.id} className={styles.check}>
+                          <input
+                            type="checkbox"
+                            checked={catchupIds.includes(s.id)}
+                            onChange={(e) => setCatchupIds((prev) =>
+                              e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id))}
+                          />
+                          <span>{s.name}<br /><small className="muted">{s.email}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                    <label>{t("Hạn nộp riêng cho nhóm giao bù (tuỳ chọn)")}
+                      <input type="datetime-local" value={catchupDeadline} onChange={(e) => setCatchupDeadline(e.target.value)} />
                     </label>
-                  ))}
-                </div>
-                <label>{t("Hạn nộp riêng cho nhóm giao bù (tuỳ chọn)")}
-                  <input type="datetime-local" value={catchupDeadline} onChange={(e) => setCatchupDeadline(e.target.value)} />
-                </label>
-                <button type="submit" disabled={busy || !catchupIds.length}>{t("Giao bù bài này")}</button>
-              </form>
-            </section>
-          )}
+                    <button type="submit" disabled={busy || !catchupIds.length}>{t("Giao bù bài này")}</button>
+                  </form>
+                </section>
+              )}
 
-          {data.assignment.status === "published" && (
-            <details className="card form">
-              <summary><strong>{t("Điều chỉnh chung hoặc thu hồi bài giao")}</strong></summary>
-              <form onSubmit={saveClassUpdate} style={{ marginTop: ".75rem" }}>
-                <div className={styles.grid}>
-                  <label>{t("Đổi hạn nộp chung (giờ Việt Nam)")}
-                    <input type="datetime-local" value={classDeadline} onChange={(e) => setClassDeadline(e.target.value)} />
+              <section className="card form">
+                <h2>{t("Điều chỉnh chung cho cả lớp")}</h2>
+                <form onSubmit={saveClassUpdate}>
+                  <div className={styles.grid}>
+                    <label>{t("Đổi hạn nộp chung (giờ Việt Nam)")}
+                      <input type="datetime-local" value={classDeadline} onChange={(e) => setClassDeadline(e.target.value)} />
+                    </label>
+                    <label>{t("Tăng tổng lượt cho cả lớp")}
+                      <input type="number" min={data.assignment.max_attempts} max={100}
+                        value={classAttempts} onChange={(e) => setClassAttempts(e.target.value)} />
+                    </label>
+                    <label>{t("Lý do điều chỉnh")}
+                      <input value={classReason} onChange={(e) => setClassReason(e.target.value)} />
+                    </label>
+                  </div>
+                  <button type="submit" disabled={busy}>{t("Lưu thay đổi chung")}</button>
+                </form>
+
+                <div className="danger-box">
+                  <h3 style={{ marginTop: 0, color: "var(--red)" }}>{t("Thu hồi bài giao")}</h3>
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    {t("Bài thu hồi sẽ ẩn khỏi danh sách cần làm của học sinh và không nhận bài nộp mới.")}
+                  </p>
+                  <label>{t("Lý do thu hồi (bắt buộc ≥ 10 ký tự nếu đã có học sinh nộp)")}
+                    <input value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)}
+                      placeholder={t("VD: Giao nhầm đề Unit 1, thay bằng bài mới")} />
                   </label>
-                  <label>{t("Tăng tổng lượt cho cả lớp")}
-                    <input type="number" min={data.assignment.max_attempts} max={100}
-                      value={classAttempts} onChange={(e) => setClassAttempts(e.target.value)} />
-                  </label>
-                  <label>{t("Lý do điều chỉnh")}
-                    <input value={classReason} onChange={(e) => setClassReason(e.target.value)} />
-                  </label>
+                  <button type="button" className="btn danger" disabled={busy} onClick={withdraw}>
+                    {t("Thu hồi bài giao")}
+                  </button>
                 </div>
-                <button type="submit" disabled={busy}>{t("Lưu thay đổi chung")}</button>
-              </form>
-              <hr style={{ margin: "1rem 0", borderColor: "var(--line-2)" }} />
-              <label>{t("Lý do thu hồi (bắt buộc ≥ 10 ký tự nếu đã có học sinh nộp)")}
-                <input value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)}
-                  placeholder={t("VD: Giao nhầm đề Unit 1, thay bằng bài mới")} />
-              </label>
-              <button type="button" className="btn ghost" disabled={busy} onClick={withdraw}>
-                {t("Thu hồi bài giao")}
-              </button>
-            </details>
+              </section>
+            </>
           )}
         </>
       )}

@@ -1,4 +1,4 @@
-"""Test M3 — SGK Global Success content pack, audio integration, and idempotent upgrade."""
+"""Test M3 & V4 — SGK Global Success 4-Unit content pack (32 activities, 320 questions), audio, and idempotent upgrade."""
 import json
 import re
 from collections import Counter
@@ -14,7 +14,7 @@ from app.services.placement import placement_questions
 
 def test_content_pack_structure_and_balanced_keys(db):
     res = ensure_content(db)
-    assert res == {"units": 4, "lessons": 24, "questions": 240}
+    assert res == {"units": 4, "lessons": 32, "questions": 320}
 
     units = db.execute(select(Unit).where(Unit.grade > 0).order_by(Unit.grade, Unit.order_no)).scalars().all()
     assert [(u.grade, u.code, u.title) for u in units] == [
@@ -27,28 +27,56 @@ def test_content_pack_structure_and_balanced_keys(db):
     lessons = db.execute(
         select(Lesson).join(Unit, Unit.id == Lesson.unit_id).where(Unit.grade > 0)
     ).scalars().all()
-    assert len(lessons) == 24
+    assert len(lessons) == 32  # 4 Units × 8 components (L1..L6 + L7 Phonetics + L8 Unit Test)
 
     key_counts: Counter[str] = Counter()
+    qtype_counts: Counter[str] = Counter()
     total_q = 0
     for lesson in lessons:
+        content = json.loads(lesson.content or "{}")
+        assert content.get("writing_prompt"), f"{lesson.code} missing writing_prompt"
+        assert content.get("speaking_prompt"), f"{lesson.code} missing speaking_prompt"
         qs = db.execute(
             select(Question).where(Question.lesson_id == lesson.id).order_by(Question.order_no)
         ).scalars().all()
-        assert len(qs) == 10, f"{lesson.code} expected 10 questions, got {len(qs)}"
+        expected_len = 8 if lesson.code.endswith("-L7") else (12 if lesson.code.endswith("-L8") else 10)
+        assert len(qs) == expected_len, f"{lesson.code} expected {expected_len} questions, got {len(qs)}"
+
+        mcq_seq = []
         for q in qs:
-            opts = json.loads(q.options)
-            assert len(opts) == 4
-            assert len(set(opts)) == 4
-            assert q.correct_key in ("A", "B", "C", "D")
+            qtype = q.qtype or "mcq"
+            qtype_counts[qtype] += 1
+            assert q.source_key, f"{lesson.code} Q{q.order_no} missing source_key"
             assert q.explanation.strip()
             assert "có nghĩa là gì" not in q.prompt
-            key_counts[q.correct_key] += 1
+            if qtype == "mcq":
+                opts = json.loads(q.options)
+                assert len(opts) == 4
+                assert len(set(opts)) == 4
+                assert q.correct_key in ("A", "B", "C", "D")
+                key_counts[q.correct_key] += 1
+                mcq_seq.append(q.correct_key)
+            elif qtype == "true_false":
+                assert q.correct_key in ("T", "F")
+            elif qtype == "fill_blank":
+                payload = json.loads(q.answer_payload or "{}")
+                assert payload.get("accepted")
+            elif qtype == "matching":
+                payload = json.loads(q.answer_payload or "{}")
+                assert len(payload.get("pairs", [])) >= 4
             total_q += 1
 
-    assert total_q == 240
+        joined = "".join(mcq_seq)
+        for bad in ("ABCDABCD", "CDABCDAB", "AAA", "BBB", "CCC", "DDD"):
+            assert bad not in joined, f"{lesson.code} has predictable key sequence: {joined}"
+
+    assert total_q == 320
+    assert qtype_counts["mcq"] == 272
+    assert qtype_counts["true_false"] == 20
+    assert qtype_counts["fill_blank"] == 20
+    assert qtype_counts["matching"] == 8
     for k in ("A", "B", "C", "D"):
-        assert 48 <= key_counts[k] <= 72, f"Unbalanced key distribution: {key_counts}"
+        assert 55 <= key_counts[k] <= 82, f"Unbalanced key distribution: {key_counts}"
 
 
 def test_audio_files_served_http_200_and_transcripts_present(db, anon_client):
@@ -58,7 +86,7 @@ def test_audio_files_served_http_200_and_transcripts_present(db, anon_client):
     audio_lessons = db.execute(
         select(Lesson).where(Lesson.audio_url.is_not(None))
     ).scalars().all()
-    assert len(audio_lessons) >= 17  # 16 SGK audio lessons + PL-25
+    assert len(audio_lessons) >= 17  # 16 SGK audio lessons + L7 audio + PL-25
 
     for lesson in audio_lessons:
         assert lesson.audio_url.startswith("/static/audio/")
@@ -98,8 +126,8 @@ def test_idempotent_upgrade_preserves_video_and_question_fks(db, teacher_and_cla
 
     first = ensure_content(db)
     assert first["units"] == 3  # U1 existed from ensure_demo_unit
-    assert first["lessons"] == 18  # U1-L1..L6 existed
-    assert first["questions"] == 230  # U1-L1 had 10 sample questions
+    assert first["lessons"] == 26  # 32 total - 6 existing U1-L1..L6
+    assert first["questions"] == 310  # 320 total - 10 existing U1-L1
 
     db.expire_all()
     upgraded_u1 = db.execute(select(Unit).where(Unit.code == "U1", Unit.grade == 8)).scalar_one()
@@ -120,34 +148,9 @@ def test_idempotent_upgrade_preserves_video_and_question_fks(db, teacher_and_cla
     assert second == {"units": 0, "lessons": 0, "questions": 0}
 
 
-def test_placement_listening_upgraded_and_api_returns_audio_url(db, student, anon_client):
-    ensure_content(db)
-    pl = db.execute(select(Lesson).where(Lesson.code == "PL-25")).scalar_one()
-    assert pl.audio_url == "/static/audio/placement-listening.mp3"
-    assert "Tom" in (pl.transcript or "") and "Mai" in (pl.transcript or "")
-
-    qs = placement_questions(db)
-    listening = [q for q in qs if q.skill == "listening"]
-    assert len(listening) == 7
-    assert all(q.prompt.startswith("[Audio] ") for q in listening)
-
-    r_login = anon_client.post(
-        "/api/auth/login",
-        json={"email": student.email, "password": "matkhau123"},
-        headers={"X-Requested-With": "fetch"},
-    )
-    assert r_login.status_code == 200
-    r = anon_client.get("/api/placement")
-    assert r.status_code == 200
-    payload = r.json()
-    assert payload["audio_url"] == "/static/audio/placement-listening.mp3"
-    assert payload["reading"].startswith("Duong Lam is an ancient village")
-    assert [len(group["questions"]) for group in payload["groups"]] == [10, 8, 7]
-    assert payload["groups"][1]["questions"][0]["prompt"] == "What is the main topic of the passage?"
-    for group in payload["groups"]:
-        for question in group["questions"]:
-            assert not VIETNAMESE.search(" ".join([question["prompt"], *question["options"]]))
-    assert "transcript" not in payload
+def test_placement_is_not_published(student_client, anon_client):
+    assert anon_client.get("/api/placement").status_code == 404
+    assert student_client.get("/api/placement").status_code == 404
 
 
 def test_sgk_json_matches_expected_grammar_topics():
@@ -173,7 +176,7 @@ def test_all_practice_questions_have_their_materials(db, student_client, grade):
         for unit in student_client.get("/api/units").json()["units"]
         for lesson in unit["lessons"]
     }
-    assert len(lessons) == 12
+    assert len(lessons) == 16  # 2 Units × 8 components per grade
 
     for unit in load_sgk_data()["units"]:
         if unit["grade"] != grade:
@@ -184,10 +187,12 @@ def test_all_practice_questions_have_their_materials(db, student_client, grade):
             assert response.status_code == 200, path
             quiz = response.json()
             materials = quiz["materials"]
-            assert len(quiz["questions"]) == 10
+            assert len(quiz["questions"]) == len(lesson["questions"])
             for question in quiz["questions"]:
                 assert not VIETNAMESE.search(" ".join([question["prompt"], *question["options"]]))
                 assert "correct_key" not in question
+                assert "answer_payload" not in question
+                assert "source_meta" not in question
             assert "transcript" not in materials
             expected_listening = [
                 i for i, question in enumerate(lesson["questions"], 1)

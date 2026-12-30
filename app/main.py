@@ -15,7 +15,7 @@ from sqlalchemy import text
 from app.csrf import CsrfCookieMiddleware, verify_csrf
 from app.deps import current_user, optional_user
 from app.models import User
-from app.routers import (admin, api, auth, learning, parent, placement, practice, report,
+from app.routers import (admin, api, auth, learning, practice, report,
                          speaking, teacher, writing)
 from app.templating import templates
 
@@ -28,13 +28,11 @@ app = FastAPI(
 app.add_middleware(CsrfCookieMiddleware)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth.router)
-app.include_router(placement.router)
 app.include_router(learning.router)
 app.include_router(practice.router)
 app.include_router(writing.router)
 app.include_router(teacher.router)
 app.include_router(report.router)
-app.include_router(parent.router)
 app.include_router(admin.router)
 app.include_router(speaking.router)
 app.include_router(api.router)
@@ -53,9 +51,6 @@ app.include_router(api_classwork_audio.router)
 from app.routers import api_misc  # noqa: E402
 
 app.include_router(api_misc.router)
-from app.routers import api_parent_invitations  # noqa: E402
-
-app.include_router(api_parent_invitations.router)
 from app.routers import api_dashboard  # noqa: E402
 
 app.include_router(api_dashboard.router)
@@ -68,12 +63,15 @@ app.include_router(api_account.router)
 from app.routers import api_video  # noqa: E402
 
 app.include_router(api_video.router)
-from app.routers import api_placement  # noqa: E402
-
-app.include_router(api_placement.router)
 from app.routers import api_admin_content  # noqa: E402
 
 app.include_router(api_admin_content.router)
+from app.routers import api_v4_learning  # noqa: E402
+
+app.include_router(api_v4_learning.router)
+from app.routers import api_family  # noqa: E402
+
+app.include_router(api_family.router)
 
 # Frontend Next.js chạy cổng 3000 → cần CORS kèm credentials (cookie phiên).
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
@@ -90,7 +88,7 @@ app.add_middleware(
 
 @app.on_event("startup")
 def _start_background_jobs() -> None:
-    """Worker báo cáo tuần chạy trong cùng tiến trình (mục 3.1) — tắt được bằng DISABLE_JOBS=1."""
+    """Worker báo cáo tháng chạy trong cùng tiến trình (mục 3.1) — tắt được bằng DISABLE_JOBS=1."""
     if os.getenv("DISABLE_JOBS") == "1" or os.getenv("VERCEL"):
         return
     from app.jobs import weekly_email
@@ -113,7 +111,7 @@ def scheduled_jobs(request: Request):
     ):
         raise HTTPException(401, "Unauthorized")
 
-    from app.jobs import weekly_email
+    from app.jobs import monthly_email, weekly_email
     from app.services import object_storage
 
     with db_engine().begin() as connection:
@@ -122,11 +120,13 @@ def scheduled_jobs(request: Request):
         ):
             return {"busy": True}
         reminders = weekly_email.remind_deadlines()
-        weekly = weekly_email.run_weekly()
+        monthly = monthly_email.run_monthly()
+        weekly_email.maintenance()
         if object_storage.enabled():
             object_storage.cleanup_abandoned()
-    return {"reminders": reminders, "weekly_created": weekly["created"],
-            "email_failures": len(weekly["failed"])}
+    return {"reminders": reminders,
+            "monthly_created": monthly["created"],
+            "email_failures": len(monthly["failed"])}
 
 
 def db_engine():
