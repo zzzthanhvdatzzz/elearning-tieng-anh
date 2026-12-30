@@ -103,7 +103,7 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "pending_family_contacts": pending_family,
         })
 
-    elif user.role == "admin":
+    else:  # admin
         out.update({
             "users": db.execute(select(func.count()).select_from(User).where(User.role != "parent")).scalar_one(),
             "students": db.execute(select(func.count()).select_from(User)

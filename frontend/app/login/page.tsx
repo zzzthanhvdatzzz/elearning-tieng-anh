@@ -54,7 +54,7 @@ export default function LoginPage() {
         {t("Chưa có tài khoản?") + " "}<Link href="/register">{t("Đăng ký bằng mã lớp")}</Link>
       </p>
       <p className="muted" style={{ fontSize: ".9rem" }}>
-        {t("Phụ huynh đã có tài khoản có thể đăng nhập để xem báo cáo đã được duyệt. Báo cáo tháng được gửi qua email đã xác minh.")}
+        {t("Dành cho 3 vai trò đăng nhập chính: Học sinh, Giáo viên và Quản trị viên. Phụ huynh không cần tạo tài khoản — nhận báo cáo học tập tháng qua email đã xác minh.")}
       </p>
     </>
   );

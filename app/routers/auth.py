@@ -45,7 +45,7 @@ def login(
 ):
     user = db.execute(select(User).where(User.email == email.strip().lower())).scalar_one_or_none()
     # Thông báo chung cho cả hai trường hợp: không tiết lộ email nào đã tồn tại.
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None or user.role == "parent" or not verify_password(password, user.password_hash):
         return _render_error(request, "auth_login.html", "Email hoặc mật khẩu không đúng", 401,
                              next_path=next_path)
     if not user.is_active:

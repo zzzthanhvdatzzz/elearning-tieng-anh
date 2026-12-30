@@ -34,7 +34,7 @@ from app.services.security import (
 
 router = APIRouter(prefix="/api", tags=["api"])
 
-ROLE_HOME = {"student": "/dashboard", "teacher": "/dashboard", "admin": "/dashboard", "parent": "/parent"}
+ROLE_HOME = {"student": "/dashboard", "teacher": "/dashboard", "admin": "/dashboard"}
 
 
 def api_user(request: Request, db: OrmSession = Depends(get_db)) -> User:
@@ -68,7 +68,7 @@ def api_login(payload: dict = Body(...), db: OrmSession = Depends(get_db)):
     email = str(payload.get("email", "")).strip().lower()
     password = str(payload.get("password", ""))
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None or user.role == "parent" or not verify_password(password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email hoặc mật khẩu không đúng")
     if not user.is_active:
         raise HTTPException(status_code=423, detail="Tài khoản đã bị khoá")
