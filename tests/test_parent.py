@@ -81,8 +81,9 @@ def test_huy_lien_ket_thi_mat_quyen_ngay(student, db, anon_client, teacher_clien
                         data={"_csrf": csrf_of(teacher_client)}, follow_redirects=False)
     assert anon_client.get(f"/parent/report/{student.id}").status_code == 200
 
-    anon_client.post(f"/parent/unlink/{student.id}", data={"_csrf": csrf_of(anon_client)},
-                     follow_redirects=False)
+    response = teacher_client.post(f"/teacher/parents/{link.id}/revoke",
+                                   data={"_csrf": csrf_of(teacher_client)}, follow_redirects=False)
+    assert response.status_code == 303
     assert anon_client.get(f"/parent/report/{student.id}").status_code == 403
 
 

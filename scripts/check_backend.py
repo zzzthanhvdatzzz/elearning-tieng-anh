@@ -42,6 +42,8 @@ REQUIRED = [
     ("GET", "/api/teacher/classes/{class_id}/report"),
     ("GET", "/api/teacher/parent-requests"),
     ("POST", "/api/teacher/parent-requests/{link_id}"),
+    ("GET", "/api/staff/parent-links"),
+    ("POST", "/api/staff/parent-links/{link_id}/revoke"),
     ("GET", "/api/teacher/submissions"),
     ("GET", "/api/submissions/{submission_id}/audio"),
     ("GET", "/api/teacher/speaking"),

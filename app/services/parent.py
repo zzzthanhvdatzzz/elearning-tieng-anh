@@ -1,8 +1,11 @@
 """Parent consent and current school authorization, shared by reports and the weekly job."""
-from sqlalchemy import delete, func, literal, or_, select
+from sqlalchemy import delete, false, func, literal, or_, select, true
 from sqlalchemy.orm import Session as OrmSession, aliased
 from app.models import Class, Enrollment, ParentLink, ParentInvitation, User
 from app.services.security import has_role
+
+
+REVOKE_STAFF_ONLY = "Chỉ giáo viên phụ trách hoặc quản trị viên được huỷ liên kết phụ huynh."
 
 
 def role_sql(model, role):
@@ -85,8 +88,50 @@ def can_view(db,parent,student_id):
     return student_id in approved_student_ids(db,parent)
 
 
-def unlink(db,parent,student_id):
-    db.execute(delete(ParentInvitation).where(ParentInvitation.parent_id==parent.id,ParentInvitation.student_id==student_id))
-    result=db.execute(delete(ParentLink).where(ParentLink.parent_id==parent.id,ParentLink.student_id==student_id))
+def _staff_scope(staff: User):
+    if not staff.is_active or not has_role(staff, "teacher", "admin"):
+        return false()
+    if has_role(staff, "admin"):
+        return true()
+    return select(Enrollment.id).join(Class).where(
+        Enrollment.student_id == ParentLink.student_id,
+        Enrollment.status == "active", Class.teacher_id == staff.id,
+    ).correlate(ParentLink).exists()
+
+
+def approved_for_staff(db: OrmSession, staff: User):
+    parent = aliased(User)
+    rows = db.execute(
+        select(ParentLink, User, parent, Class)
+        .join(User, User.id == ParentLink.student_id)
+        .join(parent, parent.id == ParentLink.parent_id)
+        .outerjoin(Enrollment, (Enrollment.student_id == User.id) & (Enrollment.status == "active"))
+        .outerjoin(Class, Class.id == Enrollment.class_id)
+        .where(ParentLink.status == "approved", _staff_scope(staff))
+        .order_by(User.full_name, parent.full_name, ParentLink.id)
+    )
+    return [{"link": link, "student": student, "parent": relative, "klass": klass}
+            for link, student, relative, klass in rows]
+
+
+def revoke(db: OrmSession, staff: User, link_id: int) -> bool:
+    from app.services import audit
+
+    pair = db.execute(
+        select(ParentLink.parent_id, ParentLink.student_id)
+        .where(ParentLink.id == link_id, _staff_scope(staff))
+    ).one_or_none()
+    if pair is None:
+        return False
+    parent_id, student_id = pair
+    db.execute(delete(ParentInvitation).where(
+        ParentInvitation.parent_id == parent_id, ParentInvitation.student_id == student_id,
+    ))
+    removed = db.execute(delete(ParentLink).where(
+        ParentLink.parent_id == parent_id, ParentLink.student_id == student_id,
+    ))
+    if removed.rowcount:
+        audit.log(db, staff, "parent_revoke", f"parent_link:{link_id}",
+                  f"phụ huynh {parent_id} → học sinh {student_id}")
     db.commit()
-    return bool(result.rowcount)
+    return True

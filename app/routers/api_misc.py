@@ -176,10 +176,32 @@ def parent_link(payload: dict = Body(...), user: User = Depends(role_only("paren
     return {"ok": True, "status": "pending"}
 
 
-@router.delete("/parent/link/{student_id}")
-def parent_unlink(student_id: int, user: User = Depends(role_only("parent")),
-                  db: OrmSession = Depends(get_db)):
-    parent_svc.unlink(db, user, student_id)
+@router.delete("/parent/link/{student_id}", dependencies=[Depends(role_only("parent"))])
+def deny_parent_revocation(student_id: int):
+    raise HTTPException(status_code=403, detail=parent_svc.REVOKE_STAFF_ONLY)
+
+
+@router.get("/staff/parent-links")
+def staff_parent_links(user: User = Depends(role_only("teacher", "admin")), db: OrmSession = Depends(get_db)):
+    def row(r):
+        parent = r["parent"]
+        return {"id": r["link"].id, "student": r["student"].full_name or r["student"].email,
+                "klass": r["klass"].name if r["klass"] else None,
+                "parent": (parent.full_name or parent.email) if parent else "",
+                "parent_email": parent.email if parent else ""}
+
+    return {
+        "items": [row(r) for r in parent_svc.approved_for_staff(db, user)],
+        "requests": [row(r) for r in parent_svc.pending_for_teacher(db, user)] if has_role(user, "teacher") else None,
+    }
+
+
+@router.post("/staff/parent-links/{link_id}/revoke")
+def staff_revoke_parent_link(
+    link_id: int, user: User = Depends(role_only("teacher", "admin")), db: OrmSession = Depends(get_db),
+):
+    if not parent_svc.revoke(db, user, link_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy liên kết phụ huynh.")
     return {"ok": True}
 
 

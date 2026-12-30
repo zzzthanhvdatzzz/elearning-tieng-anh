@@ -1,12 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Mời hoặc huỷ liên kết phụ huynh</h1>
+<h1>Mời phụ huynh</h1>
 <p>Nhập email tài khoản phụ huynh đã đăng ký. Mã dùng một lần trong 24 giờ và cần giáo viên duyệt.</p>
 <form method="post" action="/parent/invitations">
   <input type="hidden" name="_csrf" value="{{ csrf_token(request) }}">
   <label>Email phụ huynh <input type="email" name="parent_email" required></label>
   <button name="action" value="issue">Tạo mã mời</button>
-  <button name="action" value="revoke">Huỷ mã và quyền xem của phụ huynh này</button>
 </form>
 {% if message %}<p role="status">{{ message }}</p>{% endif %}
 {% if code %}<p>Chỉ gửi riêng mã này cho phụ huynh: <code>{{ code }}</code></p>{% endif %}

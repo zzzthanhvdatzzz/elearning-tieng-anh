@@ -56,12 +56,3 @@ def redeem(db, parent, code: str):
     db.add(link)
     db.commit()
     return link, None
-
-
-def revoke(db, student, parent_email: str):
-    parent_id = db.scalar(select(User.id).where(User.email == parent_email.strip().lower()))
-    if parent_id:
-        db.execute(delete(ParentInvitation).where(ParentInvitation.student_id == student.id,
-                                                 ParentInvitation.parent_id == parent_id))
-        db.execute(delete(ParentLink).where(ParentLink.student_id == student.id, ParentLink.parent_id == parent_id))
-    db.commit()

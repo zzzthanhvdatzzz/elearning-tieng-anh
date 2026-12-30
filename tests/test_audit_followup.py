@@ -112,5 +112,6 @@ def test_question_skills_login_retention_and_legacy_duplicate_unlink(db, student
     db.add(p);db.flush()
     db.add_all([ParentLink(parent_id=p.id,student_id=student.id,status="legacy_hold") for _ in range(2)])
     db.commit()
-    assert parent.unlink(db,p,student.id)
+    link_id = db.scalar(select(ParentLink.id).where(ParentLink.parent_id == p.id))
+    assert parent.revoke(db, teacher_and_class, link_id)
     assert not list(db.scalars(select(ParentLink).where(ParentLink.parent_id==p.id)))

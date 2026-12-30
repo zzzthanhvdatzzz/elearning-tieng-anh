@@ -318,22 +318,40 @@ test("grade 10 placement and practice show the reading and listening materials",
   }
 });
 
-test("student creates a code, the parent requests access, and the student can revoke it", {timeout: 60_000}, async t => {
+test("student invites a parent, the teacher approves, and the administrator can revoke", {timeout: 60_000}, async t => {
   const student = await visit(t, "/login");
   await logIn(student, demoPassword);
   await student.waitForURL("**/dashboard");
   const email = `parent-ui-${Date.now()}@example.invalid`;
   const parent = await visit(t, "/register");
   await register(parent, { email, fullName: "Synthetic UI" });
-  await student.getByRole("link", {name: "Mời hoặc huỷ liên kết phụ huynh"}).click();
+  await student.getByRole("link", {name: "Mời phụ huynh", exact: true}).click();
   await student.getByLabel("Email phụ huynh").fill(email);
   await student.getByRole("button", {name: "Tạo mã mời"}).click();
   const code = await student.getByRole("status").locator("code").innerText();
+  assert.equal(await student.getByRole("button", {name: /Huỷ mã|Huỷ liên kết/}).count(), 0);
   await parent.goto("/parent");
   await parent.getByLabel("Mã mời của học sinh").fill(code);
   await parent.getByRole("button", {name: "Gửi yêu cầu liên kết"}).click();
   await parent.getByText("(chờ duyệt)", {exact: true}).waitFor();
-  await student.getByRole("button", {name: "Huỷ mã và quyền xem của phụ huynh này"}).click();
-  await student.getByText("Đã huỷ quyền liên kết.", {exact: true}).waitFor();
-  await parent.reload(); await parent.getByText("Chưa có liên kết nào.", {exact: true}).waitFor();
+  assert.equal(await parent.getByRole("button", {name: "Huỷ liên kết", exact: true}).count(), 0);
+
+  const teacher = await visit(t, "/login");
+  await logIn(teacher, demoPassword, "gv.an@truong.edu.vn");
+  await teacher.waitForURL("**/dashboard");
+  await teacher.getByRole("link", {name: "Phụ huynh", exact: true}).click();
+  const requestRow = teacher.getByRole("region", {name: "Yêu cầu liên kết phụ huynh"})
+    .getByRole("row").filter({hasText: email});
+  await requestRow.getByRole("button", {name: "Duyệt", exact: true}).click();
+  await teacher.getByRole("region", {name: "Liên kết đã duyệt"})
+    .getByRole("row").filter({hasText: email}).getByRole("button", {name: "Huỷ liên kết", exact: true}).waitFor();
+
+  const admin = await visit(t, "/login");
+  await logIn(admin, demoPassword, "admin@truong.edu.vn");
+  await admin.waitForURL("**/dashboard");
+  await admin.getByRole("link", {name: "Phụ huynh", exact: true}).click();
+  await admin.getByRole("row").filter({hasText: email}).getByRole("button", {name: "Huỷ liên kết", exact: true}).click();
+  await admin.getByText("Đã huỷ quyền liên kết.", {exact: true}).waitFor();
+  await parent.reload();
+  await parent.getByText("Chưa có liên kết nào.", {exact: true}).waitFor();
 });
