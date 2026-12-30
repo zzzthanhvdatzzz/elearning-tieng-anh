@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, hasRole, Me } from "@/lib/api";
+import ProgressRing from "@/components/ProgressRing";
 
 type Any = Record<string, any>;
 type PendingAssignment = AssignmentLink & {
@@ -101,6 +102,7 @@ function StudentDash({ d, me }: { d: Any; me: Me | null }) {
   const { t, locale, timestamp, language } = useLanguage();
   const todoList: PendingAssignment[] = d.todo ?? [];
   const recentList: Any[] = d.recent ?? [];
+  const pathProgress = d.path_progress;
 
   return (
     <>
@@ -221,6 +223,17 @@ function StudentDash({ d, me }: { d: Any; me: Me | null }) {
           {me && <Link href={`/reports/student/${me.id}`}>{t("Xem báo cáo chi tiết →")}</Link>}
         </div>
         <div className="grid-cards">
+          {pathProgress && (
+            <div className="stat-card path-progress-stat">
+              <ProgressRing value={pathProgress.percent} label={t("Tiến độ cả lộ trình")} />
+              <div>
+                <strong>{t("Tiến độ cả lộ trình")}</strong>
+                <div className="stat-label">
+                  {t("{1}/{2} hoạt động đã hoàn thành", pathProgress.completed, pathProgress.total)}
+                </div>
+              </div>
+            </div>
+          )}
           <Stat
             value={d.summary.lessons_done}
             label={language === "en" && d.summary.lessons_done === 1 ? "lesson completed" : t("bài đã hoàn thành")}

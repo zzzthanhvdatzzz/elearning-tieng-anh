@@ -67,6 +67,9 @@ test("language persists across login, navigation, reload and logout in one brows
   await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
   await logIn(page, demoPassword);
   await page.waitForURL("**/dashboard");
+  const pathProgress = page.getByRole("progressbar", { name: "Learning path progress" });
+  await pathProgress.waitFor();
+  assert.match(await pathProgress.innerText(), /^\d+%$/);
   await page.getByRole("link", { name: "Learning path", exact: true }).click();
   await page.waitForURL("**/units");
   await page.reload();

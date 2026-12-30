@@ -31,7 +31,9 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
 
     if user.role == "student":
         plan = learning_svc.units_for_student(db, user)
-        nxt = learning_svc.next_lesson(db, user)
+        path_total = sum(len(unit["lessons"]) for unit in plan)
+        path_completed = sum(lesson["percent"] >= 100 for unit in plan for lesson in unit["lessons"])
+        nxt = learning_svc.next_lesson(db, user, plan)
         todo = asg_svc.student_todo(db, user)
         pending_todo = [t for t in todo if t["needs_action"]]
         subs = db.execute(
@@ -46,6 +48,11 @@ def dashboard(user: User = Depends(api_user), db: OrmSession = Depends(get_db)):
             "next": ({"id": nxt["lesson"].id, "title": nxt["lesson"].title,
                       "unit": nxt["unit"].title} if nxt else None),
             "summary": learning_svc.progress_summary(db, user),
+            "path_progress": {
+                "completed": path_completed,
+                "total": path_total,
+                "percent": round(100 * path_completed / path_total) if path_total else 0,
+            },
             "todo_count": len(pending_todo),
             "todo": [{"id": t["assignment"].id, "title": t["assignment"].title,
                       "kind": t["assignment"].kind, "lesson_id": t["assignment"].lesson_id,
