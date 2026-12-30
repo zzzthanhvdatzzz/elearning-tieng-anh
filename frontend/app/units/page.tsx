@@ -2,11 +2,12 @@
 
 import { useLanguage } from "@/lib/language";
 import { skillLabels } from "@/lib/messages";
+import ProgressRing from "@/components/ProgressRing";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, ApiError, Me, UnitsResponse } from "@/lib/api";
+import { api, ApiError, UnitsResponse } from "@/lib/api";
 
 export default function UnitsPage() {
   const { t } = useLanguage();
@@ -45,8 +46,13 @@ export default function UnitsPage() {
 
       {data.units.map((unit) => (
         <section className="card" key={unit.id}>
-          <h2>{unit.title}</h2>
-          <p className="muted">Unit {unit.code} · {unit.lessons.length}{" " + t("bài · hoàn thành") + " "}{unit.percent}%</p>
+          <div className="unit-heading">
+            <div>
+              <h2>{unit.title}</h2>
+              <p className="muted">Unit {unit.code} · {unit.lessons.length} {t("bài")}</p>
+            </div>
+            <ProgressRing value={unit.percent} label={t("Tiến độ hoàn thành {1}", unit.title)} />
+          </div>
           <ol className="lesson-list">
             {unit.lessons.map((l) => (
               <li key={l.id}>
