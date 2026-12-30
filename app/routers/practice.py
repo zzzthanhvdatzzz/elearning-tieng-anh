@@ -115,14 +115,16 @@ def practice_result(lesson_id: int, request: Request,
         raise HTTPException(status_code=404, detail="Không tìm thấy bài luyện tập")
 
     last = state["last"]
-    review = svc.submission_review(db, last) if last is not None else []
     asg = state["assignment"]
+    hide = svc.answers_hidden(asg, state["attempts_left"])
+    review = svc.submission_review(db, last) if last is not None and not hide else []
     return templates.TemplateResponse(
         request, "practice_result.html",
         {"user": user, "title": "Kết quả luyện tập", "lesson": state["lesson"],
          "submission": last, "review": review, "assignment": asg,
          "history": svc.history(db, user, lesson_id, asg.id if asg is not None else None),
          "attempts_left": state["attempts_left"],
-         "answers_hidden": svc.answers_hidden(asg, state["attempts_left"]),
+         "answers_hidden": hide,
          "exam_url": _practice_path(lesson_id, assignment_id)},
+        headers={"Cache-Control": "private, no-store"},
     )

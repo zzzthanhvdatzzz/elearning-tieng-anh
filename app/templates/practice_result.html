@@ -9,32 +9,32 @@
     <p class="score">{{ submission.final_score }}<span>/10</span></p>
     <p class="muted">
       Lượt {{ submission.attempt_no }} ·
-      {{ review|selectattr("is_correct")|list|length }}/{{ review|length }} câu đúng
+      {% if answers_hidden %}Còn {{ attempts_left }} lượt
+      {% else %}{{ review|selectattr("is_correct")|list|length }}/{{ review|length }} câu đúng{% endif %}
       {% if submission.late_days %} · nộp muộn {{ submission.late_days }} ngày (trừ 10%/ngày){% endif %}
     </p>
   </div>
 
+  {% if answers_hidden %}
+    <p class="muted">Em có thể xem lại bài đã nộp sau khi dùng hết lượt làm bài.</p>
+  {% else %}
   <div class="card">
     <h2>Xem lại từng câu</h2>
-    {% if answers_hidden %}
-      <p class="muted">Giáo viên đang ẩn đáp án cho đến khi hết lượt làm bài.</p>
-    {% endif %}
     {% for r in review %}
-      <div class="q review{% if not answers_hidden %} {{ 'ok' if r.is_correct else 'bad' }}{% endif %}">
+      <div class="q review {{ 'ok' if r.is_correct else 'bad' }}">
         <p><b>{{ loop.index }}.</b> {{ r.question.prompt }}</p>
         <p class="muted">
           Bạn chọn: <b>{{ r.choice or "—" }}</b>
-          {% if not answers_hidden %}
-            · Đáp án đúng: <b class="correct">{{ r.question.correct_key }}</b>
-            {% if r.is_correct %}<span class="done">✓ đúng</span>{% else %}<span class="wrong">✗ sai</span>{% endif %}
-          {% endif %}
+          · Đáp án đúng: <b class="correct">{{ r.question.correct_key }}</b>
+          {% if r.is_correct %}<span class="done">✓ đúng</span>{% else %}<span class="wrong">✗ sai</span>{% endif %}
         </p>
-        {% if not answers_hidden and r.question.explanation %}
+        {% if r.question.explanation %}
           <p class="explain">Giải thích: {{ r.question.explanation }}</p>
         {% endif %}
       </div>
     {% endfor %}
   </div>
+  {% endif %}
 
   <div class="card actions">
     {% if attempts_left > 0 %}

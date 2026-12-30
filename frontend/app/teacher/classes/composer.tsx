@@ -13,7 +13,7 @@ type Material = {
 
 type Draft = {
   title: string; lesson_id: string; kind: AssignmentKind; deadline: string; max_attempts: string; policy: string;
-  hide_answers: boolean; student_ids: number[] | null; questions: DraftQuestion[]; reading: string;
+  student_ids: number[] | null; questions: DraftQuestion[]; reading: string;
   writing: string | null; speaking: string | null; request_id: string;
 };
 
@@ -28,8 +28,9 @@ function restore(key: string, empty: Draft) {
       && (d.student_ids === null || Array.isArray(d.student_ids) && d.student_ids.every(Number.isSafeInteger))
       && typeof d.reading === "string" && Array.isArray(d.questions)
       && d.questions.every(q => q && [q.id, q.prompt, q.correct_key, q.skill, q.explanation].every(v => typeof v === "string")
-        && Array.isArray(q.options) && q.options.length === 4 && q.options.every(v => typeof v === "string"))
-      && typeof d.hide_answers === "boolean") return { draft: d, failed: false };
+        && Array.isArray(q.options) && q.options.length === 4 && q.options.every(v => typeof v === "string"))) {
+      return { draft: d, failed: false };
+    }
   } catch { /* Report unavailable storage or a damaged draft below. */ }
   return { draft: empty, failed: true };
 }
@@ -47,7 +48,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
   const key = `englishhub.assignment.v3.${detail.teacher_id}.${klass.id}`;
   const empty: Draft = {
     title: "", lesson_id: String(lessons[0]?.id ?? ""), kind: "practice", deadline: "",
-    max_attempts: "3", policy: "best", hide_answers: false, student_ids: null, questions: [], reading: "",
+    max_attempts: "3", policy: "best", student_ids: null, questions: [], reading: "",
     writing: null, speaking: null, request_id: "",
   };
   // Mounted only after the teacher and class have been loaded on the client.
@@ -134,7 +135,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
             ...question, skill: fixedSkill ?? question.skill,
           })) : null,
           reading: showReading ? reading.trim() : null, audio_key: showAudio && audioFile ? staged.current?.key : null,
-          instructions: quiz ? "" : instructions?.trim(), hide_answers: quiz && draft.hide_answers,
+          instructions: quiz ? "" : instructions?.trim(),
         }),
       });
       preview.current?.close();
@@ -156,7 +157,6 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
     ? t("Có thể nộp từ 20 từ. Chấm theo yêu cầu đề, ngữ pháp, từ vựng và liên kết câu.")
     : t("Gợi ý nói 45–60 giây. Chấm theo yêu cầu đề, phát âm, độ trôi chảy và từ vựng.");
   const policy = draft.policy === "best" ? t("Lấy điểm cao nhất") : t("Lấy điểm lượt cuối");
-  const answers = draft.hide_answers ? t("Xem đáp án khi hết lượt") : t("Xem đáp án sau mỗi lượt");
   return <section className="card form">
     <div className={styles.row}>
       <h2>{t("Giao bài")}</h2>
@@ -249,8 +249,6 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
           </select>
         </label>
       </div>
-      {quiz && <label className={styles.check}><input type="checkbox" checked={draft.hide_answers}
-        onChange={e => save({hide_answers: e.target.checked})} />{t("Chỉ hiện đáp án khi hết lượt")}</label>}
       <fieldset className={styles.group}>
         <legend>{t("{1} người nhận", recipients.length)}</legend>
         {!roster.length ? <>
@@ -279,7 +277,7 @@ export default function Composer({ detail, onDirty, onPublished, onRoster }: {
         <details><summary>{t("Người nhận")}</summary>{recipients.map(s => <div key={s.id}>{s.name} · {s.email}</div>)}</details>
       </div>
       <p>{draft.deadline ? t("Hạn nộp (giờ Việt Nam)") + " " + draft.deadline.replace("T", " ") : t("Không có hạn nộp")}
-        <br />{t("{1} lượt", draft.max_attempts)} · {policy}{quiz && " · " + answers}</p>
+        <br />{t("{1} lượt", draft.max_attempts)} · {policy}{quiz && " · " + t("Xem lại bài khi hết lượt")}</p>
       <h3>{t("Học sinh sẽ thấy")}</h3>
       {quiz ? <>
         {materials}

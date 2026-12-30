@@ -159,7 +159,7 @@ def practice_state(db: OrmSession, student: User, lesson_id: int | None,
         "max_attempts": eff_max,
         "deadline": eff_deadline,
         "policy": assignment.policy if assignment is not None else "best",
-        "hide_answers": bool(assignment.hide_answers) if assignment is not None else False,
+        "hide_answers": bool(assignment and assignment.review_after_last_attempt),
         "attempts_used": used,
         "attempts_left": max(0, eff_max - used),
         "last": last,
@@ -278,7 +278,7 @@ def submit_practice(
 
 
 def answers_hidden(assignment: Assignment | None, attempts_left: int) -> bool:
-    return bool(assignment and assignment.hide_answers and attempts_left > 0)
+    return bool(assignment and assignment.review_after_last_attempt and attempts_left > 0)
 
 
 def submission_review(db: OrmSession, submission: Submission) -> list[dict]:

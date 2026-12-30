@@ -184,6 +184,12 @@ test("assignment actions follow the attempt count on the selected assignment", {
     }
     await student.getByRole("button", { name: "Nộp bài", exact: true }).click();
     await student.getByRole("heading", { name: "Kết quả luyện tập" }).waitFor();
+    if (choiceIndex === 0) {
+      await student.getByText("Em có thể xem lại bài đã nộp sau khi dùng hết lượt làm bài.", { exact: true }).waitFor();
+      assert.equal(await student.locator(".review").count(), 0);
+    } else {
+      await student.getByRole("heading", { name: "Xem lại từng câu" }).waitFor();
+    }
     await student.getByRole("link", { name: "Bài được giao", exact: true }).click();
     await student.waitForURL("**/assignments");
   }
@@ -194,8 +200,11 @@ test("assignment actions follow the attempt count on the selected assignment", {
   await submitAttempt(0);
 
   await row.getByRole("link", { name: "Xem kết quả", exact: true }).click();
+  await student.waitForURL(`**/assignments/${ids[0]}/result`);
   await student.getByText("Lượt làm gần nhất: 1", { exact: true }).waitFor();
-  assert.match(await student.locator(".review").first().textContent(), /Bạn chọn: A\./);
+  assert.equal(await student.locator(".review").count(), 0);
+  await student.getByText("Em có thể xem lại bài đã nộp sau khi dùng hết lượt làm bài.", { exact: true })
+    .filter({ visible: true }).waitFor();
   await student.getByRole("link", { name: "← Về bài được giao", exact: true }).click();
 
   await row.getByRole("cell", { name: "1/2", exact: true }).waitFor();

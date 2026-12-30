@@ -261,15 +261,15 @@ def _practice_result(
         "answers_hidden": hide,
         "correct": sum(1 for row in review if row["is_correct"]),
         "total": len(review),
-        "review": [
+        "review": [] if hide else [
             {
                 "question_id": row["question"].id,
                 "prompt": row["question"].prompt,
                 "options": json.loads(row["question"].options or "[]"),
                 "chosen": row["choice"],
-                "correct_key": "" if hide else row["question"].correct_key,
-                "is_correct": None if hide else row["is_correct"],
-                "explanation": "" if hide else row["question"].explanation,
+                "correct_key": row["question"].correct_key,
+                "is_correct": row["is_correct"],
+                "explanation": row["question"].explanation,
             }
             for row in review
         ],
