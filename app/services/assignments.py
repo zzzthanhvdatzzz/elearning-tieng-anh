@@ -96,17 +96,25 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
         return None, "Số lần làm phải từ 1 đến 10."
     if not title.strip() or len(title.strip()) > 200 or policy not in ("best", "latest"):
         return None, "Kiểm tra tên bài (1–200 ký tự) và cách tính điểm."
+    is_quiz = kind in Assignment.QUIZ_KINDS
     if authored is not None:
-        if kind != "practice" or question_ids is not None or not 1 <= len(authored) <= 20:
+        if not is_quiz or question_ids is not None or not 1 <= len(authored) <= 20:
             return None, "Hãy soạn từ 1 đến 20 câu trắc nghiệm."
         if any(len(set(q.options)) != 4 for q in authored):
             return None, "Mỗi câu cần bốn phương án khác nhau."
-        if any(q.skill == "listening" for q in authored) and not audio_key:
+        selected = [q.question(i) for i, q in enumerate(authored, 1)]
+        if kind in ("listening", "reading"):
+            for question in selected:
+                question.skill = kind
+        if kind == "listening":
+            reading = None
+        elif kind == "reading":
+            audio_key = None
+        if any(q.skill == "listening" for q in selected) and not audio_key:
             return None, "Hãy tải file nghe cho câu hỏi nghe."
-        if any(q.skill == "reading" for q in authored) and not (reading or "").strip():
+        if any(q.skill == "reading" for q in selected) and not (reading or "").strip():
             return None, "Hãy nhập đoạn đọc cho câu hỏi đọc hiểu."
         preview = {"reading": (reading or "").strip() or None, "audio_url": None}
-        selected = [q.question(i) for i, q in enumerate(authored, 1)]
         lesson = None
     else:
         if error := validate_assignment_lesson(klass, lesson, kind):
@@ -130,9 +138,9 @@ def create_assignment(db, teacher, klass, lesson, title, deadline, max_attempts,
     assignment = Assignment(
         class_id=klass.id, teacher_id=teacher.id, kind=kind, lesson_id=lesson.id if lesson else None,
         title=title.strip(), deadline=deadline, max_attempts=max_attempts,
-        weight_auto=float(kind == "practice"), weight_teacher=float(kind != "practice"),
+        weight_auto=float(is_quiz), weight_teacher=float(not is_quiz),
         source="teacher", term=placement.configured_term(), instructions=prompt, policy=policy,
-        request_id=key, hide_answers=kind == "practice" and hide_answers,
+        request_id=key, hide_answers=is_quiz and hide_answers,
         materials=json.dumps({k:preview[k] for k in ("reading","audio_url")}, ensure_ascii=False),
         question_snapshot=practice.question_snapshot(selected) if selected and authored is None else None)
     db.add(assignment)
@@ -316,7 +324,7 @@ def student_assignment_status(
 
 def latest_student_submission(db: OrmSession, student: User, assignment_id: int) -> tuple[Assignment, Submission] | None:
     assignment = db.get(Assignment, assignment_id)
-    if assignment is None or assignment.kind not in ("practice", "writing", "speaking"):
+    if assignment is None or assignment.kind not in Assignment.CLASSWORK_KINDS:
         return None
     enrolled = db.scalar(select(Enrollment.id).where(
         Enrollment.class_id == assignment.class_id,

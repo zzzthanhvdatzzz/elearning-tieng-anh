@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/lib/language";
-import { assignmentDeadline, assignmentHref } from "@/lib/assignments";
+import { ASSIGNMENT_KIND_LABELS, assignmentDeadline, assignmentHref, isAssignmentKind } from "@/lib/assignments";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -73,6 +73,7 @@ export default function AssignmentsPage() {
                   <td>
                     <div>{assignment.title}</div>
                     <small className={assignment.overdue || assignment.needs_revision ? "wrong" : "muted"}>
+                      {isAssignmentKind(assignment.kind) && `${t(ASSIGNMENT_KIND_LABELS[assignment.kind])} · `}
                       {t(STATE_BADGE[assignment.state ?? (assignment.overdue ? "overdue" : "todo")] ?? "")}
                       {assignment.policy ? ` · ${policyHint}` : ""}
                     </small>

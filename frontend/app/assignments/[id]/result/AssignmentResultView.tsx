@@ -23,7 +23,7 @@ type AssignmentResult = {
   submitted_at?: string | null;
   on_time?: boolean;
 } & (
-  { kind: "practice" } & PracticeResult |
+  { kind: "practice" | "listening" | "reading" } & PracticeResult |
   {
     kind: "writing" | "speaking";
     text: string;
@@ -69,7 +69,7 @@ export default function AssignmentResultView({ assignmentId }: { assignmentId: s
             {result.attempts_used ? ` · 1 ${t("bài")} · ${result.attempts_used} ${t("lượt")}` : ""}
             {result.submitted_at ? ` · ${assignmentDeadline(result.submitted_at, locale)}` : ""}
           </p>
-          {result.kind === "practice" ? <PracticeResultCard result={result} /> : (
+          {"review" in result ? <PracticeResultCard result={result} /> : (
             <>
               <div className="card score-card">
                 {result.status === "audio_removed" ? (

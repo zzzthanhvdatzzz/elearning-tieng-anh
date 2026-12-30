@@ -1,6 +1,7 @@
 import io
 import wave
 
+import pytest
 from sqlalchemy import select
 
 from app.models import Class, Enrollment, Question, User
@@ -11,7 +12,8 @@ from conftest import PASSWORD, client_for
 HEADERS = {"X-Requested-With": "fetch"}
 
 
-def test_teacher_authored_questions_audio_and_scoring(student, db, teacher_client, student_client, anon_client, tmp_path, monkeypatch):
+@pytest.mark.parametrize("kind", ["practice", "listening"])
+def test_teacher_authored_questions_audio_and_scoring(kind, student, db, teacher_client, student_client, anon_client, tmp_path, monkeypatch):
     from app.services import storage
     monkeypatch.setattr(storage, "BASE_DIR", tmp_path)
     ensure_demo_unit(db)
@@ -34,8 +36,9 @@ def test_teacher_authored_questions_audio_and_scoring(student, db, teacher_clien
     assert uploaded.status_code == 200, uploaded.text
 
     question = {"prompt": "Which word did you hear?", "options": ["One", "Two", "Three", "Four"],
-                "correct_key": "B", "skill": "listening", "explanation": "The speaker said two."}
-    payload = {"title": "Teacher's quiz", "authored_questions": [question], "request_id": "authored-request",
+                "correct_key": "B", "skill": "listening" if kind == "practice" else "grammar",
+                "explanation": "The speaker said two."}
+    payload = {"title": "Teacher's quiz", "kind": kind, "authored_questions": [question], "request_id": "authored-request",
                "student_ids": [student.id]}
     assert teacher_client.post(endpoint, json=payload, headers=HEADERS).status_code == 422
     payload["audio_key"] = uploaded.json()["key"]
@@ -47,6 +50,7 @@ def test_teacher_authored_questions_audio_and_scoring(student, db, teacher_clien
 
     assignment_id = created.json()["id"]
     item = next(row for row in student_client.get("/api/assignments").json()["items"] if row["id"] == assignment_id)
+    assert item["kind"] == kind
     assert item["standalone_practice"] and item["lesson_id"] is None
     base = f"/api/assignments/{assignment_id}"
     response = student_client.get(f"{base}/practice")
@@ -71,10 +75,49 @@ def test_teacher_authored_questions_audio_and_scoring(student, db, teacher_clien
                                     json={"answers": {str(exam["questions"][0]["id"]): "B"}})
     assert completed.status_code == 200, completed.text
     assert completed.json()["score"] == 10
-    assert student_client.get(f"{base}/result").json()["review"][0]["correct_key"] == "B"
+    result = student_client.get(f"{base}/result").json()
+    assert result["kind"] == kind
+    assert result["review"][0]["correct_key"] == "B"
     lesson = student_client.get("/api/units").json()["units"][0]["lessons"][0]
     stock = student_client.get(f'/api/practice/{lesson["id"]}').json()
     assert question["prompt"] not in [q["prompt"] for q in stock["questions"]]
+
+
+def test_reading_assignment_keeps_its_type_and_skill(student, db, teacher_client, student_client):
+    from app.services.report import skill_rows
+
+    klass = db.scalar(select(Class).where(Class.join_code == "TEST01"))
+    endpoint = f"/api/teacher/classes/{klass.id}/assignments"
+    payload = {
+        "title": "Reading quiz",
+        "kind": "reading",
+        "authored_questions": [
+            {"prompt": f"Question {i}", "options": ["One", "Two", "Three", "Four"], "correct_key": "A"}
+            for i in range(1, 4)
+        ],
+    }
+    assert teacher_client.post(endpoint, json=payload, headers=HEADERS).status_code == 422
+    payload["reading"] = "This is the passage."
+    created = teacher_client.post(endpoint, json=payload, headers=HEADERS)
+    assert created.status_code == 200, created.text
+    assignment_id = created.json()["id"]
+    base = f"/api/assignments/{assignment_id}"
+    exam = student_client.get(f"{base}/practice").json()
+    assert exam["materials"]["reading"] == payload["reading"]
+    assert exam["materials"]["reading_questions"] == [1, 2, 3]
+    completed = student_client.post(f"{base}/practice/submit", headers=HEADERS,
+                                    json={"answers": {str(q["id"]): "A" for q in exam["questions"]}})
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["score"] == 10
+    result = student_client.get(f"{base}/result").json()
+    assert result["kind"] == "reading"
+    assert [q["correct_key"] for q in result["review"]] == ["A"] * 3
+    detail = teacher_client.get(f"{endpoint}/{assignment_id}").json()
+    assert detail["assignment"]["kind"] == "reading"
+    assert [q["skill"] for q in detail["item_analysis"]] == ["reading"] * 3
+    assert any(row["skill"] == "reading" for row in skill_rows(db, student.id))
+    assert teacher_client.put(f"{endpoint}/{assignment_id}/attempt-limit",
+                              json={"max_attempts": 2}, headers=HEADERS).status_code == 200
 
 
 def test_cloud_audio_is_attached_to_the_published_assignment(student, db, teacher_client, student_client, monkeypatch):

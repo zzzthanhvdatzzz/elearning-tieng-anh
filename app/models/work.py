@@ -10,6 +10,9 @@ from app.db import Base
 class Assignment(Base):
     __tablename__ = "assignments"
 
+    QUIZ_KINDS = ("practice", "listening", "reading")
+    CLASSWORK_KINDS = (*QUIZ_KINDS, "writing", "speaking")
+
     id: Mapped[int] = mapped_column(primary_key=True)
     class_id: Mapped[int] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
     teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -24,7 +27,7 @@ class Assignment(Base):
     request_id: Mapped[str | None] = mapped_column(String(100), unique=True)
     placement_term: Mapped[str | None] = mapped_column(String(40), default=None)
     # placement dùng CHUNG bảng này (quyết định ở mục 3.7) — tránh nhân đôi luồng chấm.
-    kind: Mapped[str] = mapped_column(String(16), default="practice")  # practice|placement|writing|speaking
+    kind: Mapped[str] = mapped_column(String(16), default="practice")
     lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"), default=None)
     title: Mapped[str] = mapped_column(String(200))
     deadline: Mapped[datetime | None] = mapped_column(DateTime, default=None)
@@ -35,8 +38,12 @@ class Assignment(Base):
 
 
     @property
+    def is_quiz(self) -> bool:
+        return self.kind in self.QUIZ_KINDS
+
+    @property
     def standalone_practice(self) -> bool:
-        return self.kind == "practice" and self.lesson_id is None and bool(self.question_snapshot)
+        return self.is_quiz and self.lesson_id is None and bool(self.question_snapshot)
 
 
 class AssignmentRecipient(Base):

@@ -41,7 +41,7 @@ MIN_MCQ_EVIDENCE = 3
 
 def _skill_scores_for_sub(db: OrmSession, sub: Submission, assignment: Assignment, lesson: Lesson | None) -> list[tuple[str, float, int]]:
     """Trả danh sách (skill, pre_penalty_score, question_count) của một bài nộp."""
-    if assignment.kind in ("practice", "placement") and (sub.question_snapshot is not None or sub.answers):
+    if (assignment.is_quiz or assignment.kind == "placement") and (sub.question_snapshot is not None or sub.answers):
         from app.services.practice import assigned_questions, snapshot_questions
         from app.services.scoring import auto_score
 
@@ -54,7 +54,7 @@ def _skill_scores_for_sub(db: OrmSession, sub: Submission, assignment: Assignmen
         if assignment.kind == "placement" and sub.teacher_score is not None:
             out.append(("writing", sub.teacher_score, 1))
         return out
-    skill = assignment.kind if assignment.kind in ("writing", "speaking") else (lesson.skill if lesson else "mixed")
+    skill = assignment.kind if assignment.kind in SKILL_LABELS else (lesson.skill if lesson else "mixed")
     # Dùng điểm chuyên môn TRƯỚC phạt muộn nếu có (Ca 07).
     raw = sub.teacher_score if sub.teacher_score is not None else (
         sub.auto_score if sub.auto_score is not None else sub.final_score

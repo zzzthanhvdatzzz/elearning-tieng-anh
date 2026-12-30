@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
-import { assignmentDeadline } from "@/lib/assignments";
+import { ASSIGNMENT_KIND_LABELS, assignmentDeadline, isAssignmentKind } from "@/lib/assignments";
 import { useLanguage } from "@/lib/language";
 import { skillLabels } from "@/lib/messages";
 import type { Detail } from "./page";
@@ -82,12 +82,6 @@ const STATE_LABEL: Record<string, string> = {
   graded: "Đã trả điểm",
   exempt: "Được miễn",
   withdrawn: "Đã thu hồi",
-};
-
-const KIND_LABEL: Record<string, string> = {
-  practice: "Trắc nghiệm",
-  writing: "Viết",
-  speaking: "Nói",
 };
 
 export default function Assignments({
@@ -281,7 +275,7 @@ export default function Assignments({
               <div>
                 <h2>{data.assignment.title}</h2>
                 <p className="muted">
-                  {t(KIND_LABEL[data.assignment.kind] ?? data.assignment.kind)}
+                  {t(isAssignmentKind(data.assignment.kind) ? ASSIGNMENT_KIND_LABELS[data.assignment.kind] : data.assignment.kind)}
                   {" · "}
                   {data.assignment.policy === "latest" ? t("Lấy điểm lượt cuối") : t("Lấy điểm cao nhất")}
                   {" · "}
