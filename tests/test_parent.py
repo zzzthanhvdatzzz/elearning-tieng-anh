@@ -17,7 +17,7 @@ def _student_code(student, parent_email="ph@test.vn"):
 
 def _make_parent(client, email="ph@test.vn") -> None:
     r = client.post("/auth/register-parent",
-                    data={"email": email, "password": PASSWORD, "full_name": "Phụ Huynh Test",
+                    data={"email": email, "password": PASSWORD, "password_confirmation": PASSWORD, "full_name": "Phụ Huynh Test",
                           "_csrf": csrf_of(client)}, follow_redirects=False)
     assert r.status_code == 303, r.text
 

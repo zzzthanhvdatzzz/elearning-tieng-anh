@@ -15,6 +15,7 @@ from app.services.security import (
     SESSION_HOURS,
     create_session,
     hash_password,
+    registration_password_error,
     revoke_session,
     verify_password,
 )
@@ -70,6 +71,7 @@ def register(
     request: Request,
     email: str = Form(...),
     password: str = Form(...),
+    password_confirmation: str = Form(""),
     full_name: str = Form(""),
     join_code: str = Form(...),
     db: OrmSession = Depends(get_db),
@@ -92,8 +94,8 @@ def register(
         return _render_error(request, "auth_register.html", "Mã lớp không đúng, hãy hỏi giáo viên", 422,
                              email=email, full_name=full_name, join_code=join_code)
 
-    if len(password) < 8:
-        return _render_error(request, "auth_register.html", "Mật khẩu phải có ít nhất 8 ký tự", 422,
+    if error := registration_password_error(password, password_confirmation):
+        return _render_error(request, "auth_register.html", error, 422,
                              email=email, full_name=full_name, join_code=join_code)
 
     user = User(
@@ -126,6 +128,7 @@ def register_parent_form(request: Request):
 def register_parent(request: Request,
                     email: str = Form(...),
                     password: str = Form(...),
+                    password_confirmation: str = Form(""),
                     full_name: str = Form(""),
                     db: OrmSession = Depends(get_db)):
     email = email.strip().lower()
@@ -135,8 +138,8 @@ def register_parent(request: Request,
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none():
         return _render_error(request, "auth_register_parent.html", "Email này đã được đăng ký", 409,
                              email=email, full_name=full_name)
-    if len(password) < 8:
-        return _render_error(request, "auth_register_parent.html", "Mật khẩu phải có ít nhất 8 ký tự", 422,
+    if error := registration_password_error(password, password_confirmation):
+        return _render_error(request, "auth_register_parent.html", error, 422,
                              email=email, full_name=full_name)
 
     parent = User(email=email, password_hash=hash_password(password),

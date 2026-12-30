@@ -13,9 +13,11 @@ export default function RegisterPage() {
   const { t } = useLanguage();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("student");
-  const [form, setForm] = useState({ full_name: "", email: "", password: "", join_code: "" });
+  const [form, setForm] = useState({ full_name: "", email: "", password: "", password_confirmation: "", join_code: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const passwordsMatch = form.password_confirmation !== "" && form.password === form.password_confirmation;
+  const passwordMismatch = form.password_confirmation !== "" && !passwordsMatch;
 
   function set(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -29,24 +31,21 @@ export default function RegisterPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || !passwordsMatch) return;
     setBusy(true);
     setError("");
+    const { join_code, ...account } = form;
     try {
       if (mode === "student") {
         await api<Me>("/api/auth/register", {
           method: "POST",
-          body: JSON.stringify({
-            full_name: form.full_name, email: form.email,
-            password: form.password, join_code: form.join_code,
-          }),
+          body: JSON.stringify({ ...account, join_code }),
         });
         router.replace("/placement");    // AC1.3: đăng ký xong vào bài kiểm tra đầu vào
       } else {
         await api<Me>("/api/auth/register-parent", {
           method: "POST",
-          body: JSON.stringify({
-            full_name: form.full_name, email: form.email, password: form.password,
-          }),
+          body: JSON.stringify(account),
         });
         router.replace("/parent");       // phụ huynh vào thẳng trang gửi yêu cầu liên kết
       }
@@ -84,15 +83,24 @@ export default function RegisterPage() {
         <label>Email
           <input type="email" value={form.email} onChange={set("email")} required autoComplete="email" />
         </label>
-        <label>{t("Mật khẩu (tối thiểu 8 ký tự)")}<input type="password" value={form.password} onChange={set("password")} required minLength={8}
-                 autoComplete="new-password" />
+        <label>{t("Mật khẩu (tối thiểu 8 ký tự)")}
+          <input type="password" name="password" value={form.password} onChange={set("password")}
+            required minLength={8} autoComplete="new-password" />
         </label>
+        <label>{t("Nhập lại mật khẩu")}
+          <input type="password" name="password_confirmation" value={form.password_confirmation} onChange={set("password_confirmation")} required
+            minLength={8} autoComplete="new-password" aria-invalid={passwordMismatch}
+            aria-describedby={passwordMismatch ? "password-confirmation-error" : undefined} />
+        </label>
+        {passwordMismatch && <p id="password-confirmation-error" className="wrong" role="alert">
+          {t("Mật khẩu nhập lại không khớp.")}
+        </p>}
         {isStudent && (
           <label>{t("Mã lớp")}<input value={form.join_code} onChange={set("join_code")} required maxLength={6}
                    style={{ textTransform: "uppercase" }} placeholder="VD: 8A1X21" />
           </label>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={busy || !passwordsMatch}>
           {busy ? t("Đang tạo…") : isStudent ? t("Tạo tài khoản học sinh") : t("Tạo tài khoản phụ huynh")}
         </button>
       </form>

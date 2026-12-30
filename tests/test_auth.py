@@ -1,4 +1,5 @@
 """Test cho F1 — đăng ký, đăng nhập, đăng xuất (AC1.1–AC1.3, US2/AC2)."""
+import pytest
 from sqlalchemy import select
 
 from app.models import Enrollment, Session, User
@@ -42,7 +43,7 @@ def test_chua_dang_nhap_bi_dua_ve_trang_login(anon_client):
 def test_dang_ky_thanh_cong_tao_hoc_sinh_va_ghi_danh(anon_client, teacher_and_class, db):
     token = csrf_of(anon_client)
     payload = {"email": "hs1@test.vn", "password": PASSWORD, "full_name": "Học Sinh Một",
-               "join_code": "TEST01", "_csrf": token}
+               "password_confirmation": PASSWORD, "join_code": "TEST01", "_csrf": token}
     r = anon_client.post("/auth/register", data=payload, follow_redirects=False)
     assert r.status_code == 303
     assert r.headers["location"] == "/placement"  # AC1.3
@@ -55,7 +56,8 @@ def test_dang_ky_thanh_cong_tao_hoc_sinh_va_ghi_danh(anon_client, teacher_and_cl
 
 def test_dang_ky_trung_email_tra_409(anon_client, teacher_and_class, db):
     token = csrf_of(anon_client)
-    base = {"password": PASSWORD, "full_name": "Trùng", "join_code": "TEST01", "_csrf": token}
+    base = {"password": PASSWORD, "password_confirmation": PASSWORD, "full_name": "Trùng",
+            "join_code": "TEST01", "_csrf": token}
     anon_client.post("/auth/register", data={**base, "email": "hsdup@test.vn"}, follow_redirects=False)
     r = anon_client.post("/auth/register", data={**base, "email": "hsdup@test.vn"}, follow_redirects=False)
     assert r.status_code == 409
@@ -65,10 +67,32 @@ def test_dang_ky_trung_email_tra_409(anon_client, teacher_and_class, db):
 def test_ma_lop_sai_khong_tao_tai_khoan(anon_client, teacher_and_class, db):
     token = csrf_of(anon_client)
     payload = {"email": "hs2@test.vn", "password": PASSWORD, "full_name": "Mã Sai",
-               "join_code": "SAIMA", "_csrf": token}
+               "password_confirmation": PASSWORD, "join_code": "SAIMA", "_csrf": token}
     r = anon_client.post("/auth/register", data=payload, follow_redirects=False)
     assert r.status_code == 422
     assert db.execute(select(User).where(User.email == "hs2@test.vn")).scalar_one_or_none() is None
+
+
+@pytest.mark.parametrize("path", [
+    "/api/auth/register", "/api/auth/register-parent", "/auth/register", "/auth/register-parent",
+])
+def test_registration_requires_exact_password_confirmation(path, anon_client, teacher_and_class, db):
+    email = "confirmation@test.vn"
+    payload = {"email": email, "password": PASSWORD, "full_name": "Confirmation Test", "join_code": "TEST01"}
+    is_api = path.startswith("/api/")
+    csrf = None if is_api else csrf_of(anon_client)
+    for extra, message in [
+        ({}, "Vui lòng nhập lại mật khẩu."),
+        ({"password_confirmation": PASSWORD + " "}, "Mật khẩu nhập lại không khớp."),
+    ]:
+        body = {**payload, **extra}
+        response = (anon_client.post(path, json=body, headers={"X-Requested-With": "fetch"}) if is_api
+                    else anon_client.post(path, data={**body, "_csrf": csrf}, follow_redirects=False))
+        assert response.status_code == 422
+        assert message in response.text
+        assert PASSWORD not in response.text
+        assert anon_client.cookies.get("sid") is None
+        assert db.scalar(select(User).where(User.email == email)) is None
 
 
 def test_thieu_csrf_bi_tu_choi(anon_client, teacher_and_class):

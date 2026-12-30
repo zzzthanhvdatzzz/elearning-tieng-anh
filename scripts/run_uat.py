@@ -89,11 +89,11 @@ def main() -> int:
 
     # ---------------------------------------------------------------- 1. học sinh
     fresh = f"uat.student.{int(time.time())}@truong.edu.vn"
-    st, body = c.request("/api/auth/register", {"email": fresh, "password": PASSWORD,
+    st, body = c.request("/api/auth/register", {"email": fresh, "password": PASSWORD, "password_confirmation": PASSWORD,
                                                "full_name": "HS UAT", "join_code": "SAIMAA"})
     record("ST-02", "Đăng ký bằng mã lớp sai bị từ chối", st == 422, f"{st} {body[:60].decode(errors='replace')}")
 
-    st, body = c.json("/api/auth/register", data={"email": fresh, "password": PASSWORD,
+    st, body = c.json("/api/auth/register", data={"email": fresh, "password": PASSWORD, "password_confirmation": PASSWORD,
                                                  "full_name": "HS UAT", "join_code": "8A1X21"})
     record("ST-01", "Đăng ký bằng mã lớp đúng", st == 200 and body.get("role") == "student",
            f"{st} role={body.get('role')}")
@@ -209,7 +209,7 @@ def main() -> int:
     # ---------------------------------------------------------------- 3. phụ huynh
     p = Client()
     pemail = f"uat.parent.{int(time.time())}@truong.edu.vn"
-    st, _ = p.request("/api/auth/register-parent", {"email": pemail, "password": PASSWORD,
+    st, _ = p.request("/api/auth/register-parent", {"email": pemail, "password": PASSWORD, "password_confirmation": PASSWORD,
                                                     "full_name": "PH UAT"})
     record("PH-01a", "Phụ huynh tự đăng ký", st == 200, f"{st}")
 
