@@ -622,11 +622,13 @@ a.btn.assignment-result { background: var(--blue-soft); color: var(--blue-dark);
 @media (max-width: 768px) {
   body { font-size: 15.5px; }
   .container { padding: 1rem .85rem 5.5rem; }
-  .topbar { padding: .4rem .75rem; gap: .4rem; min-height: 54px; flex-wrap: nowrap; }
-  .brand { font-size: 1.15rem; }
+  .topbar { padding: .4rem .55rem; gap: .3rem; min-height: 54px; flex-wrap: nowrap; }
+  .brand { font-size: 1.05rem; }
+  .topbar .nav-guest { gap: .15rem; min-width: 0; }
+  .topbar .nav-guest a { padding: .28rem .42rem; font-size: .8rem; }
   .nav-desktop, .account-menu, .nav-signout { display: none !important; }
   .menu-toggle { display: inline-flex; }
-  .topbar .language-select { max-width: 96px; font-size: .8rem; padding: .28rem .35rem; }
+  .topbar .language-select { max-width: 94px; font-size: .78rem; padding: .25rem .3rem; }
   .bottom-nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
