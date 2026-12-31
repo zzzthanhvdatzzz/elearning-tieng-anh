@@ -99,9 +99,7 @@ def test_vocabulary_and_routes(db, student_client):
         words = student_client.get(f"/api/units/{u['id']}").json()["vocabulary"]
         assert len({w["word"].casefold() for w in words}) == len(words) >= 30
     from app.main import app
-    assert not any("placement" in url for url in app.openapi()["paths"])
-    assert "/api/parent/link" not in app.openapi()["paths"]
-    assert "/api/parent/report/{student_id}" in app.openapi()["paths"]
+    assert not any("placement" in url or "parent" in url for url in app.openapi()["paths"])
     dashboard = student_client.get("/api/dashboard").json()
     assert "badges" not in dashboard and "cefr" not in dashboard
 
